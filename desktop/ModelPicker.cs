@@ -16,6 +16,8 @@ static class ModelPicker
     static readonly ICredentialStore keys = CredentialManager.Create("xenon");
     static readonly JsonSerializerOptions web = new(JsonSerializerDefaults.Web);
 
+    const string Local = "local"; // runs on this device and needs no key
+
     // Saved returns the saved model and its key, or null.
     public static object? Saved()
     {
@@ -24,7 +26,7 @@ static class ModelPicker
             return null;
         }
         var picked = JsonSerializer.Deserialize<Picked>(File.ReadAllText(file), web)!;
-        var key = keys.Get(picked.Provider, "key")?.Password;
+        var key = picked.Provider == Local ? "" : keys.Get(picked.Provider, "key")?.Password;
         return key == null ? null : new { provider = picked.Provider, name = picked.Model, key };
     }
 
@@ -35,15 +37,28 @@ static class ModelPicker
         var model = new ComboBox { PlaceholderText = "Model" };
         var key = new TextBox { PlaceholderText = "API key", PasswordChar = '•' };
         var save = new Button { Content = "Save" };
-        provider.SelectionChanged += (_, _) => model.ItemsSource = providers[provider.SelectedIndex].Models.Select(m => m.Name).ToArray();
+        provider.SelectionChanged += (_, _) =>
+        {
+            var p = providers[provider.SelectedIndex];
+            model.ItemsSource = p.Models.Select(m => m.Name).ToArray();
+            key.IsVisible = p.Id != Local;
+        };
         save.Click += (_, _) =>
         {
-            if (provider.SelectedIndex < 0 || model.SelectedIndex < 0 || string.IsNullOrWhiteSpace(key.Text))
+            if (provider.SelectedIndex < 0 || model.SelectedIndex < 0)
             {
                 return;
             }
             var p = providers[provider.SelectedIndex];
-            keys.AddOrUpdate(p.Id, "key", key.Text);
+            var needsKey = p.Id != Local;
+            if (needsKey && string.IsNullOrWhiteSpace(key.Text))
+            {
+                return;
+            }
+            if (needsKey)
+            {
+                keys.AddOrUpdate(p.Id, "key", key.Text!);
+            }
             Directory.CreateDirectory(Screen.Home);
             File.WriteAllText(file, JsonSerializer.Serialize(new Picked(p.Id, p.Models[model.SelectedIndex].Id), web));
             picked();
