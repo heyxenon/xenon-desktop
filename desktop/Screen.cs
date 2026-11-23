@@ -28,7 +28,7 @@ sealed class Screen : Window
     {
         var settings = JsonSerializer.Serialize(new Dictionary<string, string>
         {
-            ["dir"] = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Xenon", "network"),
+            ["dir"] = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create), "Xenon", "network"),
             ["hostname"] = Environment.MachineName.ToLowerInvariant(),
             ["label"] = Environment.MachineName,
             ["kind"] = "laptop",
