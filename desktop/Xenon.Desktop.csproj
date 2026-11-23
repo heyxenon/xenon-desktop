@@ -12,6 +12,7 @@
   <ItemGroup>
     <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
+    <PackageReference Include="Devlooped.CredentialManager" Version="2.7.0" />
   </ItemGroup>
 
   <!-- The Go side, built into libs/ from shared/libxenon/cmd/xenon-c. -->

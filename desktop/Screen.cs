@@ -10,29 +10,40 @@ sealed class Screen : Window
 {
     record Peer(string Name, bool Online);
 
-    readonly StackPanel panel = new() { Margin = new Thickness(24), Spacing = 8 };
+    public static readonly string Home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create), "Xenon");
+
+    readonly StackPanel status = new() { Spacing = 8, Margin = new Thickness(0, 0, 0, 16) };
+    readonly ContentControl body = new();
     Bind? xenon;
+    Chat? chat;
     string? error, link, name;
     Peer[] peers = [];
 
     public Screen()
     {
         Title = "xenon";
-        Width = 480;
-        Height = 360;
-        Content = panel;
+        Width = 560;
+        Height = 640;
+        var page = new DockPanel { Margin = new Thickness(24) };
+        DockPanel.SetDock(status, Dock.Top);
+        page.Children.Add(status);
+        page.Children.Add(body);
+        Content = page;
         Start();
     }
 
     void Start()
     {
-        var settings = JsonSerializer.Serialize(new Dictionary<string, string>
+        var model = ModelPicker.Saved();
+        var settings = JsonSerializer.Serialize(new Dictionary<string, object?>
         {
-            ["dir"] = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create), "Xenon", "network"),
+            ["dir"] = Path.Combine(Home, "network"),
             ["hostname"] = Environment.MachineName.ToLowerInvariant(),
             ["label"] = Environment.MachineName,
             ["kind"] = "laptop",
             ["platform"] = OperatingSystem.IsWindows() ? "windows" : "linux",
+            ["zone"] = Zone(),
+            ["model"] = model,
         });
         try
         {
@@ -45,6 +56,8 @@ sealed class Screen : Window
             return;
         }
         var joining = xenon;
+        chat = new Chat(joining);
+        body.Content = model == null ? ModelPicker.View(joining, Restart) : chat.View(() => body.Content = ModelPicker.View(joining, Restart));
         Task.Run(() =>
         {
             try
@@ -61,6 +74,14 @@ sealed class Screen : Window
             }
         });
         Render();
+    }
+
+    // Restart restarts xenon so it picks up a new model.
+    void Restart()
+    {
+        name = null;
+        xenon?.Stop();
+        Start();
     }
 
     protected override void OnClosed(EventArgs e)
@@ -85,9 +106,11 @@ sealed class Screen : Window
                 peers = json.Deserialize<Peer[]>() ?? [];
                 break;
             case "removed":
-                name = null;
-                xenon?.Stop();
-                Start(); // signs in again
+                Restart(); // signs in again
+                return;
+            case "step":
+            case "done":
+                chat?.OnEvent(topic, json.RootElement);
                 return;
         }
         Render();
@@ -95,29 +118,36 @@ sealed class Screen : Window
 
     void Render()
     {
-        panel.Children.Clear();
+        status.Children.Clear();
         if (error != null)
         {
-            panel.Children.Add(new TextBlock { Text = $"Couldn't join: {error}" });
+            status.Children.Add(new TextBlock { Text = $"Couldn't join: {error}" });
         }
         else if (link != null)
         {
             var signIn = new Button { Content = "Sign in" };
             var url = new Uri(link);
             signIn.Click += (_, _) => Launcher.LaunchUriAsync(url);
-            panel.Children.Add(signIn);
+            status.Children.Add(signIn);
         }
         else if (name == null)
         {
-            panel.Children.Add(new TextBlock { Text = "Joining…" });
+            status.Children.Add(new TextBlock { Text = "Joining…" });
         }
         else
         {
-            panel.Children.Add(new TextBlock { Text = $"This is {name}", FontSize = 20 });
+            status.Children.Add(new TextBlock { Text = $"This is {name}", FontSize = 20 });
             foreach (var peer in peers)
             {
-                panel.Children.Add(new TextBlock { Text = peer.Online ? $"{peer.Name} · online" : $"{peer.Name} · offline" });
+                status.Children.Add(new TextBlock { Text = peer.Online ? $"{peer.Name} · online" : $"{peer.Name} · offline" });
             }
         }
+    }
+
+    // Zone returns the local time zone's IANA name, which is what Go expects.
+    static string Zone()
+    {
+        var zone = TimeZoneInfo.Local;
+        return zone.HasIanaId ? zone.Id : TimeZoneInfo.TryConvertWindowsIdToIanaId(zone.Id, out var iana) ? iana : "UTC";
     }
 }

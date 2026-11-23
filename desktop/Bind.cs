@@ -26,6 +26,15 @@ sealed unsafe partial class Bind
     // Stop leaves the network. The Bind can't be used afterwards.
     public void Stop() => xenon_stop(xenon);
 
+    public string Call(string name, string args)
+    {
+        byte* body;
+        Throw(xenon_call(xenon, name, args, &body));
+        var json = Marshal.PtrToStringUTF8((nint)body)!;
+        xenon_free(body);
+        return json;
+    }
+
     [UnmanagedCallersOnly]
     static void OnEvent(nuint app, byte* topic, byte* body)
     {
@@ -52,6 +61,9 @@ sealed unsafe partial class Bind
 
     [LibraryImport("xenon")]
     private static partial void xenon_stop(nuint xenon);
+
+    [LibraryImport("xenon", StringMarshalling = StringMarshalling.Utf8)]
+    private static partial byte* xenon_call(nuint xenon, string name, string args, byte** body);
 
     [LibraryImport("xenon")]
     private static partial void xenon_free(byte* s);
