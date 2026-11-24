@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
@@ -65,6 +66,43 @@ static class Desktop
         var window = automation.FromHandle(PInvoke.GetForegroundWindow());
         var box = window.BoundingRectangle;
         return Task.FromResult(new Box(box.X, box.Y, box.Width, box.Height));
+    }
+
+    // Windows lists the top-level windows, minimized ones too.
+    public static Task<List<OpenWindow>> Windows()
+    {
+        var windows = new List<OpenWindow>();
+        foreach (var window in automation.GetDesktop().FindAllChildren(found => found.ByControlType(ControlType.Window)))
+        {
+            using var app = Process.GetProcessById(window.Properties.ProcessId.Value);
+            windows.Add(new(window.Name, app.ProcessName, Minimized(window), Inoperable(app)));
+        }
+        return Task.FromResult(windows);
+    }
+
+    static bool Minimized(AutomationElement window)
+    {
+        if (!window.Patterns.Window.TryGetPattern(out var pattern))
+        {
+            return false;
+        }
+        return pattern.WindowVisualState.Value == WindowVisualState.Minimized;
+    }
+
+    // Inoperable says why xenon can't operate an app's windows. Windows blocks
+    // input to an app running as administrator, and also won't let xenon open
+    // its process, which is how this tells.
+    static string? Inoperable(Process app)
+    {
+        try
+        {
+            _ = app.Handle;
+            return null;
+        }
+        catch (Win32Exception)
+        {
+            return $"{app.ProcessName} runs as administrator, and Windows blocks input to it from xenon.";
+        }
     }
 
     static string Name(AutomationElement window)

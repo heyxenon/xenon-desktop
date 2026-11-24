@@ -25,7 +25,7 @@ static class Desktop
         public bool Can(string iface) => Interfaces.Contains("org.a11y.atspi." + iface);
     }
 
-    enum State { Active = 1, Editable = 7, Focused = 12, Showing = 25 }
+    enum State { Active = 1, Editable = 7, Focused = 12, Iconified = 15, Showing = 25 }
 
     static readonly string[] invoking = ["click", "press", "activate", "toggle", "jump", "open", "select"];
     // The accessibility bus is a bus of its own, found through the session
@@ -116,20 +116,41 @@ static class Desktop
         return new Box(x, y, width, height);
     }
 
+    // Windows lists every app's windows.
+    public static async Task<List<OpenWindow>> Windows()
+    {
+        var windows = new List<OpenWindow>();
+        await foreach (var (app, _, seen) in TopLevel())
+        {
+            var minimized = seen.Has(State.Iconified);
+            windows.Add(new(seen.Name, app, minimized, null));
+        }
+        return windows;
+    }
+
     static async Task<(Node Window, string Name)?> Front()
     {
-        foreach (var app in await Children(await Root()))
+        await foreach (var (app, window, seen) in TopLevel())
         {
-            foreach (var window in await Children(app))
+            if (seen.Has(State.Active))
             {
-                var seen = await Describe(window);
-                if (seen.Has(State.Active))
-                {
-                    return (window, $"“{seen.Name}” — {await app.Accessible.GetNameAsync()}");
-                }
+                return (window, $"“{seen.Name}” — {app}");
             }
         }
         return null;
+    }
+
+    // TopLevel visits each app's windows, with the app's name.
+    static async IAsyncEnumerable<(string App, Node Window, Seen Seen)> TopLevel()
+    {
+        foreach (var app in await Children(await Root()))
+        {
+            var name = await app.Accessible.GetNameAsync();
+            foreach (var window in await Children(app))
+            {
+                yield return (name, window, await Describe(window));
+            }
+        }
     }
 
     // Root is the registry's root node, whose children are the apps.
