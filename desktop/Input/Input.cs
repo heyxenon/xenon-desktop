@@ -19,6 +19,35 @@ static class Input
     const short scrollTurn = 5 * 120;
     const short zoomTurn = 3 * 120;
 
+    static readonly Dictionary<string, KeyCode> named = new()
+    {
+        ["enter"] = KeyCode.VcEnter,
+        ["return"] = KeyCode.VcEnter,
+        ["esc"] = KeyCode.VcEscape,
+        ["escape"] = KeyCode.VcEscape,
+        ["tab"] = KeyCode.VcTab,
+        ["space"] = KeyCode.VcSpace,
+        ["backspace"] = KeyCode.VcBackspace,
+        ["delete"] = KeyCode.VcDelete,
+        ["up"] = KeyCode.VcUp,
+        ["down"] = KeyCode.VcDown,
+        ["left"] = KeyCode.VcLeft,
+        ["right"] = KeyCode.VcRight,
+        ["home"] = KeyCode.VcHome,
+        ["end"] = KeyCode.VcEnd,
+        ["pageup"] = KeyCode.VcPageUp,
+        ["pagedown"] = KeyCode.VcPageDown,
+        ["menu"] = KeyCode.VcContextMenu,
+    };
+
+    // Windows and Super aren't here: their shortcuts leave the app.
+    static readonly Dictionary<string, KeyCode> modifiers = new()
+    {
+        ["ctrl"] = KeyCode.VcLeftControl,
+        ["alt"] = KeyCode.VcLeftAlt,
+        ["shift"] = KeyCode.VcLeftShift,
+    };
+
     public static void Click((int X, int Y) at)
     {
         var result = simulator.Sequence()
@@ -101,6 +130,55 @@ static class Input
             .AddKeyRelease(KeyCode.VcLeftControl)
             .Simulate();
         Check(result);
+    }
+
+    // Press presses a key or a chord, such as enter, f5 or ctrl+s. The last
+    // name is the key; the names before it are modifiers held down with it.
+    public static void Press(string chord)
+    {
+        var names = chord.ToLowerInvariant().Split('+');
+        var keys = new List<KeyCode>();
+        foreach (var name in names[..^1])
+        {
+            keys.Add(Modifier(name));
+        }
+        keys.Add(Key(names[^1]));
+        Check(simulator.SimulateKeyStroke([.. keys]));
+    }
+
+    // Key takes a named key, a letter or digit, or F1 to F12.
+    static KeyCode Key(string name)
+    {
+        if (named.TryGetValue(name, out var key))
+        {
+            return key;
+        }
+        // SharpHook names the other keys after what they show: VcA, Vc1, VcF5.
+        if (IsLetterOrDigit(name) || IsFunctionKey(name))
+        {
+            return Enum.Parse<KeyCode>("Vc" + name.ToUpperInvariant());
+        }
+        throw new ArgumentException($"No key called {name}. Use a letter, a digit, F1 to F12, or {string.Join(", ", named.Keys)}.");
+    }
+
+    static bool IsLetterOrDigit(string name) => name.Length == 1 && char.IsAsciiLetterOrDigit(name[0]);
+
+    static bool IsFunctionKey(string name)
+    {
+        if (!name.StartsWith('f') || !int.TryParse(name[1..], out var number))
+        {
+            return false;
+        }
+        return number >= 1 && number <= 12;
+    }
+
+    static KeyCode Modifier(string name)
+    {
+        if (modifiers.TryGetValue(name, out var modifier))
+        {
+            return modifier;
+        }
+        throw new ArgumentException($"{name} isn't a modifier xenon holds. Use ctrl, alt or shift.");
     }
 
     // Type enters text as characters, whatever the keyboard layout.
