@@ -35,6 +35,30 @@ static class Desktop
         return Task.FromResult((Name(window), elements));
     }
 
+    // Type types into the focused text field with key presses; clear selects all first.
+    public static Task Type(string text, bool clear)
+    {
+        if (!TakesText(automation.FocusedElement()))
+        {
+            throw new InvalidOperationException(Elements.NoTextField);
+        }
+        if (clear)
+        {
+            Input.SelectAll();
+        }
+        Input.Type(text);
+        return Task.CompletedTask;
+    }
+
+    static bool TakesText(AutomationElement element)
+    {
+        if (element.ControlType is ControlType.Edit or ControlType.Document)
+        {
+            return true;
+        }
+        return element.Patterns.Value.TryGetPattern(out var value) && !value.IsReadOnly.Value;
+    }
+
     // Box is where the foreground window is on screen.
     public static Task<Box> Box()
     {
