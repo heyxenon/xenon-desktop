@@ -13,6 +13,11 @@ namespace Xenon;
 // is the page that grants it, where there is one.
 sealed record Access(Func<Task<bool>> Granted, string Missing, string? Settings = null)
 {
+    // Apps show their elements to the screen tools only while the desktop's accessibility is on.
+    public static readonly Access Accessibility = new(Desktop.Readable,
+        "Xenon can't read the screen until the desktop's accessibility is on: in GNOME, Settings > Accessibility, "
+        + "or run gsettings set org.gnome.desktop.interface toolkit-accessibility true.");
+
     // Ask opens the settings that grant it when xenon is in front, or posts a
     // notification when it isn't, and returns what to tell the person.
     public async Task<string> Ask()
