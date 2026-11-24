@@ -15,7 +15,7 @@
     <PackageReference Include="Devlooped.CredentialManager" Version="2.7.0" />
   </ItemGroup>
 
-  <!-- The Go side, built into libs/ from shared/libxenon/cmd/xenon-c. -->
+  <!-- The Go side, built into libs/ by shared/libxenon/build.sh desktop. -->
   <ItemGroup>
     <None Include="libs/*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
