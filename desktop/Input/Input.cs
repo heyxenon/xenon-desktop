@@ -103,6 +103,17 @@ static class Input
         Check(result);
     }
 
+    // Type enters text as characters, whatever the keyboard layout.
+    public static void Type(string text)
+    {
+        Check(simulator.SimulateTextEntry(text));
+    }
+
+    public static void SelectAll()
+    {
+        Check(simulator.SimulateKeyStroke(KeyCode.VcLeftControl, KeyCode.VcA));
+    }
+
     static void Check(UioHookResult result)
     {
         if (result != UioHookResult.Success)

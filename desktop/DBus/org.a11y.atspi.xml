@@ -36,10 +36,27 @@
     </method>
   </interface>
   <interface name="org.a11y.atspi.Text">
+    <property name="CaretOffset" type="i" access="read"/>
+    <method name="SetCaretOffset">
+      <arg name="offset" type="i" direction="in"/>
+      <arg name="moved" type="b" direction="out"/>
+    </method>
     <method name="GetText">
       <arg name="startOffset" type="i" direction="in"/>
       <arg name="endOffset" type="i" direction="in"/>
       <arg name="text" type="s" direction="out"/>
+    </method>
+  </interface>
+  <interface name="org.a11y.atspi.EditableText">
+    <method name="SetTextContents">
+      <arg name="text" type="s" direction="in"/>
+      <arg name="done" type="b" direction="out"/>
+    </method>
+    <method name="InsertText">
+      <arg name="position" type="i" direction="in"/>
+      <arg name="text" type="s" direction="in"/>
+      <arg name="length" type="i" direction="in"/>
+      <arg name="done" type="b" direction="out"/>
     </method>
   </interface>
 </node>

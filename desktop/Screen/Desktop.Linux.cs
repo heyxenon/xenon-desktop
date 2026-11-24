@@ -14,6 +14,7 @@ static class Desktop
         public DBus.Action Action => Service.CreateAction(Path);
         public Component Component => Service.CreateComponent(Path);
         public Text Text => Service.CreateText(Path);
+        public EditableText EditableText => Service.CreateEditableText(Path);
     }
 
     // Seen is what one call round tells about a node. States is AT-SPI's
@@ -24,7 +25,7 @@ static class Desktop
         public bool Can(string iface) => Interfaces.Contains("org.a11y.atspi." + iface);
     }
 
-    enum State { Active = 1, Editable = 7, Showing = 25 }
+    enum State { Active = 1, Editable = 7, Focused = 12, Showing = 25 }
 
     static readonly string[] invoking = ["click", "press", "activate", "toggle", "jump", "open", "select"];
     // The accessibility bus is a bus of its own, found through the session
@@ -54,6 +55,52 @@ static class Desktop
             elements.Add(await Element(node, seen));
         }
         return (name, elements);
+    }
+
+    // Type types into the focused text field through the field itself, so it works on Wayland too.
+    public static async Task Type(string text, bool clear)
+    {
+        var field = await FocusedField();
+        if (clear)
+        {
+            await field.EditableText.SetTextContentsAsync("");
+        }
+        await Insert(field, text);
+    }
+
+    static async Task<Node> FocusedField()
+    {
+        var front = await Front();
+        if (front == null)
+        {
+            throw new InvalidOperationException(Elements.NoWindow);
+        }
+        await foreach (var (node, seen) in Walk(front.Value.Window))
+        {
+            if (seen.Has(State.Focused) && seen.Has(State.Editable))
+            {
+                return node;
+            }
+        }
+        throw new InvalidOperationException(Elements.NoTextField);
+    }
+
+    // Insert inserts text at the caret and moves the caret past it.
+    static async Task Insert(Node field, string text)
+    {
+        var caret = await field.Text.GetCaretOffsetAsync();
+        // A length of -1 inserts all of it: GTK reads the length in bytes, Qt in characters.
+        await field.EditableText.InsertTextAsync(caret, text, -1);
+        // Offsets count characters, not UTF-16 units.
+        var after = caret + text.EnumerateRunes().Count();
+        try
+        {
+            await field.Text.SetCaretOffsetAsync(after);
+        }
+        catch (DBusErrorReplyException e) when (e.ErrorName == "org.freedesktop.DBus.Error.NotSupported")
+        {
+            // GTK 4 can't set the caret, but it already moved it past what it inserted.
+        }
     }
 
     // Box is where the active window is on screen.
