@@ -1,0 +1,25 @@
+using System.Text.Json;
+
+namespace Xenon;
+
+// drag drags from one place in the window in front to another, given as 0 to 1000 across and down it.
+sealed class Drag(Elements elements)
+{
+    public async Task<object> Run(JsonElement args)
+    {
+        var fromX = args.GetProperty("from_x").GetInt32();
+        var fromY = args.GetProperty("from_y").GetInt32();
+        var toX = args.GetProperty("to_x").GetInt32();
+        var toY = args.GetProperty("to_y").GetInt32();
+        var window = await Desktop.Box();
+        var from = window.At(fromX, fromY);
+        var to = window.At(toX, toY);
+        TimeSpan? duration = null;
+        if (args.TryGetProperty("seconds", out var seconds))
+        {
+            duration = TimeSpan.FromSeconds(seconds.GetDouble());
+        }
+        await Input.Drag(from, to, duration);
+        return await elements.Settled();
+    }
+}

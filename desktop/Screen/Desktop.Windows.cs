@@ -35,6 +35,14 @@ static class Desktop
         return Task.FromResult((Name(window), elements));
     }
 
+    // Box is where the foreground window is on screen.
+    public static Task<Box> Box()
+    {
+        var window = automation.FromHandle(PInvoke.GetForegroundWindow());
+        var box = window.BoundingRectangle;
+        return Task.FromResult(new Box(box.X, box.Y, box.Width, box.Height));
+    }
+
     static string Name(AutomationElement window)
     {
         using var app = Process.GetProcessById(window.Properties.ProcessId.Value);

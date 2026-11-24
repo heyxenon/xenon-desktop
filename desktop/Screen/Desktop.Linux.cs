@@ -56,6 +56,19 @@ static class Desktop
         return (name, elements);
     }
 
+    // Box is where the active window is on screen.
+    public static async Task<Box> Box()
+    {
+        var front = await Front();
+        if (front == null)
+        {
+            throw new InvalidOperationException(Elements.NoWindow);
+        }
+        const uint screenCoordinates = 0;
+        var (x, y, width, height) = await front.Value.Window.Component.GetExtentsAsync(screenCoordinates);
+        return new Box(x, y, width, height);
+    }
+
     static async Task<(Node Window, string Name)?> Front()
     {
         foreach (var app in await Children(await Root()))
