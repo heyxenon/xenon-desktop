@@ -17,6 +17,7 @@ static class Tools
         ["device_state"] = new(DeviceState.Run),
         ["drag"] = new(new Drag(elements).Run, Access.Accessibility),
         ["list_apps"] = new(ListApps.Run),
+        ["press_key"] = new(new PressKey(elements).Run, Access.Accessibility),
         ["run_command"] = new(RunCommand.Run),
         ["screen"] = new(new ReadScreen(elements).Run, Access.Accessibility),
         ["scroll"] = new(new Scroll(elements).Run, Access.Accessibility),
