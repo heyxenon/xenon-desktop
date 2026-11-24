@@ -6,9 +6,12 @@ namespace Xenon;
 // shared/libxenon/tools/<name>.jsonc.
 static class Tools
 {
-    static readonly Dictionary<string, Func<JsonElement, Task<object>>> all = new()
+    // Needs is what the tool needs granted before it runs.
+    record Tool(Func<JsonElement, Task<object>> Run, params Access[] Needs);
+
+    static readonly Dictionary<string, Tool> all = new()
     {
-        ["device_state"] = DeviceState.Run,
+        ["device_state"] = new(DeviceState.Run),
     };
 
     static readonly JsonSerializerOptions json = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
@@ -22,13 +25,27 @@ static class Tools
         try
         {
             var name = call.GetProperty("name").GetString()!;
-            var run = all[name];
-            var result = await run(call.GetProperty("arguments"));
+            var tool = all[name];
+            await RequireAccess(tool);
+            var result = await tool.Run(call.GetProperty("arguments"));
             return JsonSerializer.Serialize(new { id, result }, json);
         }
         catch (Exception e)
         {
             return JsonSerializer.Serialize(new { id, error = e.Message }, json);
+        }
+    }
+
+    // RequireAccess is the one gate before any tool runs: it fails, after asking,
+    // unless all the tool needs is granted.
+    static async Task RequireAccess(Tool tool)
+    {
+        foreach (var access in tool.Needs)
+        {
+            if (!await access.Granted())
+            {
+                throw new UnauthorizedAccessException(await access.Ask());
+            }
         }
     }
 }
