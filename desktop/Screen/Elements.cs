@@ -22,6 +22,10 @@ sealed class Elements
     static readonly TimeSpan settleStep = TimeSpan.FromMilliseconds(120);
     static readonly TimeSpan settleLimit = TimeSpan.FromSeconds(1.5);
 
+    // WaitFor reads the screen every waitStep, for at most waitLimit, as old xenon did.
+    static readonly TimeSpan waitStep = TimeSpan.FromMilliseconds(500);
+    static readonly TimeSpan waitLimit = TimeSpan.FromSeconds(15);
+
     Dictionary<string, Element> latest = [];
 
     // Read reads the window in front and keeps its elements as the latest screen.
@@ -60,6 +64,42 @@ sealed class Elements
             return element;
         }
         throw new ArgumentException($"No element {reference} on the latest screen. Read the screen again.");
+    }
+
+    // WaitFor reads the screen until the text is on it, then returns that screen.
+    public async Task<View> WaitFor(string text)
+    {
+        var until = DateTime.UtcNow + waitLimit;
+        while (true)
+        {
+            var screen = await Read();
+            if (Shows(screen, text))
+            {
+                return screen;
+            }
+            if (DateTime.UtcNow >= until)
+            {
+                throw new TimeoutException($"“{text}” didn't appear within {waitLimit.TotalSeconds} seconds.");
+            }
+            await Task.Delay(waitStep);
+        }
+    }
+
+    // Shows is whether the text is in the window's name or an element's line, ignoring case.
+    static bool Shows(View screen, string text)
+    {
+        if (screen.InFront.Contains(text, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+        foreach (var line in screen.Elements)
+        {
+            if (line.Contains(text, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     // Show numbers the elements worth listing, keeps them as the latest
