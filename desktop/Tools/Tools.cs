@@ -9,11 +9,15 @@ static class Tools
     // Needs is what the tool needs granted before it runs.
     record Tool(Func<JsonElement, Task<object>> Run, params Access[] Needs);
 
+    // The screen tools share the latest screen; Node will own it once it runs xenon without a window.
+    static readonly Elements elements = new();
+
     static readonly Dictionary<string, Tool> all = new()
     {
         ["device_state"] = new(DeviceState.Run),
         ["list_apps"] = new(ListApps.Run),
         ["run_command"] = new(RunCommand.Run),
+        ["screen"] = new(new ReadScreen(elements).Run, Access.Accessibility),
     };
 
     static readonly JsonSerializerOptions json = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };

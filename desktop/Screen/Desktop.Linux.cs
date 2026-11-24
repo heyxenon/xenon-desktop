@@ -1,0 +1,179 @@
+using Tmds.DBus.Protocol;
+using Xenon.DBus;
+
+namespace Xenon;
+
+// Desktop reads and drives other apps through the Linux accessibility bus
+// (AT-SPI), which works on X11 and Wayland alike for apps that support it.
+static class Desktop
+{
+    // Node is one accessible object: an app, a window or an element.
+    record Node(DBusService Service, string Path)
+    {
+        public Accessible Accessible => Service.CreateAccessible(Path);
+        public DBus.Action Action => Service.CreateAction(Path);
+        public Component Component => Service.CreateComponent(Path);
+        public Text Text => Service.CreateText(Path);
+    }
+
+    // Seen is what one call round tells about a node. States is AT-SPI's
+    // state set: one bit per State.
+    record Seen(string Role, string Name, ulong States, string[] Interfaces)
+    {
+        public bool Has(State state) => (States & 1UL << (int)state) != 0;
+        public bool Can(string iface) => Interfaces.Contains("org.a11y.atspi." + iface);
+    }
+
+    enum State { Active = 1, Editable = 7, Showing = 25 }
+
+    static readonly string[] invoking = ["click", "press", "activate", "toggle", "jump", "open", "select"];
+    // The accessibility bus is a bus of its own, found through the session
+    // bus. Xenon connects to it once, on first use.
+    static readonly Lazy<Task<DBusConnection>> connection = new(Connect);
+
+    // Readable is the desktop's accessibility switch; apps show their elements only while it's on.
+    public static Task<bool> Readable() => Launcher().CreateStatus("/org/a11y/bus").GetIsEnabledAsync();
+
+    static DBusService Launcher() => new(DBusConnection.Session, "org.a11y.Bus");
+
+    static async Task<DBusConnection> Connect()
+    {
+        var address = await Launcher().CreateBus("/org/a11y/bus").GetAddressAsync();
+        var bus = new DBusConnection(address);
+        await bus.ConnectAsync();
+        return bus;
+    }
+
+    // Read returns the active window, named as “title” — app, and its shown elements in reading order.
+    public static async Task<(string Name, List<Elements.Element> Elements)> Read()
+    {
+        var (window, name) = await Front() ?? throw new InvalidOperationException(Elements.NoWindow);
+        var elements = new List<Elements.Element>();
+        await foreach (var (node, seen) in Walk(window).Take(Elements.MostElements))
+        {
+            elements.Add(await Element(node, seen));
+        }
+        return (name, elements);
+    }
+
+    static async Task<(Node Window, string Name)?> Front()
+    {
+        foreach (var app in await Children(await Root()))
+        {
+            foreach (var window in await Children(app))
+            {
+                var seen = await Describe(window);
+                if (seen.Has(State.Active))
+                {
+                    return (window, $"“{seen.Name}” — {await app.Accessible.GetNameAsync()}");
+                }
+            }
+        }
+        return null;
+    }
+
+    // Root is the registry's root node, whose children are the apps.
+    static async Task<Node> Root()
+    {
+        var registry = new DBusService(await connection.Value, "org.a11y.atspi.Registry");
+        return new Node(registry, "/org/a11y/atspi/accessible/root");
+    }
+
+    // Walk visits a window's shown elements, in reading order. It pushes each
+    // node's children last first, so they come off the stack first to last.
+    static async IAsyncEnumerable<(Node Node, Seen Seen)> Walk(Node window)
+    {
+        var next = new Stack<Node>([window]);
+        while (next.TryPop(out var node))
+        {
+            var seen = await Describe(node);
+            if (node != window && !seen.Has(State.Showing))
+            {
+                continue;
+            }
+            yield return (node, seen);
+            foreach (var child in Enumerable.Reverse(await Children(node)))
+            {
+                next.Push(child);
+            }
+        }
+    }
+
+    static async Task<Elements.Element> Element(Node node, Seen seen)
+    {
+        (int X, int Y)? centre = null;
+        if (seen.Can("Component"))
+        {
+            centre = await Centre(node);
+        }
+        Func<Task>? action = null;
+        if (seen.Can("Action"))
+        {
+            var index = await InvokingAction(node);
+            if (index != null)
+            {
+                action = () => node.Action.DoActionAsync(index.Value);
+            }
+        }
+        var label = await Label(node, seen);
+        var editable = seen.Has(State.Editable);
+        var scrolls = seen.Role == "scroll pane";
+        return new(seen.Role, label, centre, action, editable, scrolls);
+    }
+
+    // Centre is the middle of the element, in screen pixels.
+    static async Task<(int X, int Y)> Centre(Node node)
+    {
+        const uint screenCoordinates = 0;
+        var (x, y, width, height) = await node.Component.GetExtentsAsync(screenCoordinates);
+        return (x + width / 2, y + height / 2);
+    }
+
+    // Label is the element's name, or the start of its text when it has none, as a text field does.
+    static async Task<string> Label(Node node, Seen seen)
+    {
+        if (seen.Name.Length > 0 || !seen.Can("Text"))
+        {
+            return seen.Name;
+        }
+        return await node.Text.GetTextAsync(0, 200);
+    }
+
+    static async Task<Seen> Describe(Node node)
+    {
+        var accessible = node.Accessible;
+        var role = await accessible.GetRoleNameAsync();
+        var name = await accessible.GetNameAsync();
+        var interfaces = await accessible.GetInterfacesAsync();
+        // The state set comes as two 32-bit words, low word first.
+        var words = await accessible.GetStateAsync();
+        var states = words[0] | (ulong)words[1] << 32;
+        return new(role, name, states, interfaces);
+    }
+
+    // InvokingAction returns the index of the action that presses the element, if it has one.
+    static async Task<int?> InvokingAction(Node node)
+    {
+        var count = await node.Action.GetNActionsAsync();
+        for (var i = 0; i < count; i++)
+        {
+            var name = await node.Action.GetNameAsync(i);
+            if (invoking.Contains(name))
+            {
+                return i;
+            }
+        }
+        return null;
+    }
+
+    static async Task<List<Node>> Children(Node node)
+    {
+        var bus = await connection.Value;
+        var children = new List<Node>();
+        foreach (var (name, path) in await node.Accessible.GetChildrenAsync())
+        {
+            children.Add(new Node(new DBusService(bus, name), path));
+        }
+        return children;
+    }
+}
