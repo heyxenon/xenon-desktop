@@ -1,26 +1,19 @@
-using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Threading;
 
 namespace Xenon;
 
-// Screen is the main window. It owns xenon for now; a background service will later.
+// Screen is the main window, a view of the node. Closing it hides it.
 sealed class Screen : Window
 {
-    record Peer(string Name, bool Online);
-
-    public static readonly string Home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create), "Xenon");
-
+    readonly Node node;
     readonly StackPanel status = new() { Spacing = 8, Margin = new Thickness(0, 0, 0, 16) };
     readonly ContentControl body = new();
-    Bind? xenon;
     Chat? chat;
-    string? error, link, name;
-    Peer[] peers = [];
 
-    public Screen()
+    public Screen(Node node)
     {
+        this.node = node;
         Title = "xenon";
         Width = 560;
         Height = 640;
@@ -29,135 +22,66 @@ sealed class Screen : Window
         page.Children.Add(status);
         page.Children.Add(body);
         Content = page;
-        Start();
+        node.Started += OnStarted;
+        node.Changed += Render;
+        node.Chatted += (topic, json) => chat?.OnEvent(topic, json);
+        OnStarted();
+        Render();
     }
 
-    void Start()
+    protected override void OnClosing(WindowClosingEventArgs e)
     {
-        var model = ModelPicker.Saved();
-        var settings = JsonSerializer.Serialize(new Dictionary<string, object?>
+        if (e.CloseReason == WindowCloseReason.WindowClosing)
         {
-            ["dir"] = Path.Combine(Home, "network"),
-            ["hostname"] = Environment.MachineName.ToLowerInvariant(),
-            ["label"] = Environment.MachineName,
-            ["kind"] = "laptop",
-            ["platform"] = OperatingSystem.IsWindows() ? "windows" : "linux",
-            ["zone"] = Zone(),
-            ["model"] = model,
-            ["tools"] = Tools.Names,
-        });
-        try
-        {
-            xenon = new Bind(settings, (topic, body) => Dispatcher.UIThread.Post(() => OnEvent(topic, body)));
+            e.Cancel = true;
+            Hide();
         }
-        catch (InvalidOperationException e)
+        base.OnClosing(e);
+    }
+
+    void OnStarted()
+    {
+        if (node.Xenon is not { } xenon)
         {
-            error = e.Message;
-            Render();
             return;
         }
-        var joining = xenon;
-        chat = new Chat(joining);
-        body.Content = model == null ? ModelPicker.View(joining, Restart) : chat.View(() => body.Content = ModelPicker.View(joining, Restart));
-        Task.Run(() =>
+        chat = new Chat(xenon);
+        void Pick() => body.Content = ModelPicker.View(xenon, node.Restart);
+        if (node.HasModel)
         {
-            try
-            {
-                joining.Start();
-            }
-            catch (InvalidOperationException e)
-            {
-                Dispatcher.UIThread.Post(() =>
-                {
-                    error = e.Message;
-                    Render();
-                });
-            }
-        });
-        Render();
-    }
-
-    // Restart restarts xenon so it picks up a new model.
-    void Restart()
-    {
-        name = null;
-        xenon?.Stop();
-        Start();
-    }
-
-    protected override void OnClosed(EventArgs e)
-    {
-        xenon?.Stop();
-        base.OnClosed(e);
-    }
-
-    void OnEvent(string topic, string body)
-    {
-        using var json = JsonDocument.Parse(body);
-        switch (topic)
-        {
-            case "link":
-                link = json.RootElement.GetProperty("link").GetString();
-                break;
-            case "up":
-                link = null;
-                name = json.RootElement.GetProperty("Name").GetString();
-                break;
-            case "peers":
-                peers = json.Deserialize<Peer[]>() ?? [];
-                break;
-            case "removed":
-                Restart(); // signs in again
-                return;
-            case "step":
-            case "done":
-                chat?.OnEvent(topic, json.RootElement);
-                return;
-            case "tool":
-                _ = Answer(json.RootElement.Clone());
-                return;
+            body.Content = chat.View(Pick);
         }
-        Render();
-    }
-
-    async Task Answer(JsonElement call)
-    {
-        var answer = await Tools.Answer(call);
-        xenon?.Call("result", answer);
+        else
+        {
+            Pick();
+        }
     }
 
     void Render()
     {
         status.Children.Clear();
-        if (error != null)
+        if (node.Error != null)
         {
-            status.Children.Add(new TextBlock { Text = $"Couldn't join: {error}" });
+            status.Children.Add(new TextBlock { Text = $"Couldn't join: {node.Error}." });
         }
-        else if (link != null)
+        else if (node.Link != null)
         {
             var signIn = new Button { Content = "Sign in" };
-            var url = new Uri(link);
+            var url = new Uri(node.Link);
             signIn.Click += (_, _) => Launcher.LaunchUriAsync(url);
             status.Children.Add(signIn);
         }
-        else if (name == null)
+        else if (node.Name == null)
         {
             status.Children.Add(new TextBlock { Text = "Joining…" });
         }
         else
         {
-            status.Children.Add(new TextBlock { Text = $"This is {name}", FontSize = 20 });
-            foreach (var peer in peers)
+            status.Children.Add(new TextBlock { Text = $"This is {node.Name}", FontSize = 20 });
+            foreach (var peer in node.Peers)
             {
                 status.Children.Add(new TextBlock { Text = peer.Online ? $"{peer.Name} · online" : $"{peer.Name} · offline" });
             }
         }
-    }
-
-    // Zone returns the local time zone's IANA name, which is what Go expects.
-    static string Zone()
-    {
-        var zone = TimeZoneInfo.Local;
-        return zone.HasIanaId ? zone.Id : TimeZoneInfo.TryConvertWindowsIdToIanaId(zone.Id, out var iana) ? iana : "UTC";
     }
 }

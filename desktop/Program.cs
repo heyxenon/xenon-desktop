@@ -1,27 +1,72 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Themes.Fluent;
 
 namespace Xenon;
 
-// One app for Windows and Linux, with the UI built in code.
+// One app for Windows and Linux, with the UI built in code. It keeps running
+// in the tray after its window closes, until Quit.
 static class Program
 {
     [STAThread]
-    static void Main(string[] args) =>
-        AppBuilder.Configure<App>().UsePlatformDetect().StartWithClassicDesktopLifetime(args);
+    static void Main(string[] args)
+    {
+        if (Instance.Knock())
+        {
+            return;
+        }
+        AppBuilder.Configure<App>().UsePlatformDetect().StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
+    }
 }
 
 sealed class App : Application
 {
+    readonly Node node = new();
+    Screen? screen;
+
     public override void Initialize() => Styles.Add(new FluentTheme());
 
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = new Screen();
+            if (!Directory.Exists(Node.Home))
+            {
+                Startup.Enable();
+            }
+            node.Start();
+            desktop.Exit += (_, _) => node.Stop();
+            ShowTray(desktop);
+            _ = Instance.Listen(Open);
+            if (desktop.Args?.Contains(Startup.Background) != true)
+            {
+                Open();
+            }
         }
         base.OnFrameworkInitializationCompleted();
+    }
+
+    void Open()
+    {
+        screen ??= new Screen(node);
+        screen.Show();
+        screen.Activate();
+    }
+
+    void ShowTray(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        var open = new NativeMenuItem("Open xenon");
+        open.Click += (_, _) => Open();
+        var quit = new NativeMenuItem("Quit xenon");
+        quit.Click += (_, _) => desktop.Shutdown();
+        var tray = new TrayIcon
+        {
+            Icon = new WindowIcon(typeof(App).Assembly.GetManifestResourceStream("icon.png")!),
+            ToolTipText = "xenon",
+            Menu = [open, quit],
+        };
+        tray.Clicked += (_, _) => Open();
+        TrayIcon.SetIcons(this, [tray]);
     }
 }
