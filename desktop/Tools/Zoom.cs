@@ -1,0 +1,17 @@
+using System.Text.Json;
+
+namespace Xenon;
+
+// zoom zooms at a place in the window in front, given as 0 to 1000 across and down it.
+sealed class Zoom(Elements elements)
+{
+    public async Task<object> Run(JsonElement args)
+    {
+        var x = args.GetProperty("x").GetInt32();
+        var y = args.GetProperty("y").GetInt32();
+        var direction = args.GetProperty("direction").GetString()!;
+        var window = await Desktop.Box();
+        Input.Zoom(window.At(x, y), direction);
+        return await elements.Settled();
+    }
+}

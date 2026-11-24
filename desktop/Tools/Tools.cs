@@ -15,10 +15,14 @@ static class Tools
     static readonly Dictionary<string, Tool> all = new()
     {
         ["device_state"] = new(DeviceState.Run),
+        ["drag"] = new(new Drag(elements).Run, Access.Accessibility),
         ["list_apps"] = new(ListApps.Run),
         ["run_command"] = new(RunCommand.Run),
         ["screen"] = new(new ReadScreen(elements).Run, Access.Accessibility),
+        ["scroll"] = new(new Scroll(elements).Run, Access.Accessibility),
         ["tap"] = new(new Tap(elements).Run, Access.Accessibility),
+        ["tap_at"] = new(new TapAt(elements).Run, Access.Accessibility),
+        ["zoom"] = new(new Zoom(elements).Run, Access.Accessibility),
     };
 
     static readonly JsonSerializerOptions json = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
