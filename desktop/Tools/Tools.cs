@@ -18,6 +18,7 @@ static class Tools
         ["list_apps"] = new(ListApps.Run),
         ["run_command"] = new(RunCommand.Run),
         ["screen"] = new(new ReadScreen(elements).Run, Access.Accessibility),
+        ["tap"] = new(new Tap(elements).Run, Access.Accessibility),
     };
 
     static readonly JsonSerializerOptions json = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };

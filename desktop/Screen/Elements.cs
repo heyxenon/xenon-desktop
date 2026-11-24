@@ -16,6 +16,11 @@ sealed class Elements
     public const int MostElements = 1_500;
     const int longestLabel = 120;
 
+    // After an action, xenon reads the screen every settleStep until two reads
+    // match, for at most settleLimit.
+    static readonly TimeSpan settleStep = TimeSpan.FromMilliseconds(120);
+    static readonly TimeSpan settleLimit = TimeSpan.FromSeconds(1.5);
+
     Dictionary<string, Element> latest = [];
 
     // Read reads the window in front and keeps its elements as the latest screen.
@@ -23,6 +28,37 @@ sealed class Elements
     {
         var (name, elements) = await Desktop.Read();
         return new(name, Show(elements));
+    }
+
+    // Settled reads the screen after an action, once it stops changing.
+    public async Task<View> Settled()
+    {
+        var until = DateTime.UtcNow + settleLimit;
+        await Task.Delay(settleStep);
+        var screen = await Read();
+        while (DateTime.UtcNow < until)
+        {
+            await Task.Delay(settleStep);
+            var again = await Read();
+            if (Same(again, screen))
+            {
+                break;
+            }
+            screen = again;
+        }
+        return screen;
+    }
+
+    static bool Same(View one, View other) => one.InFront == other.InFront && one.Elements.SequenceEqual(other.Elements);
+
+    // Find takes a ref from the latest screen, such as e12.
+    public Element Find(string reference)
+    {
+        if (latest.TryGetValue(reference, out var element))
+        {
+            return element;
+        }
+        throw new ArgumentException($"No element {reference} on the latest screen. Read the screen again.");
     }
 
     // Show numbers the elements worth listing, keeps them as the latest

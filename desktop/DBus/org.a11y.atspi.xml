@@ -31,6 +31,9 @@
       <arg name="coordType" type="u" direction="in"/>
       <arg name="extents" type="(iiii)" direction="out"/>
     </method>
+    <method name="GrabFocus">
+      <arg name="focused" type="b" direction="out"/>
+    </method>
   </interface>
   <interface name="org.a11y.atspi.Text">
     <method name="GetText">

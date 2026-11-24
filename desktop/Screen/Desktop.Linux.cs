@@ -107,7 +107,12 @@ static class Desktop
             centre = await Centre(node);
         }
         Func<Task>? action = null;
-        if (seen.Can("Action"))
+        if (seen.Has(State.Editable))
+        {
+            // Tapping a text field focuses it; its own action would submit it.
+            action = () => Focus(node, centre);
+        }
+        else if (seen.Can("Action"))
         {
             var index = await InvokingAction(node);
             if (index != null)
@@ -127,6 +132,24 @@ static class Desktop
         const uint screenCoordinates = 0;
         var (x, y, width, height) = await node.Component.GetExtentsAsync(screenCoordinates);
         return (x + width / 2, y + height / 2);
+    }
+
+    // Focus focuses an element. GTK 4's text fields can't take focus that
+    // way, so those get a click instead.
+    static async Task Focus(Node node, (int X, int Y)? centre)
+    {
+        try
+        {
+            await node.Component.GrabFocusAsync();
+        }
+        catch (DBusErrorReplyException e) when (e.ErrorName == "org.freedesktop.DBus.Error.NotSupported")
+        {
+            if (centre == null)
+            {
+                throw;
+            }
+            Input.Click(centre.Value);
+        }
     }
 
     // Label is the element's name, or the start of its text when it has none, as a text field does.
