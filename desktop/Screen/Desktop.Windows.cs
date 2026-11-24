@@ -75,9 +75,26 @@ static class Desktop
         foreach (var window in automation.GetDesktop().FindAllChildren(found => found.ByControlType(ControlType.Window)))
         {
             using var app = Process.GetProcessById(window.Properties.ProcessId.Value);
-            windows.Add(new(window.Name, app.ProcessName, Minimized(window), Inoperable(app)));
+            windows.Add(new(window.Name, app.ProcessName, Minimized(window), Inoperable(app), () => Raise(window)));
         }
         return Task.FromResult(windows);
+    }
+
+    // Raise restores the window if it's minimized and brings it to the front.
+    static Task Raise(AutomationElement window)
+    {
+        if (Minimized(window))
+        {
+            window.Patterns.Window.Pattern.SetWindowVisualState(WindowVisualState.Normal);
+        }
+        window.SetForeground();
+        return OpenWindow.Raised(() => IsForeground(window), window.Name);
+    }
+
+    static Task<bool> IsForeground(AutomationElement window)
+    {
+        var front = (nint)PInvoke.GetForegroundWindow();
+        return Task.FromResult(front == window.Properties.NativeWindowHandle.Value);
     }
 
     static bool Minimized(AutomationElement window)
