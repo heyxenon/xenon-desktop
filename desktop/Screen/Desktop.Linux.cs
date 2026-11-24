@@ -120,12 +120,26 @@ static class Desktop
     public static async Task<List<OpenWindow>> Windows()
     {
         var windows = new List<OpenWindow>();
-        await foreach (var (app, _, seen) in TopLevel())
+        await foreach (var (app, window, seen) in TopLevel())
         {
             var minimized = seen.Has(State.Iconified);
-            windows.Add(new(seen.Name, app, minimized, null));
+            windows.Add(new(seen.Name, app, minimized, null, () => Raise(window, seen.Name)));
         }
         return windows;
+    }
+
+    // Raise asks the window to take focus, which brings it to the front on
+    // desktops that honour it; Wayland leaves that to the person.
+    static async Task Raise(Node window, string title)
+    {
+        await window.Component.GrabFocusAsync();
+        await OpenWindow.Raised(() => IsInFront(window), title);
+    }
+
+    static async Task<bool> IsInFront(Node window)
+    {
+        var front = await Front();
+        return front != null && front.Value.Window == window;
     }
 
     static async Task<(Node Window, string Name)?> Front()
