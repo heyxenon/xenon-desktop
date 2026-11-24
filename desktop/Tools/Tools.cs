@@ -12,6 +12,7 @@ static class Tools
     static readonly Dictionary<string, Tool> all = new()
     {
         ["device_state"] = new(DeviceState.Run),
+        ["run_command"] = new(RunCommand.Run),
     };
 
     static readonly JsonSerializerOptions json = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
