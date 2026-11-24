@@ -44,6 +44,7 @@ sealed class Screen : Window
             ["platform"] = OperatingSystem.IsWindows() ? "windows" : "linux",
             ["zone"] = Zone(),
             ["model"] = model,
+            ["tools"] = Tools.Names,
         });
         try
         {
@@ -112,8 +113,17 @@ sealed class Screen : Window
             case "done":
                 chat?.OnEvent(topic, json.RootElement);
                 return;
+            case "tool":
+                _ = Answer(json.RootElement.Clone());
+                return;
         }
         Render();
+    }
+
+    async Task Answer(JsonElement call)
+    {
+        var answer = await Tools.Answer(call);
+        xenon?.Call("result", answer);
     }
 
     void Render()
