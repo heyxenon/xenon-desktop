@@ -39,6 +39,10 @@
     <AdditionalFiles Include="DBus/*.xml" Namespace="Xenon.DBus" DBusGeneratorMode="Proxy" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="../shared/assets/logo/icon-1024.png" LogicalName="icon.png" />
+  </ItemGroup>
+
   <!-- The Go side, built into libs/ from shared/libxenon/cmd/xenon-c. -->
   <ItemGroup>
     <None Include="libs/*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

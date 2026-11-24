@@ -70,7 +70,7 @@ static class RunCommand
 
     static string Workspace()
     {
-        var folder = Path.Combine(Screen.Home, "workspace");
+        var folder = Path.Combine(Node.Home, "workspace");
         Directory.CreateDirectory(folder);
         return folder;
     }
