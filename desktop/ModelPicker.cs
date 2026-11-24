@@ -36,37 +36,45 @@ static class ModelPicker
         var provider = new ComboBox { PlaceholderText = "Provider", ItemsSource = providers.Select(p => p.Name).ToArray() };
         var model = new ComboBox { PlaceholderText = "Model" };
         var key = new TextBox { PlaceholderText = "API key", PasswordChar = '•' };
+        var source = new TextBox { PlaceholderText = "Or a Hugging Face URL or org/repo:QUANT", IsVisible = false };
         var save = new Button { Content = "Save" };
         provider.SelectionChanged += (_, _) =>
         {
             var p = providers[provider.SelectedIndex];
             model.ItemsSource = p.Models.Select(m => m.Name).ToArray();
             key.IsVisible = p.Id != Local;
+            source.IsVisible = p.Id == Local;
         };
         save.Click += (_, _) =>
         {
-            if (provider.SelectedIndex < 0 || model.SelectedIndex < 0)
+            if (provider.SelectedIndex < 0)
             {
                 return;
             }
             var p = providers[provider.SelectedIndex];
-            var needsKey = p.Id != Local;
-            if (needsKey && string.IsNullOrWhiteSpace(key.Text))
+            var local = p.Id == Local;
+            string? name = local && !string.IsNullOrWhiteSpace(source.Text) ? source.Text.Trim()
+                : model.SelectedIndex >= 0 ? p.Models[model.SelectedIndex].Id : null;
+            if (name == null)
             {
                 return;
             }
-            if (needsKey)
+            if (!local && string.IsNullOrWhiteSpace(key.Text))
+            {
+                return;
+            }
+            if (!local)
             {
                 keys.AddOrUpdate(p.Id, "key", key.Text!);
             }
             Directory.CreateDirectory(Screen.Home);
-            File.WriteAllText(file, JsonSerializer.Serialize(new Picked(p.Id, p.Models[model.SelectedIndex].Id), web));
+            File.WriteAllText(file, JsonSerializer.Serialize(new Picked(p.Id, name), web));
             picked();
         };
         return new StackPanel
         {
             Spacing = 8,
-            Children = { new TextBlock { Text = "Model", FontSize = 16 }, provider, model, key, save },
+            Children = { new TextBlock { Text = "Model", FontSize = 16 }, provider, model, key, source, save },
         };
     }
 }
