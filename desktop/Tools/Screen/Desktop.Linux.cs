@@ -28,6 +28,11 @@ static class Desktop
     enum State { Active = 1, Editable = 7, Focused = 12, Iconified = 15, Showing = 25 }
 
     static readonly string[] invoking = ["click", "press", "activate", "toggle", "jump", "open", "select"];
+
+    // An app that stops answering would hang every screen read, so each call
+    // to an app gets callLimit, and an app or element that misses it is skipped.
+    static readonly TimeSpan callLimit = TimeSpan.FromSeconds(1);
+
     // The accessibility bus is a bus of its own, found through the session
     // bus. Xenon connects to it once, on first use.
     static readonly Lazy<Task<DBusConnection>> connection = new(Connect);
@@ -52,7 +57,14 @@ static class Desktop
         var elements = new List<Elements.Element>();
         await foreach (var (node, seen) in Walk(window).Take(Elements.MostElements))
         {
-            elements.Add(await Element(node, seen));
+            try
+            {
+                elements.Add(await Element(node, seen));
+            }
+            catch (TimeoutException)
+            {
+                // The element stopped answering part way; leave it out.
+            }
         }
         return (name, elements);
     }
@@ -159,12 +171,30 @@ static class Desktop
     {
         foreach (var app in await Children(await Root()))
         {
-            var name = await app.Accessible.GetNameAsync();
-            foreach (var window in await Children(app))
+            foreach (var window in await WindowsOf(app))
             {
-                yield return (name, window, await Describe(window));
+                yield return window;
             }
         }
+    }
+
+    // WindowsOf describes one app's windows, or none if the app doesn't answer in time.
+    static async Task<List<(string App, Node Window, Seen Seen)>> WindowsOf(Node app)
+    {
+        var windows = new List<(string App, Node Window, Seen Seen)>();
+        try
+        {
+            var name = await WithinCallLimit(app.Accessible.GetNameAsync());
+            foreach (var window in await Children(app))
+            {
+                windows.Add((name, window, await Describe(window)));
+            }
+        }
+        catch (TimeoutException)
+        {
+            return [];
+        }
+        return windows;
     }
 
     // Root is the registry's root node, whose children are the apps.
@@ -176,21 +206,48 @@ static class Desktop
 
     // Walk visits a window's shown elements, in reading order. It pushes each
     // node's children last first, so they come off the stack first to last.
+    // A node that doesn't answer in time is skipped with its children.
     static async IAsyncEnumerable<(Node Node, Seen Seen)> Walk(Node window)
     {
         var next = new Stack<Node>([window]);
         while (next.TryPop(out var node))
         {
-            var seen = await Describe(node);
-            if (node != window && !seen.Has(State.Showing))
+            var seen = await DescribeOrNull(node);
+            if (seen == null || (node != window && !seen.Has(State.Showing)))
             {
                 continue;
             }
             yield return (node, seen);
-            foreach (var child in Enumerable.Reverse(await Children(node)))
+            foreach (var child in Enumerable.Reverse(await ChildrenOrNone(node)))
             {
                 next.Push(child);
             }
+        }
+    }
+
+    // DescribeOrNull is Describe, or null when the node doesn't answer within callLimit.
+    static async Task<Seen?> DescribeOrNull(Node node)
+    {
+        try
+        {
+            return await Describe(node);
+        }
+        catch (TimeoutException)
+        {
+            return null;
+        }
+    }
+
+    // ChildrenOrNone is Children, or none when the node doesn't answer within callLimit.
+    static async Task<List<Node>> ChildrenOrNone(Node node)
+    {
+        try
+        {
+            return await Children(node);
+        }
+        catch (TimeoutException)
+        {
+            return [];
         }
     }
 
@@ -225,7 +282,7 @@ static class Desktop
     static async Task<(int X, int Y)> Centre(Node node)
     {
         const uint screenCoordinates = 0;
-        var (x, y, width, height) = await node.Component.GetExtentsAsync(screenCoordinates);
+        var (x, y, width, height) = await WithinCallLimit(node.Component.GetExtentsAsync(screenCoordinates));
         return (x + width / 2, y + height / 2);
     }
 
@@ -254,17 +311,17 @@ static class Desktop
         {
             return seen.Name;
         }
-        return await node.Text.GetTextAsync(0, 200);
+        return await WithinCallLimit(node.Text.GetTextAsync(0, 200));
     }
 
     static async Task<Seen> Describe(Node node)
     {
         var accessible = node.Accessible;
-        var role = await accessible.GetRoleNameAsync();
-        var name = await accessible.GetNameAsync();
-        var interfaces = await accessible.GetInterfacesAsync();
+        var role = await WithinCallLimit(accessible.GetRoleNameAsync());
+        var name = await WithinCallLimit(accessible.GetNameAsync());
+        var interfaces = await WithinCallLimit(accessible.GetInterfacesAsync());
         // The state set comes as two 32-bit words, low word first.
-        var words = await accessible.GetStateAsync();
+        var words = await WithinCallLimit(accessible.GetStateAsync());
         var states = words[0] | (ulong)words[1] << 32;
         return new(role, name, states, interfaces);
     }
@@ -272,10 +329,10 @@ static class Desktop
     // InvokingAction returns the index of the action that presses the element, if it has one.
     static async Task<int?> InvokingAction(Node node)
     {
-        var count = await node.Action.GetNActionsAsync();
+        var count = await WithinCallLimit(node.Action.GetNActionsAsync());
         for (var i = 0; i < count; i++)
         {
-            var name = await node.Action.GetNameAsync(i);
+            var name = await WithinCallLimit(node.Action.GetNameAsync(i));
             if (invoking.Contains(name))
             {
                 return i;
@@ -288,10 +345,13 @@ static class Desktop
     {
         var bus = await connection.Value;
         var children = new List<Node>();
-        foreach (var (name, path) in await node.Accessible.GetChildrenAsync())
+        foreach (var (name, path) in await WithinCallLimit(node.Accessible.GetChildrenAsync()))
         {
             children.Add(new Node(new DBusService(bus, name), path));
         }
         return children;
     }
+
+    // WithinCallLimit waits for an app's answer for at most callLimit, then throws TimeoutException.
+    static Task<T> WithinCallLimit<T>(Task<T> call) => call.WaitAsync(callLimit);
 }
