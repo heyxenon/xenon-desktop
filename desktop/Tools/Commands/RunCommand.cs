@@ -9,6 +9,11 @@ namespace Xenon;
 static class RunCommand
 {
     static readonly TimeSpan limit = TimeSpan.FromMinutes(2);
+    // A command that starts a program and leaves it running, such as
+    // `firefox &` or `xdg-open`, leaves it holding the output pipes, so they
+    // may never close. After the shell ends, xenon waits this long for the
+    // rest of the output, then returns what it has.
+    static readonly TimeSpan grace = TimeSpan.FromSeconds(1);
     const int keptCharacters = 8_000;
 
     public static async Task<object> Run(JsonElement args)
@@ -17,29 +22,67 @@ static class RunCommand
         using var shell = Process.Start(Shell(command))!;
         // A command that waits for input gets none, so it ends.
         shell.StandardInput.Close();
-        // Read both streams while it runs, so a full pipe can't stall it.
-        var printed = shell.StandardOutput.ReadToEndAsync();
-        var failed = shell.StandardError.ReadToEndAsync();
+        // Read both streams while it runs, so a full pipe can't stall it, into
+        // one output in the order the lines came, as a terminal shows them.
+        var printed = new StringBuilder();
+        var reading = Task.WhenAll(Collect(shell.StandardOutput, printed), Collect(shell.StandardError, printed));
 
-        using var timeout = new CancellationTokenSource(limit);
-        var timedOut = false;
-        try
-        {
-            await shell.WaitForExitAsync(timeout.Token);
-        }
-        catch (OperationCanceledException)
+        var finished = await ExitsInTime(shell);
+        if (!finished)
         {
             shell.Kill(entireProcessTree: true);
-            timedOut = true;
         }
+        await Task.WhenAny(reading, Task.Delay(grace));
 
-        var all = await printed + await failed;
-        var output = Tail(all.Trim());
-        if (timedOut)
+        var output = Tail(Snapshot(printed));
+        if (!finished)
         {
             throw new TimeoutException($"Stopped after {limit.TotalMinutes} minutes. It printed: {output}");
         }
         return new { exitCode = shell.ExitCode, output };
+    }
+
+    // ExitsInTime waits for the shell to exit, and says whether it did within the limit.
+    static async Task<bool> ExitsInTime(Process shell)
+    {
+        using var timeout = new CancellationTokenSource(limit);
+        try
+        {
+            await shell.WaitForExitAsync(timeout.Token);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+    }
+
+    // Collect copies a stream into the output a whole line at a time, so lines
+    // from the two streams never run together, and what came so far can be
+    // read at any time.
+    static async Task Collect(StreamReader stream, StringBuilder output)
+    {
+        while (true)
+        {
+            var line = await stream.ReadLineAsync();
+            if (line == null)
+            {
+                return;
+            }
+            lock (output)
+            {
+                output.AppendLine(line);
+            }
+        }
+    }
+
+    // Snapshot is the output collected so far.
+    static string Snapshot(StringBuilder collected)
+    {
+        lock (collected)
+        {
+            return collected.ToString().Trim();
+        }
     }
 
     static ProcessStartInfo Shell(string command)
