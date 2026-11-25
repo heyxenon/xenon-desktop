@@ -78,8 +78,8 @@ static class Input
         await Backend.Button(MouseButton.Button1, down: false);
     }
 
-    // Press presses a button at a point and holds it for hold, which is a long press.
-    public static async Task Press((int X, int Y) at, TimeSpan hold, bool right)
+    // Click presses a button at a point and holds it for hold, which is a long press.
+    public static async Task Click((int X, int Y) at, TimeSpan hold, bool right)
     {
         var button = MouseButton.Button1;
         if (right)
@@ -139,9 +139,9 @@ static class Input
         await Backend.Key(control, down: false);
     }
 
-    // Press presses a key or a chord, such as enter, f5 or ctrl+s. The last
+    // PressKeys presses a key or a chord, such as enter, f5 or ctrl+s. The last
     // name is the key; the names before it are modifiers held down with it.
-    public static async Task Press(string chord)
+    public static async Task PressKeys(string chord)
     {
         var names = chord.ToLowerInvariant().Split('+');
         var keys = new List<Key>();

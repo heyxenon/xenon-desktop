@@ -23,7 +23,7 @@ static class Program
 sealed class App : Application
 {
     readonly Node node = new();
-    Screen? screen;
+    MainWindow? window;
 
     public override void Initialize() => Styles.Add(new FluentTheme());
 
@@ -49,9 +49,9 @@ sealed class App : Application
 
     void Open()
     {
-        screen ??= new Screen(node);
-        screen.Show();
-        screen.Activate();
+        window ??= new MainWindow(node);
+        window.Show();
+        window.Activate();
     }
 
     void ShowTray(IClassicDesktopStyleApplicationLifetime desktop)

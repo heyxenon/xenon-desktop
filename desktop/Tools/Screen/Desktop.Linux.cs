@@ -9,8 +9,9 @@ namespace Xenon;
 // (AT-SPI), which works on X11 and Wayland alike for apps that support it.
 static class Desktop
 {
-    // Node is one accessible object: an app, a window or an element.
-    record Node(DBusService Service, string Path)
+    // AccessibleObject is one object on the accessibility bus: an app, a
+    // window or an element.
+    record AccessibleObject(DBusService Service, string Path)
     {
         public Accessible Accessible => Service.CreateAccessible(Path);
         public DBus.Action Action => Service.CreateAction(Path);
@@ -134,7 +135,7 @@ static class Desktop
         await Insert(field, text);
     }
 
-    static async Task<Node> FocusedField()
+    static async Task<AccessibleObject> FocusedField()
     {
         var front = await Front();
         if (front == null)
@@ -152,7 +153,7 @@ static class Desktop
     }
 
     // Insert inserts text at the caret and moves the caret past it.
-    static async Task Insert(Node field, string text)
+    static async Task Insert(AccessibleObject field, string text)
     {
         var caret = await field.Text.GetCaretOffsetAsync();
         await field.EditableText.InsertTextAsync(caret, text, await LengthFor(field, text));
@@ -171,7 +172,7 @@ static class Desktop
     // LengthFor is the text's length as the field's toolkit counts it. Qt
     // counts UTF-16 units and cuts the text to that length, so -1 inserts
     // nothing; GTK and the other ATK toolkits count UTF-8 bytes.
-    static async Task<int> LengthFor(Node field, string text)
+    static async Task<int> LengthFor(AccessibleObject field, string text)
     {
         var toolkit = await field.App.GetToolkitNameAsync();
         if (toolkit == "Qt")
@@ -220,19 +221,19 @@ static class Desktop
 
     // Raise asks the window to take focus, which brings it to the front on
     // desktops that honour it; Wayland leaves that to the person.
-    static async Task Raise(Node window, string title)
+    static async Task Raise(AccessibleObject window, string title)
     {
         await window.Component.GrabFocusAsync();
         await OpenWindow.Raised(() => IsInFront(window), title);
     }
 
-    static async Task<bool> IsInFront(Node window)
+    static async Task<bool> IsInFront(AccessibleObject window)
     {
         var front = await Front();
         return front != null && front.Value.Window == window;
     }
 
-    static async Task<(Node Window, string Name)?> Front()
+    static async Task<(AccessibleObject Window, string Name)?> Front()
     {
         await foreach (var (app, window, seen) in TopLevel())
         {
@@ -245,7 +246,7 @@ static class Desktop
     }
 
     // TopLevel visits each app's windows, with the app's name.
-    static async IAsyncEnumerable<(string App, Node Window, Seen Seen)> TopLevel()
+    static async IAsyncEnumerable<(string App, AccessibleObject Window, Seen Seen)> TopLevel()
     {
         foreach (var app in await Children(await Root()))
         {
@@ -257,9 +258,9 @@ static class Desktop
     }
 
     // WindowsOf describes one app's windows, or none if the app doesn't answer in time.
-    static async Task<List<(string App, Node Window, Seen Seen)>> WindowsOf(Node app)
+    static async Task<List<(string App, AccessibleObject Window, Seen Seen)>> WindowsOf(AccessibleObject app)
     {
-        var windows = new List<(string App, Node Window, Seen Seen)>();
+        var windows = new List<(string App, AccessibleObject Window, Seen Seen)>();
         try
         {
             var name = await WithinCallLimit(app.Accessible.GetNameAsync());
@@ -276,18 +277,18 @@ static class Desktop
     }
 
     // Root is the registry's root node, whose children are the apps.
-    static async Task<Node> Root()
+    static async Task<AccessibleObject> Root()
     {
         var registry = new DBusService(await Connection(), "org.a11y.atspi.Registry");
-        return new Node(registry, rootPath);
+        return new AccessibleObject(registry, rootPath);
     }
 
     // Walk visits a window's shown elements, in reading order. It pushes each
     // node's children last first, so they come off the stack first to last.
     // A node that doesn't answer in time is skipped with its children.
-    static async IAsyncEnumerable<(Node Node, Seen Seen)> Walk(Node window)
+    static async IAsyncEnumerable<(AccessibleObject Node, Seen Seen)> Walk(AccessibleObject window)
     {
-        var next = new Stack<Node>([window]);
+        var next = new Stack<AccessibleObject>([window]);
         while (next.TryPop(out var node))
         {
             var seen = await DescribeOrNull(node);
@@ -304,7 +305,7 @@ static class Desktop
     }
 
     // DescribeOrNull is Describe, or null when the node doesn't answer within callLimit.
-    static async Task<Seen?> DescribeOrNull(Node node)
+    static async Task<Seen?> DescribeOrNull(AccessibleObject node)
     {
         try
         {
@@ -317,7 +318,7 @@ static class Desktop
     }
 
     // ChildrenOrNone is Children, or none when the node doesn't answer within callLimit.
-    static async Task<List<Node>> ChildrenOrNone(Node node)
+    static async Task<List<AccessibleObject>> ChildrenOrNone(AccessibleObject node)
     {
         try
         {
@@ -329,7 +330,7 @@ static class Desktop
         }
     }
 
-    static async Task<Elements.Element> Element(Node node, Seen seen, double scale)
+    static async Task<Elements.Element> Element(AccessibleObject node, Seen seen, double scale)
     {
         (int X, int Y)? centre = null;
         if (seen.Can("Component"))
@@ -357,7 +358,7 @@ static class Desktop
     }
 
     // IsShowing says whether the element is still there and on screen.
-    static async Task<bool> IsShowing(Node node)
+    static async Task<bool> IsShowing(AccessibleObject node)
     {
         try
         {
@@ -371,7 +372,7 @@ static class Desktop
     }
 
     // Centre is the middle of the element, in screen pixels.
-    static async Task<(int X, int Y)> Centre(Node node, double scale)
+    static async Task<(int X, int Y)> Centre(AccessibleObject node, double scale)
     {
         var (x, y, width, height) = await WithinCallLimit(node.Component.GetExtentsAsync(screenCoordinates));
         return ((int)((x + width / 2.0) * scale), (int)((y + height / 2.0) * scale));
@@ -382,7 +383,7 @@ static class Desktop
     // AT-SPI places in its own pixels, half the screen's, while input uses the
     // screen's. Comparing the window's width in both gives the scale. Under
     // Wayland it is 1, since there the X server doesn't see the window.
-    static async Task<double> Scale(Node window)
+    static async Task<double> Scale(AccessibleObject window)
     {
         if (Portal.OnWayland)
         {
@@ -415,7 +416,7 @@ static class Desktop
 
     // Focus focuses an element. GTK 4's text fields can't take focus that
     // way, so those get a click instead.
-    static async Task Focus(Node node, (int X, int Y)? centre)
+    static async Task Focus(AccessibleObject node, (int X, int Y)? centre)
     {
         try
         {
@@ -432,7 +433,7 @@ static class Desktop
     }
 
     // Label is the element's name, or the start of its text when it has none, as a text field does.
-    static async Task<string> Label(Node node, Seen seen)
+    static async Task<string> Label(AccessibleObject node, Seen seen)
     {
         if (seen.Name.Length > 0 || !seen.Can("Text"))
         {
@@ -441,7 +442,7 @@ static class Desktop
         return await WithinCallLimit(node.Text.GetTextAsync(0, 200));
     }
 
-    static async Task<Seen> Describe(Node node)
+    static async Task<Seen> Describe(AccessibleObject node)
     {
         var accessible = node.Accessible;
         var role = await WithinCallLimit(accessible.GetRoleNameAsync());
@@ -454,7 +455,7 @@ static class Desktop
     }
 
     // InvokingAction returns the index of the action that presses the element, if it has one.
-    static async Task<int?> InvokingAction(Node node)
+    static async Task<int?> InvokingAction(AccessibleObject node)
     {
         var count = await WithinCallLimit(node.Action.GetNActionsAsync());
         for (var i = 0; i < count; i++)
@@ -468,13 +469,13 @@ static class Desktop
         return null;
     }
 
-    static async Task<List<Node>> Children(Node node)
+    static async Task<List<AccessibleObject>> Children(AccessibleObject node)
     {
         var bus = await Connection();
-        var children = new List<Node>();
+        var children = new List<AccessibleObject>();
         foreach (var (name, path) in await WithinCallLimit(node.Accessible.GetChildrenAsync()))
         {
-            children.Add(new Node(new DBusService(bus, name), path));
+            children.Add(new AccessibleObject(new DBusService(bus, name), path));
         }
         return children;
     }

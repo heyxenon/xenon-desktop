@@ -25,7 +25,9 @@ sealed class Elements
     static readonly TimeSpan settleStep = TimeSpan.FromMilliseconds(120);
     static readonly TimeSpan settleLimit = TimeSpan.FromSeconds(1.5);
 
-    // WaitFor reads the screen every waitStep, for at most waitLimit, as old xenon did.
+    // WaitFor reads the screen every waitStep, for at most waitLimit: often
+    // enough to see a change soon after it comes, and long enough for a slow
+    // page or dialog to load.
     static readonly TimeSpan waitStep = TimeSpan.FromMilliseconds(500);
     static readonly TimeSpan waitLimit = TimeSpan.FromSeconds(15);
 
