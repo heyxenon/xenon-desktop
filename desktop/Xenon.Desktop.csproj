@@ -32,9 +32,12 @@
     <Compile Remove="**/*.Linux.cs" Condition="'$(TargetFramework)' == 'net10.0-windows'" />
   </ItemGroup>
 
-  <!-- D-Bus proxies, generated from the interface XML in DBus/, and GIO. -->
+  <!-- D-Bus proxies, generated from the interface XML in DBus/, GIO, and
+       GStreamer for the Wayland screen picture. -->
   <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
     <PackageReference Include="GirCore.Gio-2.0" Version="0.8.1" />
+    <PackageReference Include="GirCore.Gst-1.0" Version="0.8.1" />
+    <PackageReference Include="GirCore.GstApp-1.0" Version="0.8.1" />
     <PackageReference Include="Tmds.DBus.Protocol" Version="0.95.2" />
     <PackageReference Include="Tmds.DBus.Generator" Version="0.95.3" PrivateAssets="all" />
     <AdditionalFiles Include="DBus/*.xml" Namespace="Xenon.DBus" DBusGeneratorMode="Proxy" />

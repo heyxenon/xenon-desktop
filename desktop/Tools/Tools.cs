@@ -16,20 +16,20 @@ static class Tools
     {
         ["device_state"] = new(DeviceState.Run),
         ["do"] = new(new Do(elements).Run, Access.Accessibility),
-        ["drag"] = new(new Drag(elements).Run, Access.Accessibility, Access.Control),
+        ["drag"] = new(new Drag(elements).Run, Access.Accessibility, Access.RemoteDesktop),
         ["focus_window"] = new(new FocusWindow(elements).Run, Access.Accessibility),
         ["list_apps"] = new(ListApps.Run),
         ["list_windows"] = new(ListWindows.Run, Access.Accessibility),
         ["open_app"] = new(new OpenApp(elements).Run, Access.Accessibility),
-        ["press_key"] = new(new PressKey(elements).Run, Access.Accessibility, Access.Control),
+        ["press_key"] = new(new PressKey(elements).Run, Access.Accessibility, Access.RemoteDesktop),
         ["run_command"] = new(RunCommand.Run),
-        ["screen"] = new(new ReadScreen(elements).Run, Access.Accessibility),
-        ["scroll"] = new(new Scroll(elements).Run, Access.Accessibility, Access.Control),
+        ["screen"] = new(new ReadScreen(elements).Run, Access.Accessibility, Access.RemoteDesktop),
+        ["scroll"] = new(new Scroll(elements).Run, Access.Accessibility, Access.RemoteDesktop),
         ["tap"] = new(new Tap(elements).Run, Access.Accessibility),
-        ["tap_at"] = new(new TapAt(elements).Run, Access.Accessibility, Access.Control),
+        ["tap_at"] = new(new TapAt(elements).Run, Access.Accessibility, Access.RemoteDesktop),
         ["type"] = new(new TypeText(elements).Run, Access.Accessibility),
         ["wait_for"] = new(new WaitFor(elements).Run, Access.Accessibility),
-        ["zoom"] = new(new Zoom(elements).Run, Access.Accessibility, Access.Control),
+        ["zoom"] = new(new Zoom(elements).Run, Access.Accessibility, Access.RemoteDesktop),
     };
 
     static readonly JsonSerializerOptions json = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };

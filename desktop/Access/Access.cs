@@ -18,10 +18,11 @@ sealed record Access(Func<Task<bool>> Granted, string Missing, string? Settings 
         "Xenon can't read the screen until the desktop's accessibility is on: in GNOME, Settings > Accessibility, "
         + "or run gsettings set org.gnome.desktop.interface toolkit-accessibility true.");
 
-    // On Wayland, the person allows xenon to drive the mouse and keyboard in
-    // the desktop's own dialog; elsewhere this is always granted.
-    public static readonly Access Control = new(Input.Allowed,
-        "Xenon needs control of the mouse and keyboard. Allow it when the desktop asks, then try again.");
+    // On Wayland, the person allows xenon to drive the mouse and keyboard and
+    // to see the screen, both in one dialog of the desktop's own; elsewhere
+    // this is always granted.
+    public static readonly Access RemoteDesktop = new(Input.Allowed,
+        "Xenon needs to see the screen and control the mouse and keyboard. Allow it when the desktop asks, then try again.");
 
     // Ask opens the settings that grant it when xenon is in front, or posts a
     // notification when it isn't, and returns what to tell the person.
