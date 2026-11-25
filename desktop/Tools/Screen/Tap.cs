@@ -2,13 +2,14 @@ using System.Text.Json;
 
 namespace Xenon;
 
-// tap presses an element with its own action where it has one, else clicks its centre.
+// tap presses an element, given by its ref or its label, with its own action
+// where it has one, else clicks its centre.
 sealed class Tap(Elements elements)
 {
     public async Task<object> Run(JsonElement args)
     {
-        var reference = args.GetProperty("ref").GetString()!;
-        await Press(reference, elements.Find(reference));
+        var target = args.GetProperty("ref").GetString()!;
+        await Press(target, elements.Find(target));
         return await elements.Settled();
     }
 
