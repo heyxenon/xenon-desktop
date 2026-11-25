@@ -461,7 +461,8 @@ static class Desktop
         for (var i = 0; i < count; i++)
         {
             var name = await WithinCallLimit(node.Action.GetNameAsync(i));
-            if (invoking.Contains(name))
+            // Qt names its button action "Press", GTK "click"; the case differs by toolkit.
+            if (invoking.Contains(name, StringComparer.OrdinalIgnoreCase))
             {
                 return i;
             }
