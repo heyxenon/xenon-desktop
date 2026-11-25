@@ -23,13 +23,21 @@ sealed class PortalInput : IInputBackend
     static readonly string tokenFile = Path.Combine(Node.Home, "remote-desktop.token");
 
     // Session is a started portal session. Absolute pointer positions are
-    // given within the screen it shares, Stream, whose top-left corner is at
-    // Left, Top on the desktop.
-    record Session(RemoteDesktop RemoteDesktop, ObjectPath Path, uint Stream, int Left, int Top);
+    // given within the screen it shares, Stream, which is Screen on the desktop.
+    record Session(RemoteDesktop RemoteDesktop, ObjectPath Path, uint Stream, Box Screen);
 
     // There is one session for all of xenon.
     static Task<Session>? starting;
     static readonly Lock startingLock = new();
+
+    // SharedScreen is where the screen xenon shares is on the desktop. Input
+    // places on it are the ones that reach apps, so on Wayland the tools take
+    // their places across it.
+    public static async Task<Box> SharedScreen()
+    {
+        var session = await Started();
+        return session.Screen;
+    }
 
     // Allowed starts the session, which shows the desktop's dialog the first
     // time, and says whether the person allowed it.
@@ -47,7 +55,7 @@ sealed class PortalInput : IInputBackend
     }
 
     public Task Move((int X, int Y) at) => Send(session =>
-        session.RemoteDesktop.NotifyPointerMotionAbsoluteAsync(session.Path, [], session.Stream, at.X - session.Left, at.Y - session.Top));
+        session.RemoteDesktop.NotifyPointerMotionAbsoluteAsync(session.Path, [], session.Stream, at.X - session.Screen.X, at.Y - session.Screen.Y));
 
     public Task Button(MouseButton button, bool down) => Send(session =>
         session.RemoteDesktop.NotifyPointerButtonAsync(session.Path, [], LinuxButton(button), State(down)));
@@ -171,8 +179,7 @@ sealed class PortalInput : IInputBackend
             await File.WriteAllTextAsync(tokenFile, restoreToken.GetString());
         }
         var stream = started["streams"].GetItem(0);
-        var (left, top) = Position(stream.GetItem(1));
-        return new Session(remoteDesktop, path, stream.GetItem(0).GetUInt32(), left, top);
+        return new Session(remoteDesktop, path, stream.GetItem(0).GetUInt32(), PlaceOf(stream.GetItem(1)));
     }
 
     // DeviceOptions asks for the keyboard and pointer until the person takes
@@ -192,19 +199,26 @@ sealed class PortalInput : IInputBackend
         return options;
     }
 
-    // Position is where a shared screen's top-left corner is on the desktop.
-    // A desktop with one screen may leave it out.
-    static (int Left, int Top) Position(VariantValue properties)
+    // PlaceOf is where a shared screen is on the desktop, from its stream's
+    // position and size. A desktop with one screen may leave the position out.
+    static Box PlaceOf(VariantValue properties)
+    {
+        var (x, y) = Pair(properties, "position") ?? (0, 0);
+        var (width, height) = Pair(properties, "size") ?? throw new InvalidOperationException("The desktop didn't say how big the shared screen is.");
+        return new Box(x, y, width, height);
+    }
+
+    // Pair reads a stream property that is two numbers, or null when it is missing.
+    static (int, int)? Pair(VariantValue properties, string key)
     {
         for (var i = 0; i < properties.Count; i++)
         {
             var entry = properties.GetDictionaryEntry(i);
-            if (entry.Key.GetString() == "position")
+            if (entry.Key.GetString() == key)
             {
-                var position = entry.Value;
-                return (position.GetItem(0).GetInt32(), position.GetItem(1).GetInt32());
+                return (entry.Value.GetItem(0).GetInt32(), entry.Value.GetItem(1).GetInt32());
             }
         }
-        return (0, 0);
+        return null;
     }
 }
