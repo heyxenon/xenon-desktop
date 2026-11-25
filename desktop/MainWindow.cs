@@ -3,15 +3,15 @@ using Avalonia.Controls;
 
 namespace Xenon;
 
-// Screen is the main window, a view of the node. Closing it hides it.
-sealed class Screen : Window
+// MainWindow is xenon's window, a view of the node. Closing it hides it.
+sealed class MainWindow : Window
 {
     readonly Node node;
     readonly StackPanel status = new() { Spacing = 8, Margin = new Thickness(0, 0, 0, 16) };
     readonly ContentControl body = new();
     Chat? chat;
 
-    public Screen(Node node)
+    public MainWindow(Node node)
     {
         this.node = node;
         Title = "xenon";

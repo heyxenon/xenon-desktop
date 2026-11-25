@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace Xenon;
 
 // The tools this app runs. Go describes each to the model, in
-// shared/libxenon/tools/<name>.jsonc.
+// shared/libxenon/tools/catalogue/<group>/<name>.jsonc.
 static class Tools
 {
     // Needs is what the tool needs granted before it runs.
