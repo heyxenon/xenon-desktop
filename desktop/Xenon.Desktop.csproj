@@ -1,8 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- One app, built per OS: net10.0-windows for Windows runtimes, so its
+       Windows-only libraries apply, and net10.0 for Linux. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework Condition="$(RuntimeIdentifier.StartsWith('win'))">net10.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Xenon</RootNamespace>
@@ -13,6 +17,31 @@
     <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
     <PackageReference Include="Devlooped.CredentialManager" Version="2.7.0" />
+    <PackageReference Include="SharpHook" Version="8.0.3" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
+    <PackageReference Include="FlaUI.UIA3" Version="5.0.0" />
+    <PackageReference Include="Microsoft.Windows.CsWin32" Version="0.3.371" PrivateAssets="all" />
+    <PackageReference Include="System.Drawing.Common" Version="10.0.0" />
+  </ItemGroup>
+
+  <!-- Name.Windows.cs and Name.Linux.cs hold one OS's half of a class. -->
+  <ItemGroup>
+    <Compile Remove="**/*.Windows.cs" Condition="'$(TargetFramework)' != 'net10.0-windows'" />
+    <Compile Remove="**/*.Linux.cs" Condition="'$(TargetFramework)' == 'net10.0-windows'" />
+  </ItemGroup>
+
+  <!-- D-Bus proxies, generated from the interface XML in DBus/, and GIO. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <PackageReference Include="GirCore.Gio-2.0" Version="0.8.1" />
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.95.2" />
+    <PackageReference Include="Tmds.DBus.Generator" Version="0.95.3" PrivateAssets="all" />
+    <AdditionalFiles Include="DBus/*.xml" Namespace="Xenon.DBus" DBusGeneratorMode="Proxy" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="../shared/assets/logo/icon-1024.png" LogicalName="icon.png" />
   </ItemGroup>
 
   <!-- The Go side, built into libs/ by shared/libxenon/build.sh desktop. -->
