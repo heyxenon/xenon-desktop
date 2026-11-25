@@ -40,26 +40,62 @@ static class Desktop
     const string rootPath = "/org/a11y/atspi/accessible/root";
 
     // The accessibility bus is a bus of its own, found through the session
-    // bus. Xenon connects to it once, on first use.
-    static readonly Lazy<Task<DBusConnection>> connection = new(Connect);
+    // bus. Xenon connects on first use, and again after a failed attempt or
+    // after the bus goes away, as it does when it restarts.
+    static Task<DBusConnection>? connecting;
+    static readonly Lock connectingLock = new();
 
     // Readable is the desktop's accessibility switch; apps show their elements only while it's on.
     public static Task<bool> Readable() => Launcher().CreateStatus("/org/a11y/bus").GetIsEnabledAsync();
 
     static DBusService Launcher() => new(DBusConnection.Session, "org.a11y.Bus");
 
+    // Connection returns the connection, connecting again when there is none.
+    static Task<DBusConnection> Connection()
+    {
+        lock (connectingLock)
+        {
+            if (connecting == null || connecting.IsFaulted || connecting.IsCanceled)
+            {
+                connecting = Connect();
+            }
+            return connecting;
+        }
+    }
+
     static async Task<DBusConnection> Connect()
     {
         var address = await Launcher().CreateBus("/org/a11y/bus").GetAddressAsync();
         var bus = new DBusConnection(address);
         await bus.ConnectAsync();
+        _ = ForgetWhenGone(bus);
         return bus;
     }
 
-    // Read returns the active window, named as “title” — app, and its shown elements in reading order.
-    public static async Task<(string Name, List<Elements.Element> Elements)> Read()
+    // ForgetWhenGone drops the connection once the bus closes it, so the next read connects again.
+    static async Task ForgetWhenGone(DBusConnection bus)
     {
-        var (window, name) = await Front() ?? throw new InvalidOperationException(Elements.NoWindow);
+        await bus.DisconnectedAsync();
+        lock (connectingLock)
+        {
+            // Forget it only if a newer connection hasn't replaced it.
+            if (connecting != null && connecting.IsCompletedSuccessfully && connecting.Result == bus)
+            {
+                connecting = null;
+            }
+        }
+    }
+
+    // Read returns the active window, named as “title” — app, and its shown
+    // elements in reading order, or null when no window is active.
+    public static async Task<(string Name, List<Elements.Element> Elements)?> Read()
+    {
+        var front = await Front();
+        if (front == null)
+        {
+            return null;
+        }
+        var (window, name) = front.Value;
         var elements = new List<Elements.Element>();
         await foreach (var (node, seen) in Walk(window).Take(Elements.MostElements))
         {
@@ -218,7 +254,7 @@ static class Desktop
     // Root is the registry's root node, whose children are the apps.
     static async Task<Node> Root()
     {
-        var registry = new DBusService(await connection.Value, "org.a11y.atspi.Registry");
+        var registry = new DBusService(await Connection(), "org.a11y.atspi.Registry");
         return new Node(registry, rootPath);
     }
 
@@ -293,7 +329,21 @@ static class Desktop
         var label = await Label(node, seen);
         var editable = seen.Has(State.Editable);
         var scrolls = seen.Role == "scroll pane";
-        return new(seen.Role, label, centre, action, editable, scrolls);
+        return new(seen.Role, label, centre, action, editable, scrolls, () => IsShowing(node));
+    }
+
+    // IsShowing says whether the element is still there and on screen.
+    static async Task<bool> IsShowing(Node node)
+    {
+        try
+        {
+            return (await Describe(node)).Has(State.Showing);
+        }
+        catch (DBusExceptionBase)
+        {
+            // Its app or the element itself has gone.
+            return false;
+        }
     }
 
     // Centre is the middle of the element, in screen pixels.
@@ -361,7 +411,7 @@ static class Desktop
 
     static async Task<List<Node>> Children(Node node)
     {
-        var bus = await connection.Value;
+        var bus = await Connection();
         var children = new List<Node>();
         foreach (var (name, path) in await WithinCallLimit(node.Accessible.GetChildrenAsync()))
         {

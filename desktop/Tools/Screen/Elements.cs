@@ -5,8 +5,9 @@ namespace Xenon;
 sealed class Elements
 {
     // Centre is in screen pixels, where the element tells it. Action is the
-    // element's own action, such as a button's press.
-    public record Element(string Kind, string Label, (int X, int Y)? Centre, Func<Task>? Action, bool Edit, bool Scroll);
+    // element's own action, such as a button's press. IsShowing says whether
+    // the element is still there and on screen.
+    public record Element(string Kind, string Label, (int X, int Y)? Centre, Func<Task>? Action, bool Edit, bool Scroll, Func<Task<bool>> IsShowing);
 
     public record View(string InFront, string[] Elements);
 
@@ -26,25 +27,46 @@ sealed class Elements
     static readonly TimeSpan waitStep = TimeSpan.FromMilliseconds(500);
     static readonly TimeSpan waitLimit = TimeSpan.FromSeconds(15);
 
+    // The screen when no window is in front.
+    static readonly View emptyScreen = new("", []);
+
     Dictionary<string, Element> latest = [];
 
     // Read reads the window in front and keeps its elements as the latest screen.
     public async Task<View> Read()
     {
-        var (name, elements) = await Desktop.Read();
-        return new(name, Show(elements));
+        var screen = await ReadFront();
+        if (screen == null)
+        {
+            throw new InvalidOperationException(NoWindow);
+        }
+        return screen;
     }
 
-    // Settled reads the screen after an action, once it stops changing.
+    // ReadFront reads the window in front, or forgets the latest screen and returns null when there is none.
+    async Task<View?> ReadFront()
+    {
+        var front = await Desktop.Read();
+        if (front == null)
+        {
+            latest = [];
+            return null;
+        }
+        return new(front.Value.Name, Show(front.Value.Elements));
+    }
+
+    // Settled reads the screen after an action, once it stops changing. An
+    // action can close the last window, as alt+f4 does, so no window in front
+    // is an answer too: an empty screen.
     public async Task<View> Settled()
     {
         var until = DateTime.UtcNow + settleLimit;
         await Task.Delay(settleStep);
-        var screen = await Read();
+        var screen = await ReadFront() ?? emptyScreen;
         while (DateTime.UtcNow < until)
         {
             await Task.Delay(settleStep);
-            var again = await Read();
+            var again = await ReadFront() ?? emptyScreen;
             if (Same(again, screen))
             {
                 break;
@@ -63,7 +85,7 @@ sealed class Elements
         {
             return element;
         }
-        throw new ArgumentException($"No element {reference} on the latest screen. Read the screen again.");
+        throw new ArgumentException($"There is no {reference} on the latest screen. Read the screen again.");
     }
 
     // WaitFor reads the screen until the text is on it, then returns that screen.
@@ -72,8 +94,8 @@ sealed class Elements
         var until = DateTime.UtcNow + waitLimit;
         while (true)
         {
-            var screen = await Read();
-            if (Shows(screen, text))
+            var screen = await ReadFront();
+            if (screen != null && Shows(screen, text))
             {
                 return screen;
             }
