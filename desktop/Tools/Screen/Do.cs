@@ -9,24 +9,42 @@ sealed class Do(Elements elements)
     record Step(string Kind, string Value);
 
     // Run takes the steps in order. A failed step ends the run, and the screen
-    // comes back with what failed.
+    // comes back with what failed. So does another app coming to the front,
+    // such as an update window, since the steps meant for one app would act
+    // on it; only open_app and focus_window bring a new app forward.
     public async Task<object> Run(JsonElement args)
     {
         var steps = Steps(args);
         var tapTargets = TapTargets(steps);
+        var front = await Desktop.FrontApp();
         for (var i = 0; i < steps.Count; i++)
         {
+            var now = await Desktop.FrontApp();
+            if (now != front)
+            {
+                return await Stopped($"Step {i + 1} stopped: {now ?? "another app"} came to the front.");
+            }
             try
             {
                 await Take(steps[i], tapTargets.GetValueOrDefault(i));
             }
             catch (Exception e)
             {
-                var screen = await elements.Settled();
-                return new { screen.InFront, screen.Elements, failure = $"Step {i + 1}, {steps[i].Kind}: {e.Message}" };
+                return await Stopped($"Step {i + 1}, {steps[i].Kind}: {e.Message}");
+            }
+            if (steps[i].Kind is "open_app" or "focus_window")
+            {
+                front = await Desktop.FrontApp();
             }
         }
         return await elements.Settled();
+    }
+
+    // Stopped returns the screen as it is now, with why the run stopped.
+    async Task<object> Stopped(string failure)
+    {
+        var screen = await elements.Settled();
+        return new { screen.InFront, screen.Elements, failure };
     }
 
     // Steps reads the steps. Each is an object with one property: the step's
