@@ -16,12 +16,18 @@ static class Desktop
     // Readable is true: UI Automation needs no switch.
     public static Task<bool> Readable() => Task.FromResult(true);
 
-    // Read returns the foreground window, named as “title” — app, and its elements in reading order.
-    public static Task<(string Name, List<Elements.Element> Elements)> Read() => UiAutomation.Run(ReadFront);
+    // Read returns the foreground window, named as “title” — app, and its
+    // elements in reading order, or null when no window is in front.
+    public static Task<(string Name, List<Elements.Element> Elements)?> Read() => UiAutomation.Run(ReadFront);
 
-    static (string Name, List<Elements.Element> Elements) ReadFront(UIA3Automation automation)
+    static (string Name, List<Elements.Element> Elements)? ReadFront(UIA3Automation automation)
     {
-        var window = automation.FromHandle(PInvoke.GetForegroundWindow());
+        var handle = PInvoke.GetForegroundWindow();
+        if (handle.IsNull)
+        {
+            return null;
+        }
+        var window = automation.FromHandle(handle);
         var walker = automation.TreeWalkerFactory.GetControlViewWalker();
         var elements = new List<Elements.Element>();
         // The stack walks the tree in reading order, the window itself first,
@@ -162,8 +168,12 @@ static class Desktop
         var centre = (box.X + box.Width / 2, box.Y + box.Height / 2);
         var editable = element.Patterns.Value.TryGetPattern(out var value) && !value.IsReadOnly.Value;
         var scrolls = element.Patterns.Scroll.IsSupported;
-        return new(kind, label, centre, Action(element), editable, scrolls);
+        return new(kind, label, centre, Action(element), editable, scrolls, () => IsShowing(element));
     }
+
+    // IsShowing says whether the element is still there and on screen.
+    static Task<bool> IsShowing(AutomationElement element) =>
+        UiAutomation.Run(_ => element.IsAvailable && !element.IsOffscreen);
 
     // Action is the element's own action: Invoke for buttons and links, ExpandCollapse for menus and combo boxes.
     static Func<Task>? Action(AutomationElement element)
