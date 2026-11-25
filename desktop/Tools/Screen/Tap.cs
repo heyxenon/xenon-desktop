@@ -16,8 +16,10 @@ sealed class Tap(Elements elements)
     // Press presses an element, picked by its ref or its label.
     public static async Task Press(Elements.Element element)
     {
-        // An element can go after the screen was read; pressing its old place would hit something else.
-        if (!await element.IsShowing())
+        // An element can go after the screen was read, and its window can leave
+        // the front, as when a prompt comes up over it; pressing either would
+        // hit something else.
+        if (element.Window != await Desktop.FrontWindowId() || !await element.IsShowing())
         {
             throw new InvalidOperationException($"{element.Ref} is gone. Read the screen again.");
         }

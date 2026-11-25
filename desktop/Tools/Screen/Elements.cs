@@ -9,10 +9,11 @@ sealed class Elements
     // Centre is in screen pixels, where the element tells it. Action is the
     // element's own action, such as a button's press. IsShowing says whether
     // the element is still there and on screen. Ref is its ref on the screen
-    // that listed it, such as e5.
+    // that listed it, such as e5, and Window the id of that screen's window.
     public record Element(string Kind, string Label, (int X, int Y)? Centre, Func<Task>? Action, bool Edit, bool Scroll, Func<Task<bool>> IsShowing)
     {
         public string Ref { get; init; } = "";
+        public string Window { get; init; } = "";
     }
 
     public record View(string InFront, string[] Elements);
@@ -66,7 +67,7 @@ sealed class Elements
             latest = [];
             return null;
         }
-        return new(front.Value.Name, Show(front.Value.Elements));
+        return new(front.Value.Name, Show(front.Value.WindowId, front.Value.Elements));
     }
 
     // Settled reads the screen after an action, once it stops changing. An
@@ -179,7 +180,7 @@ sealed class Elements
     // Show numbers the elements worth listing, keeps them as the latest
     // screen, and returns one line for each. An element with no label that
     // accepts nothing is only layout, so it isn't listed.
-    string[] Show(IEnumerable<Element> elements)
+    string[] Show(string window, IEnumerable<Element> elements)
     {
         latest = [];
         var lines = new List<string>();
@@ -192,7 +193,7 @@ sealed class Elements
                 continue;
             }
             var reference = $"e{latest.Count + 1}";
-            latest[reference] = element with { Ref = reference };
+            latest[reference] = element with { Ref = reference, Window = window };
             lines.Add(Line(reference, element));
         }
         return [.. lines];
