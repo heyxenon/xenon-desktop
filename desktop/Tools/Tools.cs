@@ -43,6 +43,14 @@ static class Tools
         try
         {
             var name = call.GetProperty("name").GetString()!;
+            // Go asks "allow", e.g. for {"access": "files"}, before it reads or
+            // writes the person's files. Windows and Linux ask no permission
+            // for that, so the answer is always yes. It isn't a tool in Names,
+            // since Go only accepts names its catalogue has.
+            if (name == "allow")
+            {
+                return JsonSerializer.Serialize(new { id, result = new { } }, json);
+            }
             var tool = all[name];
             await RequireAccess(tool);
             var result = await tool.Run(call.GetProperty("arguments"));
