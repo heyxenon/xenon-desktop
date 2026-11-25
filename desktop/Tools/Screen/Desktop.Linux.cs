@@ -222,7 +222,7 @@ static class Desktop
     {
         if (Portal.OnWayland)
         {
-            return await RemoteSession.SharedScreen();
+            return await FromStream(ScreenStream.Area);
         }
         return X11.ActiveWindow() ?? throw new InvalidOperationException(Elements.NoWindow);
     }

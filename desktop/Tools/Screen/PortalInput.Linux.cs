@@ -30,8 +30,10 @@ sealed class PortalInput : IInputBackend
         }
     }
 
+    // Move places the pointer in the shared screen's own pixels, as
+    // ScreenStream.Area measures them.
     public Task Move((int X, int Y) at) => RemoteSession.Use(session =>
-        session.RemoteDesktop.NotifyPointerMotionAbsoluteAsync(session.Path, [], session.Stream, at.X - session.Screen.X, at.Y - session.Screen.Y));
+        session.RemoteDesktop.NotifyPointerMotionAbsoluteAsync(session.Path, [], session.Stream, at.X, at.Y));
 
     public Task Button(MouseButton button, bool down) => RemoteSession.Use(session =>
         session.RemoteDesktop.NotifyPointerButtonAsync(session.Path, [], LinuxButton(button), State(down)));
