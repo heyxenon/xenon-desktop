@@ -230,12 +230,26 @@ static class Desktop
         return windows;
     }
 
-    // Raise asks the window to take focus, which brings it to the front on
-    // desktops that honour it; Wayland leaves that to the person.
+    // Raise brings the window to the front. Under X11 xenon asks the window
+    // manager, as a taskbar does, since GTK and Qt windows refuse AT-SPI's
+    // request to take focus. Wayland lets no app raise another's window, so
+    // there xenon can only make that request, which most windows refuse.
     static async Task Raise(AccessibleObject window, string title)
     {
-        await window.Component.GrabFocusAsync();
-        await OpenWindow.Raised(() => IsInFront(window), title);
+        var askedWindowManager = !Portal.OnWayland && X11.Activate(title);
+        if (!askedWindowManager)
+        {
+            await window.Component.GrabFocusAsync();
+        }
+        try
+        {
+            await OpenWindow.Raised(() => IsInFront(window), title);
+        }
+        catch (InvalidOperationException) when (Portal.OnWayland)
+        {
+            throw new InvalidOperationException(
+                $"Wayland doesn't let xenon bring “{title}” to the front. Open its app again with open_app, or ask the person to click it.");
+        }
     }
 
     static async Task<bool> IsInFront(AccessibleObject window)
