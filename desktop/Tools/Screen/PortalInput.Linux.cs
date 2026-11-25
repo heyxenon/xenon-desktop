@@ -24,7 +24,7 @@ sealed class PortalInput : IInputBackend
 
     // Session is a started portal session. Absolute pointer positions are
     // given within the screen it shares, Stream, which is Screen on the desktop.
-    record Session(RemoteDesktop RemoteDesktop, ObjectPath Path, uint Stream, Box Screen);
+    record Session(DBusConnection Bus, RemoteDesktop RemoteDesktop, ObjectPath Path, uint Stream, Box Screen);
 
     // There is one session for all of xenon.
     static Task<Session>? starting;
@@ -104,7 +104,8 @@ sealed class PortalInput : IInputBackend
 
     // Send makes one input call. Every call also takes options, of which xenon
     // passes none ([]). When the session has ended, as when the person stops
-    // it from the desktop, it is forgotten, so the next call starts a new one.
+    // it from the desktop, it is forgotten and its connection closed, so the
+    // next call starts a new one.
     async Task Send(Func<Session, Task> call)
     {
         var session = await Started();
@@ -118,6 +119,7 @@ sealed class PortalInput : IInputBackend
             {
                 starting = null;
             }
+            session.Bus.Dispose();
             throw;
         }
     }
@@ -139,14 +141,29 @@ sealed class PortalInput : IInputBackend
     static Task<Dictionary<string, VariantValue>> Request(DBusConnection bus, Func<string, Task<ObjectPath>> ask) =>
         Portal.Request(bus, Access.Control.Missing, ask);
 
-    // Start asks for the keyboard and pointer, and for one screen, since
-    // absolute pointer positions are given within a shared screen.
+    // Start starts a session on a connection of xenon's own, which it keeps,
+    // since the portal ends the session when that connection closes. A start
+    // that fails, or that the person refuses or never answers, closes it, so
+    // no half-made session stays open.
     static async Task<Session> Start()
     {
-        // The portal ends the session when this connection closes, so xenon
-        // opens one of its own and keeps it.
         var bus = new DBusConnection(DBusAddress.Session!);
-        await bus.ConnectAsync();
+        try
+        {
+            await bus.ConnectAsync();
+            return await StartOn(bus);
+        }
+        catch
+        {
+            bus.Dispose();
+            throw;
+        }
+    }
+
+    // StartOn asks for the keyboard and pointer, and for one screen, since
+    // absolute pointer positions are given within a shared screen.
+    static async Task<Session> StartOn(DBusConnection bus)
+    {
         var portal = new DBusService(bus, Portal.Name);
         var remoteDesktop = portal.CreateRemoteDesktop(Portal.Path);
         var screenCast = portal.CreateScreenCast(Portal.Path);
@@ -179,11 +196,13 @@ sealed class PortalInput : IInputBackend
             await File.WriteAllTextAsync(tokenFile, restoreToken.GetString());
         }
         var stream = started["streams"].GetItem(0);
-        return new Session(remoteDesktop, path, stream.GetItem(0).GetUInt32(), PlaceOf(stream.GetItem(1)));
+        return new Session(bus, remoteDesktop, path, stream.GetItem(0).GetUInt32(), PlaceOf(stream.GetItem(1)));
     }
 
     // DeviceOptions asks for the keyboard and pointer until the person takes
     // them back, and passes the last restore token so the portal needn't ask.
+    // A version 1 portal, as GNOME 42 has, ignores both and asks at every new
+    // session, which is why xenon keeps one session while it runs.
     static Dictionary<string, VariantValue> DeviceOptions(string token)
     {
         var options = new Dictionary<string, VariantValue>

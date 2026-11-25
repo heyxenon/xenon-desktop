@@ -14,8 +14,9 @@ static class Portal
     public const string Name = "org.freedesktop.portal.Desktop";
     public const string Path = "/org/freedesktop/portal/desktop";
 
-    // The person has this long to answer the desktop's dialog.
-    static readonly TimeSpan answerLimit = TimeSpan.FromMinutes(3);
+    // The person may have to walk over to answer the desktop's dialog, so
+    // xenon waits this long for an answer.
+    static readonly TimeSpan answerLimit = TimeSpan.FromMinutes(10);
 
     static int requests;
 
