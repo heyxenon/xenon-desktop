@@ -222,7 +222,7 @@ static class Desktop
     {
         if (Portal.OnWayland)
         {
-            return await PortalInput.SharedScreen();
+            return await RemoteSession.SharedScreen();
         }
         return X11.ActiveWindow() ?? throw new InvalidOperationException(Elements.NoWindow);
     }
@@ -232,11 +232,25 @@ static class Desktop
     {
         if (Portal.OnWayland)
         {
-            // ponytail: the screenshot covers every monitor and the box only
-            // the shared one; crop it to the box if several monitors matter.
-            return await Portal.Screenshot();
+            return await FromStream(ScreenStream.Picture);
         }
         return X11.Capture(await Box());
+    }
+
+    // FromStream makes a ScreenStream call. ScreenStream starts GStreamer the
+    // first time it's used, which fails when GStreamer isn't installed, so
+    // the person hears what to install rather than how .NET failed.
+    static async Task<T> FromStream<T>(Func<Task<T>> call)
+    {
+        try
+        {
+            return await call();
+        }
+        catch (TypeInitializationException)
+        {
+            throw new InvalidOperationException(
+                "Xenon can't see the screen on Wayland: GStreamer isn't installed (libgstreamer1.0-0 and libgstreamer-plugins-base1.0-0).");
+        }
     }
 
     // Windows lists every app's windows.
