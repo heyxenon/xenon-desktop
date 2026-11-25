@@ -1,10 +1,13 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Imaging;
 using FlaUI.Core;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
 using FlaUI.Core.Patterns;
 using FlaUI.UIA3;
+using SkiaSharp;
 using Windows.Win32;
 
 namespace Xenon;
@@ -104,6 +107,22 @@ static class Desktop
     {
         var box = automation.FromHandle(PInvoke.GetForegroundWindow()).BoundingRectangle;
         return new Box(box.X, box.Y, box.Width, box.Height);
+    }
+
+    // Capture takes a picture of the foreground window, where it is on screen.
+    public static async Task<SKBitmap> Capture()
+    {
+        var box = await Box();
+        using var shot = new Bitmap(box.Width, box.Height);
+        using (var graphics = Graphics.FromImage(shot))
+        {
+            graphics.CopyFromScreen(box.X, box.Y, 0, 0, shot.Size);
+        }
+        // SkiaSharp reads it as a BMP, which needs no compressing.
+        using var bmp = new MemoryStream();
+        shot.Save(bmp, ImageFormat.Bmp);
+        bmp.Position = 0;
+        return SKBitmap.Decode(bmp);
     }
 
     // Windows lists the top-level windows, minimized ones too.

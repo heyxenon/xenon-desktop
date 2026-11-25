@@ -1,5 +1,6 @@
-<!-- The parts of xdg-desktop-portal's RemoteDesktop, ScreenCast and Request
-     interfaces that xenon uses, from the xdg-desktop-portal 1.18 interface XML. -->
+<!-- The parts of xdg-desktop-portal's RemoteDesktop, ScreenCast, Screenshot
+     and Request interfaces that xenon uses, from the xdg-desktop-portal 1.18
+     interface XML. -->
 <node>
   <interface name="org.freedesktop.portal.RemoteDesktop">
     <method name="CreateSession">
@@ -46,6 +47,13 @@
   <interface name="org.freedesktop.portal.ScreenCast">
     <method name="SelectSources">
       <arg name="session_handle" type="o" direction="in"/>
+      <arg name="options" type="a{sv}" direction="in"/>
+      <arg name="handle" type="o" direction="out"/>
+    </method>
+  </interface>
+  <interface name="org.freedesktop.portal.Screenshot">
+    <method name="Screenshot">
+      <arg name="parent_window" type="s" direction="in"/>
       <arg name="options" type="a{sv}" direction="in"/>
       <arg name="handle" type="o" direction="out"/>
     </method>

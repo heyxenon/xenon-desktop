@@ -1,4 +1,5 @@
 using System.Text;
+using SkiaSharp;
 using Tmds.DBus.Protocol;
 using Xenon.DBus;
 
@@ -176,17 +177,29 @@ static class Desktop
         return Encoding.UTF8.GetByteCount(text);
     }
 
-    // Box is where the active window is on screen.
+    // Box is the area tap_at, drag and zoom take their places across, in the
+    // pixels input uses. Under X11 it is the active window. Wayland doesn't
+    // tell apps where windows are, so there it is the screen xenon shares
+    // through the portal, and the picture shows the whole screen too.
     public static async Task<Box> Box()
     {
-        var front = await Front();
-        if (front == null)
+        if (Portal.OnWayland)
         {
-            throw new InvalidOperationException(Elements.NoWindow);
+            return await PortalInput.SharedScreen();
         }
-        const uint screenCoordinates = 0;
-        var (x, y, width, height) = await front.Value.Window.Component.GetExtentsAsync(screenCoordinates);
-        return new Box(x, y, width, height);
+        return X11.ActiveWindow() ?? throw new InvalidOperationException(Elements.NoWindow);
+    }
+
+    // Capture takes a picture of the box.
+    public static async Task<SKBitmap> Capture()
+    {
+        if (Portal.OnWayland)
+        {
+            // ponytail: the screenshot covers every monitor and the box only
+            // the shared one; crop it to the box if several monitors matter.
+            return await Portal.Screenshot();
+        }
+        return X11.Capture(await Box());
     }
 
     // Windows lists every app's windows.
