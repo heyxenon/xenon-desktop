@@ -285,18 +285,28 @@ static class Desktop
 
     // Walk visits a window's shown elements, in reading order. It pushes each
     // node's children last first, so they come off the stack first to last.
-    // A node that doesn't answer in time is skipped with its children.
+    // A node that doesn't answer in time is skipped with its children, and so
+    // is a hidden one, except a viewport: GTK 3 marks a viewport hidden once
+    // it scrolls more than its own height, while the rows in it still show.
     static async IAsyncEnumerable<(AccessibleObject Node, Seen Seen)> Walk(AccessibleObject window)
     {
         var next = new Stack<AccessibleObject>([window]);
         while (next.TryPop(out var node))
         {
             var seen = await DescribeOrNull(node);
-            if (seen == null || (node != window && !seen.Has(State.Showing)))
+            if (seen == null)
             {
                 continue;
             }
-            yield return (node, seen);
+            var shown = node == window || seen.Has(State.Showing);
+            if (!shown && seen.Role != "viewport")
+            {
+                continue;
+            }
+            if (shown)
+            {
+                yield return (node, seen);
+            }
             foreach (var child in Enumerable.Reverse(await ChildrenOrNone(node)))
             {
                 next.Push(child);
