@@ -19,20 +19,11 @@ static class RemoteSession
 
     // Session is a started session, on a D-Bus connection of its own. Input
     // goes to, and pictures come from, the screen it shares: its PipeWire
-    // node Stream, which is Screen on the desktop.
-    public record Session(DBusConnection Bus, RemoteDesktop RemoteDesktop, ScreenCast ScreenCast, ObjectPath Path, uint Stream, Box Screen);
+    // node Stream.
+    public record Session(DBusConnection Bus, RemoteDesktop RemoteDesktop, ScreenCast ScreenCast, ObjectPath Path, uint Stream);
 
     static Task<Session>? starting;
     static readonly Lock startingLock = new();
-
-    // SharedScreen is where the screen xenon shares is on the desktop. Input
-    // places on it are the ones that reach apps, so on Wayland the tools take
-    // their places across it.
-    public static async Task<Box> SharedScreen()
-    {
-        var session = await Started();
-        return session.Screen;
-    }
 
     // Use makes one call on the session. A call that fails because the session
     // has ended, as when the person stops it from the desktop, closes it, so
@@ -136,7 +127,7 @@ static class RemoteSession
             await File.WriteAllTextAsync(tokenFile, restoreToken.GetString());
         }
         var stream = started["streams"].GetItem(0);
-        return new Session(bus, remoteDesktop, screenCast, path, stream.GetItem(0).GetUInt32(), PlaceOf(stream.GetItem(1)));
+        return new Session(bus, remoteDesktop, screenCast, path, stream.GetItem(0).GetUInt32());
     }
 
     // DeviceOptions asks for the keyboard and pointer until the person takes
@@ -156,28 +147,5 @@ static class RemoteSession
             options["restore_token"] = File.ReadAllText(tokenFile);
         }
         return options;
-    }
-
-    // PlaceOf is where a shared screen is on the desktop, from its stream's
-    // position and size. A desktop with one screen may leave the position out.
-    static Box PlaceOf(VariantValue properties)
-    {
-        var (x, y) = Pair(properties, "position") ?? (0, 0);
-        var (width, height) = Pair(properties, "size") ?? throw new InvalidOperationException("The desktop didn't say how big the shared screen is.");
-        return new Box(x, y, width, height);
-    }
-
-    // Pair reads a stream property that is two numbers, or null when it is missing.
-    static (int, int)? Pair(VariantValue properties, string key)
-    {
-        for (var i = 0; i < properties.Count; i++)
-        {
-            var entry = properties.GetDictionaryEntry(i);
-            if (entry.Key.GetString() == key)
-            {
-                return (entry.Value.GetItem(0).GetInt32(), entry.Value.GetItem(1).GetInt32());
-            }
-        }
-        return null;
     }
 }

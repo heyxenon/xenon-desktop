@@ -21,6 +21,25 @@ static class ScreenStream
         Gst.Functions.Init(ref arguments);
     }
 
+    // The size of the last frame taken, which is the stream's size in pixels.
+    static (int Width, int Height)? frameSize;
+
+    // Area is the shared screen in the stream's own pixels, the ones the
+    // portal places the pointer in, so the tools take their places across it.
+    // The portal's own figure for the stream's size can't be used: GNOME 42 at
+    // 150% gives 1712×963 for a stream whose frames, and pointer, are in
+    // 2560×1440. So the size comes from a frame, taking one if none has been.
+    public static async Task<Box> Area()
+    {
+        if (frameSize == null)
+        {
+            // Take one frame to learn the stream's size.
+            using var frame = await Picture();
+        }
+        var (width, height) = frameSize!.Value;
+        return new Box(0, 0, width, height);
+    }
+
     // Picture takes one frame. The portal opens a PipeWire connection that can
     // see the stream; GStreamer's pipewiresrc takes it over and closes it.
     public static async Task<SKBitmap> Picture()
@@ -30,7 +49,9 @@ static class ScreenStream
         var fd = (int)connection.DangerousGetHandle();
         connection.SetHandleAsInvalid();
         // Waiting for the frame blocks, so it runs off the caller's thread.
-        return await Task.Run(() => Frame(fd, stream));
+        var frame = await Task.Run(() => Frame(fd, stream));
+        frameSize = (frame.Width, frame.Height);
+        return frame;
     }
 
     // Frame joins the stream, takes its first frame in blue, green, red order,
