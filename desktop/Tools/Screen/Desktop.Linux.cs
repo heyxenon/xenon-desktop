@@ -100,7 +100,7 @@ static class Desktop
         {
             return null;
         }
-        var (window, name) = front.Value;
+        var (window, name, _) = front.Value;
         var scale = await Scale(window);
         var elements = new List<Elements.Element>();
         await foreach (var (node, seen) in Walk(window).Take(Elements.MostElements))
@@ -128,11 +128,18 @@ static class Desktop
     static bool OnlyLaysOut(Elements.Element element) =>
         element.Kind is "panel" or "filler" && element.Action == null && !element.Edit && !element.Scroll;
 
+    // FrontApp names the app whose window is active, or is null when none is.
+    public static async Task<string?> FrontApp()
+    {
+        var front = await Front();
+        return front?.App;
+    }
+
     // InFront names the active window as “title” — app, or is null when none is.
     public static async Task<string?> InFront()
     {
         var front = await Front();
-        return front?.Name;
+        return front?.InFront;
     }
 
     // Type types into the focused text field through the field itself, so it works on Wayland too.
@@ -244,13 +251,13 @@ static class Desktop
         return front != null && front.Value.Window == window;
     }
 
-    static async Task<(AccessibleObject Window, string Name)?> Front()
+    static async Task<(AccessibleObject Window, string InFront, string App)?> Front()
     {
         await foreach (var (app, window, seen) in TopLevel())
         {
             if (seen.Has(State.Active))
             {
-                return (window, $"“{seen.Name}” — {app}");
+                return (window, $"“{seen.Name}” — {app}", app);
             }
         }
         return null;
