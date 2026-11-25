@@ -97,7 +97,7 @@ static class DeviceState
         {
             inFront = await Desktop.InFront();
         }
-        if (!await battery.GetIsPresentAsync())
+        if (!await UPowerHasBattery(battery))
         {
             return new State(inFront, locked, null, null);
         }
@@ -105,6 +105,21 @@ static class DeviceState
         const uint charging = 1; // UPower's Charging state
         var state = await battery.GetStateAsync();
         return new State(inFront, locked, percent, state == charging);
+    }
+
+    // UPowerHasBattery says whether UPower sees a battery. A computer
+    // without UPower, as many desktops and servers are, has none it could
+    // report.
+    static async Task<bool> UPowerHasBattery(Device battery)
+    {
+        try
+        {
+            return await battery.GetIsPresentAsync();
+        }
+        catch (DBusErrorReplyException e) when (e.ErrorName == "org.freedesktop.DBus.Error.ServiceUnknown")
+        {
+            return false;
+        }
     }
 #endif
 }
