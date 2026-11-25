@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace Xenon;
 
 // Elements holds what the latest screen listed. Its refs (e1, e2, …) name
@@ -108,6 +110,25 @@ sealed class Elements
             return element;
         }
         throw new ArgumentException($"There is no {reference} on the latest screen. Read the screen again.");
+    }
+
+    // IsRef says whether the text is a ref, such as e12, rather than a label.
+    public static bool IsRef(string text) => Regex.IsMatch(text, @"^e\d+$");
+
+    // Labelled finds an element of the latest screen by its label: a whole label first, then part of one.
+    public Element Labelled(string label)
+    {
+        var whole = latest.Values.FirstOrDefault(element => element.Label.Equals(label, StringComparison.OrdinalIgnoreCase));
+        if (whole != null)
+        {
+            return whole;
+        }
+        var part = latest.Values.FirstOrDefault(element => element.Label.Contains(label, StringComparison.OrdinalIgnoreCase));
+        if (part != null)
+        {
+            return part;
+        }
+        throw new ArgumentException($"Nothing called “{label}” is on the screen.");
     }
 
     // WaitFor reads the screen until the text is on it, then returns that screen.

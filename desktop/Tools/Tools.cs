@@ -15,6 +15,7 @@ static class Tools
     static readonly Dictionary<string, Tool> all = new()
     {
         ["device_state"] = new(DeviceState.Run),
+        ["do"] = new(new Do(elements).Run, Access.Accessibility),
         ["drag"] = new(new Drag(elements).Run, Access.Accessibility),
         ["focus_window"] = new(new FocusWindow(elements).Run, Access.Accessibility),
         ["list_apps"] = new(ListApps.Run),
