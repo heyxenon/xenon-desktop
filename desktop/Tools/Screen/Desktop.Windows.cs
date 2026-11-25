@@ -76,6 +76,18 @@ static class Desktop
         return Task.FromResult<string?>(app.ProcessName);
     }
 
+    // FrontWindowId tells the foreground window apart from every other, even one
+    // with the same title, by its handle, or is null when no window is in front.
+    public static Task<string?> FrontWindowId()
+    {
+        var window = PInvoke.GetForegroundWindow();
+        if (window.IsNull)
+        {
+            return Task.FromResult<string?>(null);
+        }
+        return Task.FromResult<string?>(((nint)window).ToString());
+    }
+
     // InFront names the foreground window as “title” — app, or is null when none is.
     public static Task<string?> InFront() => UiAutomation.Run(FrontName);
 
