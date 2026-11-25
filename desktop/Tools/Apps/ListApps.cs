@@ -52,6 +52,11 @@ static class ListApps
                 apps.Add(new App(app.GetDisplayName(), Package(id)));
             }
         }
+        // GIO hands over the list and the app infos in it. Xenon keeps the app
+        // infos, so it frees only the list, then marks GirCore's handle invalid
+        // so GirCore doesn't free the list a second time.
+        GLib.List.Free(all);
+        all.Handle.SetHandleAsInvalid();
         return apps;
     }
 
