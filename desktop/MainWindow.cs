@@ -17,6 +17,7 @@ sealed class MainWindow : Window
     {
         this.node = node;
         Title = "xenon";
+        Icon = new WindowIcon(typeof(MainWindow).Assembly.GetManifestResourceStream("app-icon-256.png")!);
         Width = 560;
         Height = 640;
         var page = new DockPanel { Margin = new Thickness(24) };
