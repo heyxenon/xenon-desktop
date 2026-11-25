@@ -13,6 +13,11 @@ sealed class Node
 
     public static readonly string Home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create), "Xenon");
 
+    // Network is the folder Go keeps the network in; its files, the ones
+    // people send and share, are in its xenon folder.
+    public static readonly string Network = Path.Combine(Home, "network");
+    public static readonly string Files = Path.Combine(Network, "xenon");
+
     public Bind? Xenon { get; private set; }
     public bool HasModel { get; private set; }
     public string? Error { get; private set; }
@@ -109,7 +114,7 @@ sealed class Node
 
     static string Settings(ModelPicker.Choice? model) => JsonSerializer.Serialize(new Dictionary<string, object?>
     {
-        ["dir"] = Path.Combine(Home, "network"),
+        ["dir"] = Network,
         ["hostname"] = Environment.MachineName.ToLowerInvariant(),
         ["label"] = Environment.MachineName,
         ["kind"] = "laptop",

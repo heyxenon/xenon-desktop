@@ -89,7 +89,7 @@ static class RunCommand
     {
         var start = new ProcessStartInfo
         {
-            WorkingDirectory = Workspace(),
+            WorkingDirectory = FilesFolder(),
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -106,16 +106,18 @@ static class RunCommand
 #else
         start.FileName = "/bin/bash";
         start.ArgumentList.Add("-lc");
-        start.ArgumentList.Add(command);
+        // Errors go into the same pipe as the rest, so the output keeps the
+        // order things were printed in, as a terminal shows it.
+        start.ArgumentList.Add("exec 2>&1; " + command);
 #endif
         return start;
     }
 
-    static string Workspace()
+    // FilesFolder is xenon's files folder, so commands work on the files people send and share.
+    static string FilesFolder()
     {
-        var folder = Path.Combine(Node.Home, "workspace");
-        Directory.CreateDirectory(folder);
-        return folder;
+        Directory.CreateDirectory(Node.Files);
+        return Node.Files;
     }
 
     // Tail keeps the end of long output, where errors and results usually are.
