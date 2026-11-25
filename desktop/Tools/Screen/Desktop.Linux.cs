@@ -32,7 +32,12 @@ static class Desktop
 
     enum State { Active = 1, Editable = 7, Focused = 12, Iconified = 15, Showing = 25 }
 
-    static readonly string[] invoking = ["click", "press", "activate", "toggle", "jump", "open", "select"];
+    // The actions that click an element, as a tap does on Android and the
+    // Mac: a button's press, a link's jump, a menu's open. "Toggle" and
+    // "Select" only change an element's state: Qt's list items offer
+    // "Toggle", which selects an item without the app hearing a click, so an
+    // element with only those is clicked at its centre instead.
+    static readonly string[] invoking = ["click", "press", "activate", "jump", "open"];
 
     // AT-SPI's code for places on the screen, rather than within the window.
     const uint screenCoordinates = 0;
