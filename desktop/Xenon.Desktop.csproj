@@ -43,7 +43,7 @@
     <EmbeddedResource Include="../shared/assets/logo/icon-1024.png" LogicalName="icon.png" />
   </ItemGroup>
 
-  <!-- The Go side, built into libs/ from shared/libxenon/cmd/xenon-c. -->
+  <!-- The Go side, built into libs/ by shared/libxenon/build.sh desktop. -->
   <ItemGroup>
     <None Include="libs/*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
