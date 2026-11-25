@@ -14,9 +14,11 @@ using Xenon.DBus;
 namespace Xenon;
 
 // No screen_on: Windows only reports display changes to a registered
-// listener, and Linux desktops share no call for it. No in_front on Linux:
-// Wayland keeps other apps' windows private. Battery and charging are null
-// without a battery.
+// listener, and Linux desktops share no call for it. in_front is null while
+// the screen is locked. On Linux it comes from AT-SPI, so it is also null
+// when the app in front doesn't show itself there, as some apps do only while
+// the desktop's accessibility is on. Battery and charging are null without a
+// battery.
 static class DeviceState
 {
     record State(
@@ -82,22 +84,27 @@ static class DeviceState
         return $"“{title.AsSpan(0, length)}” — {app.ProcessName}";
     }
 #else
-    // Run reads logind's lock hint for this session and UPower's display
-    // device, which sums up every battery.
+    // Run reads logind's lock hint for this session, the active window from
+    // AT-SPI, and UPower's display device, which sums up every battery.
     public static async Task<object> Run(JsonElement args)
     {
         var bus = DBusConnection.System;
         var session = new DBusService(bus, "org.freedesktop.login1").CreateSession("/org/freedesktop/login1/session/auto");
         var battery = new DBusService(bus, "org.freedesktop.UPower").CreateDevice("/org/freedesktop/UPower/devices/DisplayDevice");
         var locked = await session.GetLockedHintAsync();
+        string? inFront = null;
+        if (!locked)
+        {
+            inFront = await Desktop.InFront();
+        }
         if (!await battery.GetIsPresentAsync())
         {
-            return new State(null, locked, null, null);
+            return new State(inFront, locked, null, null);
         }
         var percent = (int)await battery.GetPercentageAsync();
         const uint charging = 1; // UPower's Charging state
         var state = await battery.GetStateAsync();
-        return new State(null, locked, percent, state == charging);
+        return new State(inFront, locked, percent, state == charging);
     }
 #endif
 }
