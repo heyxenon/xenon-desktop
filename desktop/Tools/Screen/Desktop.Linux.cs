@@ -368,7 +368,7 @@ static class Desktop
         catch (TypeInitializationException)
         {
             throw new InvalidOperationException(
-                "Xenon can't see the screen on Wayland: GStreamer isn't installed (libgstreamer1.0-0 and libgstreamer-plugins-base1.0-0).");
+                "xenon can't see the screen on Wayland: GStreamer isn't installed (libgstreamer1.0-0 and libgstreamer-plugins-base1.0-0).");
         }
     }
 

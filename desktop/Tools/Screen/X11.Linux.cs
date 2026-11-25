@@ -152,7 +152,7 @@ static partial class X11
         var keys = XOpenDisplay(0);
         if (keys == 0)
         {
-            throw new InvalidOperationException("Xenon can't reach the X server.");
+            throw new InvalidOperationException("xenon can't reach the X server.");
         }
         if (!Grab(keys))
         {
@@ -301,7 +301,7 @@ static partial class X11
         }
         if (display == 0)
         {
-            throw new InvalidOperationException("Xenon can't reach the X server.");
+            throw new InvalidOperationException("xenon can't reach the X server.");
         }
         return display;
     }
