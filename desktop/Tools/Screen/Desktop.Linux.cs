@@ -33,6 +33,9 @@ static class Desktop
 
     static readonly string[] invoking = ["click", "press", "activate", "toggle", "jump", "open", "select"];
 
+    // AT-SPI's code for places on the screen, rather than within the window.
+    const uint screenCoordinates = 0;
+
     // An app that stops answering would hang every screen read, so each call
     // to an app gets callLimit, and an app or element that misses it is skipped.
     static readonly TimeSpan callLimit = TimeSpan.FromSeconds(1);
@@ -97,12 +100,13 @@ static class Desktop
             return null;
         }
         var (window, name) = front.Value;
+        var scale = await Scale(window);
         var elements = new List<Elements.Element>();
         await foreach (var (node, seen) in Walk(window).Take(Elements.MostElements))
         {
             try
             {
-                elements.Add(await Element(node, seen));
+                elements.Add(await Element(node, seen, scale));
             }
             catch (TimeoutException)
             {
@@ -325,12 +329,12 @@ static class Desktop
         }
     }
 
-    static async Task<Elements.Element> Element(Node node, Seen seen)
+    static async Task<Elements.Element> Element(Node node, Seen seen, double scale)
     {
         (int X, int Y)? centre = null;
         if (seen.Can("Component"))
         {
-            centre = await Centre(node);
+            centre = await Centre(node, scale);
         }
         Func<Task>? action = null;
         if (seen.Has(State.Editable))
@@ -367,11 +371,46 @@ static class Desktop
     }
 
     // Centre is the middle of the element, in screen pixels.
-    static async Task<(int X, int Y)> Centre(Node node)
+    static async Task<(int X, int Y)> Centre(Node node, double scale)
     {
-        const uint screenCoordinates = 0;
         var (x, y, width, height) = await WithinCallLimit(node.Component.GetExtentsAsync(screenCoordinates));
-        return (x + width / 2, y + height / 2);
+        return ((int)((x + width / 2.0) * scale), (int)((y + height / 2.0) * scale));
+    }
+
+    // Scale is how many screen pixels one of the app's AT-SPI pixels covers.
+    // Under X11, an app scaled to 200%, as GTK 3 is with GDK_SCALE=2, gives
+    // AT-SPI places in its own pixels, half the screen's, while input uses the
+    // screen's. Comparing the window's width in both gives the scale. Under
+    // Wayland it is 1, since there the X server doesn't see the window.
+    static async Task<double> Scale(Node window)
+    {
+        if (Portal.OnWayland)
+        {
+            return 1;
+        }
+        var onScreen = X11.ActiveWindow();
+        if (onScreen == null)
+        {
+            return 1;
+        }
+        int width;
+        try
+        {
+            (_, _, width, _) = await WithinCallLimit(window.Component.GetExtentsAsync(screenCoordinates));
+        }
+        catch (TimeoutException)
+        {
+            // The app isn't answering; its elements will be left out anyway.
+            return 1;
+        }
+        if (width <= 0)
+        {
+            return 1;
+        }
+        // AT-SPI's window takes in the window manager's frame and X11's
+        // doesn't, so the ratio is rounded to a quarter, the finest step
+        // toolkits scale by.
+        return Math.Round(onScreen.Width / (double)width * 4) / 4;
     }
 
     // Focus focuses an element. GTK 4's text fields can't take focus that
