@@ -117,7 +117,8 @@ sealed class Node
         ["dir"] = Network,
         ["hostname"] = Environment.MachineName.ToLowerInvariant(),
         ["label"] = Environment.MachineName,
-        ["kind"] = "laptop",
+        // A computer with a battery of its own is a laptop.
+        ["kind"] = DeviceState.HasBattery() ? "laptop" : "desktop",
         ["platform"] = OperatingSystem.IsWindows() ? "windows" : "linux",
         ["zone"] = Zone(),
         ["model"] = model,

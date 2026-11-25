@@ -83,6 +83,9 @@ static class DeviceState
         using var app = Process.GetProcessById((int)pid);
         return $"“{title.AsSpan(0, length)}” — {app.ProcessName}";
     }
+
+    // HasBattery says whether the computer runs on a battery of its own.
+    public static bool HasBattery() => Battery().Percent != null;
 #else
     // Run reads logind's lock hint for this session, the active window from
     // AT-SPI, and UPower's display device, which sums up every battery.
@@ -120,6 +123,39 @@ static class DeviceState
         {
             return false;
         }
+    }
+
+    // HasBattery says whether the computer runs on a battery of its own.
+    // Linux lists batteries among its power supplies; a battery whose scope is
+    // Device powers something else, such as a wireless mouse.
+    public static bool HasBattery()
+    {
+        const string supplies = "/sys/class/power_supply";
+        if (!Directory.Exists(supplies))
+        {
+            return false;
+        }
+        foreach (var supply in Directory.EnumerateDirectories(supplies))
+        {
+            var isBattery = ReadSupplyFile(supply, "type") == "Battery";
+            var forDevice = ReadSupplyFile(supply, "scope") == "Device";
+            if (isBattery && !forDevice)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ReadSupplyFile reads one of a power supply's files, or "" when it has none.
+    static string ReadSupplyFile(string supply, string name)
+    {
+        var file = Path.Combine(supply, name);
+        if (!File.Exists(file))
+        {
+            return "";
+        }
+        return File.ReadAllText(file).Trim();
     }
 #endif
 }
