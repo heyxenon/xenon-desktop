@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using FlaUI.Core;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
 using FlaUI.Core.Patterns;
@@ -8,38 +9,56 @@ using Windows.Win32;
 
 namespace Xenon;
 
-// Desktop reads and drives other apps through Windows UI Automation (FlaUI).
+// Desktop reads and drives other apps through Windows UI Automation (FlaUI),
+// with every call made on UiAutomation's own thread.
 static class Desktop
 {
-    static readonly UIA3Automation automation = new();
-
     // Readable is true: UI Automation needs no switch.
     public static Task<bool> Readable() => Task.FromResult(true);
 
     // Read returns the foreground window, named as “title” — app, and its elements in reading order.
-    public static Task<(string Name, List<Elements.Element> Elements)> Read()
+    public static Task<(string Name, List<Elements.Element> Elements)> Read() => UiAutomation.Run(ReadFront);
+
+    static (string Name, List<Elements.Element> Elements) ReadFront(UIA3Automation automation)
     {
         var window = automation.FromHandle(PInvoke.GetForegroundWindow());
+        var walker = automation.TreeWalkerFactory.GetControlViewWalker();
         var elements = new List<Elements.Element>();
-        // The window itself comes first, as AT-SPI lists it on Linux.
-        foreach (var element in window.FindAllDescendants().Prepend(window))
+        // The stack walks the tree in reading order, the window itself first,
+        // as AT-SPI lists it on Linux, and the walk stops at the cap.
+        var next = new Stack<AutomationElement>([window]);
+        while (elements.Count < Elements.MostElements && next.TryPop(out var element))
         {
-            if (elements.Count == Elements.MostElements)
-            {
-                break;
-            }
             if (!element.IsOffscreen)
             {
                 elements.Add(Element(element));
             }
+            foreach (var child in Enumerable.Reverse(Children(walker, element)))
+            {
+                next.Push(child);
+            }
         }
-        return Task.FromResult((Name(window), elements));
+        return (Name(window), elements);
+    }
+
+    // Children lists an element's children as the walker sees them.
+    static List<AutomationElement> Children(ITreeWalker walker, AutomationElement parent)
+    {
+        var children = new List<AutomationElement>();
+        var child = walker.GetFirstChild(parent);
+        while (child != null)
+        {
+            children.Add(child);
+            child = walker.GetNextSibling(child);
+        }
+        return children;
     }
 
     // Type types into the focused text field with key presses; clear selects all first.
-    public static Task Type(string text, bool clear)
+    public static async Task Type(string text, bool clear)
     {
-        if (!TakesText(automation.FocusedElement()))
+        var takesText = await UiAutomation.Run(automation => TakesText(automation.FocusedElement()));
+        if (!takesText)
         {
             throw new InvalidOperationException(Elements.NoTextField);
         }
@@ -48,7 +67,6 @@ static class Desktop
             Input.SelectAll();
         }
         Input.Type(text);
-        return Task.CompletedTask;
     }
 
     static bool TakesText(AutomationElement element)
@@ -61,15 +79,18 @@ static class Desktop
     }
 
     // Box is where the foreground window is on screen.
-    public static Task<Box> Box()
+    public static Task<Box> Box() => UiAutomation.Run(FrontBox);
+
+    static Box FrontBox(UIA3Automation automation)
     {
-        var window = automation.FromHandle(PInvoke.GetForegroundWindow());
-        var box = window.BoundingRectangle;
-        return Task.FromResult(new Box(box.X, box.Y, box.Width, box.Height));
+        var box = automation.FromHandle(PInvoke.GetForegroundWindow()).BoundingRectangle;
+        return new Box(box.X, box.Y, box.Width, box.Height);
     }
 
     // Windows lists the top-level windows, minimized ones too.
-    public static Task<List<OpenWindow>> Windows()
+    public static Task<List<OpenWindow>> Windows() => UiAutomation.Run(TopLevelWindows);
+
+    static List<OpenWindow> TopLevelWindows(UIA3Automation automation)
     {
         var windows = new List<OpenWindow>();
         foreach (var window in automation.GetDesktop().FindAllChildren(found => found.ByControlType(ControlType.Window)))
@@ -77,25 +98,30 @@ static class Desktop
             using var app = Process.GetProcessById(window.Properties.ProcessId.Value);
             windows.Add(new(window.Name, app.ProcessName, Minimized(window), Inoperable(app), () => Raise(window)));
         }
-        return Task.FromResult(windows);
+        return windows;
     }
 
-    // Raise restores the window if it's minimized and brings it to the front.
-    static Task Raise(AutomationElement window)
+    // Raise brings the window to the front and waits until it's there.
+    static async Task Raise(AutomationElement window)
+    {
+        var title = await UiAutomation.Run(_ => BringToFront(window));
+        await OpenWindow.Raised(() => IsForeground(window), title);
+    }
+
+    // BringToFront restores the window if it's minimized, brings it to the
+    // front, and returns its title.
+    static string BringToFront(AutomationElement window)
     {
         if (Minimized(window))
         {
             window.Patterns.Window.Pattern.SetWindowVisualState(WindowVisualState.Normal);
         }
         window.SetForeground();
-        return OpenWindow.Raised(() => IsForeground(window), window.Name);
+        return window.Name;
     }
 
-    static Task<bool> IsForeground(AutomationElement window)
-    {
-        var front = (nint)PInvoke.GetForegroundWindow();
-        return Task.FromResult(front == window.Properties.NativeWindowHandle.Value);
-    }
+    static Task<bool> IsForeground(AutomationElement window) =>
+        UiAutomation.Run(_ => (nint)PInvoke.GetForegroundWindow() == window.Properties.NativeWindowHandle.Value);
 
     static bool Minimized(AutomationElement window)
     {
@@ -145,11 +171,11 @@ static class Desktop
         var patterns = element.Patterns;
         if (patterns.Invoke.TryGetPattern(out var invoke))
         {
-            return () => Task.Run(invoke.Invoke);
+            return () => UiAutomation.Run(_ => invoke.Invoke());
         }
         if (patterns.ExpandCollapse.TryGetPattern(out var expand))
         {
-            return () => Task.Run(() => Toggle(expand));
+            return () => UiAutomation.Run(_ => Toggle(expand));
         }
         return null;
     }
