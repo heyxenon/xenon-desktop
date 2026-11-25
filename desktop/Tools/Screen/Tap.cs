@@ -8,11 +8,18 @@ sealed class Tap(Elements elements)
     public async Task<object> Run(JsonElement args)
     {
         var reference = args.GetProperty("ref").GetString()!;
-        var element = elements.Find(reference);
+        await Press(reference, elements.Find(reference));
+        return await elements.Settled();
+    }
+
+    // Press presses an element. Name is the ref or label it was picked by,
+    // which the error uses if the element has gone.
+    public static async Task Press(string name, Elements.Element element)
+    {
         // An element can go after the screen was read; pressing its old place would hit something else.
         if (!await element.IsShowing())
         {
-            throw new InvalidOperationException($"{reference} is gone. Read the screen again.");
+            throw new InvalidOperationException($"{name} is gone. Read the screen again.");
         }
         if (element.Action != null)
         {
@@ -26,6 +33,5 @@ sealed class Tap(Elements elements)
         {
             throw new InvalidOperationException($"“{element.Label}” has no action and no place on screen to click.");
         }
-        return await elements.Settled();
     }
 }
