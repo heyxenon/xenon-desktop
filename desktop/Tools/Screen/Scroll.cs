@@ -9,7 +9,7 @@ sealed class Scroll(Elements elements)
     {
         var direction = args.GetProperty("direction").GetString()!;
         var window = await Desktop.Box();
-        Input.Scroll(window.Centre, direction);
+        await Input.Scroll(window.Centre, direction);
         return await elements.Settled();
     }
 }

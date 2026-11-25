@@ -83,9 +83,9 @@ static class Desktop
         }
         if (clear)
         {
-            Input.SelectAll();
+            await Input.SelectAll();
         }
-        Input.Type(text);
+        await Input.Type(text);
     }
 
     static bool TakesText(AutomationElement element)

@@ -1,61 +1,81 @@
 using System.Diagnostics;
 using SharpHook.Data;
-using SharpHook.Simulation;
 
 namespace Xenon;
 
-// Input drives the mouse and keyboard through SharpHook, the same on both
-// OSes. On Linux it uses X11's XTest; on Wayland it needs write access to
-// /dev/uinput and has no absolute pointer positions.
+// Input drives the mouse and keyboard. On Windows and X11 it goes through
+// SharpHook; on Wayland, where apps can't make input themselves, through the
+// desktop's RemoteDesktop portal.
 static class Input
 {
-    static readonly EventSimulator simulator = EventSimulator.Create("xenon");
+    // The backend is made on first use, and made again after a failed try, so
+    // a backend that can't start fails one call rather than every call until
+    // xenon restarts.
+    static readonly Lazy<IInputBackend> lazyBackend = new(MakeBackend, LazyThreadSafetyMode.PublicationOnly);
+
+    static IInputBackend Backend => lazyBackend.Value;
 
     // A drag takes dragDuration unless the person says, moving dragStepsPerSecond times a second.
     static readonly TimeSpan dragDuration = TimeSpan.FromSeconds(0.3);
     const int dragStepsPerSecond = 60;
 
-    // A scroll turns the wheel five notches and a zoom three, as old xenon did. One notch is 120.
-    const short scrollTurn = 5 * 120;
-    const short zoomTurn = 3 * 120;
+    // A scroll turns the wheel five notches and a zoom three: enough to see a
+    // change, and little enough not to skip past what was wanted.
+    const int scrollNotches = 5;
+    const int zoomNotches = 3;
 
-    static readonly Dictionary<string, KeyCode> named = new()
+    // The keys with names. Their keysyms come from X11's keysymdef.h.
+    static readonly Dictionary<string, Key> named = new()
     {
-        ["enter"] = KeyCode.VcEnter,
-        ["return"] = KeyCode.VcEnter,
-        ["esc"] = KeyCode.VcEscape,
-        ["escape"] = KeyCode.VcEscape,
-        ["tab"] = KeyCode.VcTab,
-        ["space"] = KeyCode.VcSpace,
-        ["backspace"] = KeyCode.VcBackspace,
-        ["delete"] = KeyCode.VcDelete,
-        ["up"] = KeyCode.VcUp,
-        ["down"] = KeyCode.VcDown,
-        ["left"] = KeyCode.VcLeft,
-        ["right"] = KeyCode.VcRight,
-        ["home"] = KeyCode.VcHome,
-        ["end"] = KeyCode.VcEnd,
-        ["pageup"] = KeyCode.VcPageUp,
-        ["pagedown"] = KeyCode.VcPageDown,
-        ["menu"] = KeyCode.VcContextMenu,
+        ["enter"] = new(KeyCode.VcEnter, 0xff0d),
+        ["return"] = new(KeyCode.VcEnter, 0xff0d),
+        ["esc"] = new(KeyCode.VcEscape, 0xff1b),
+        ["escape"] = new(KeyCode.VcEscape, 0xff1b),
+        ["tab"] = new(KeyCode.VcTab, 0xff09),
+        ["space"] = new(KeyCode.VcSpace, 0x20),
+        ["backspace"] = new(KeyCode.VcBackspace, 0xff08),
+        ["delete"] = new(KeyCode.VcDelete, 0xffff),
+        ["up"] = new(KeyCode.VcUp, 0xff52),
+        ["down"] = new(KeyCode.VcDown, 0xff54),
+        ["left"] = new(KeyCode.VcLeft, 0xff51),
+        ["right"] = new(KeyCode.VcRight, 0xff53),
+        ["home"] = new(KeyCode.VcHome, 0xff50),
+        ["end"] = new(KeyCode.VcEnd, 0xff57),
+        ["pageup"] = new(KeyCode.VcPageUp, 0xff55),
+        ["pagedown"] = new(KeyCode.VcPageDown, 0xff56),
+        ["menu"] = new(KeyCode.VcContextMenu, 0xff67),
     };
 
     // Windows and Super aren't here: their shortcuts leave the app.
-    static readonly Dictionary<string, KeyCode> modifiers = new()
+    static readonly Dictionary<string, Key> modifiers = new()
     {
-        ["ctrl"] = KeyCode.VcLeftControl,
-        ["alt"] = KeyCode.VcLeftAlt,
-        ["shift"] = KeyCode.VcLeftShift,
+        ["ctrl"] = new(KeyCode.VcLeftControl, 0xffe3),
+        ["alt"] = new(KeyCode.VcLeftAlt, 0xffe9),
+        ["shift"] = new(KeyCode.VcLeftShift, 0xffe1),
     };
 
-    public static void Click((int X, int Y) at)
+    static readonly Key control = modifiers["ctrl"];
+
+    static IInputBackend MakeBackend()
     {
-        var result = simulator.Sequence()
-            .AddMouseMovement((short)at.X, (short)at.Y)
-            .AddMousePress(MouseButton.Button1)
-            .AddMouseRelease(MouseButton.Button1)
-            .Simulate();
-        Check(result);
+#if !WINDOWS
+        if (Portal.OnWayland)
+        {
+            return new PortalInput();
+        }
+#endif
+        return new SharpHookInput();
+    }
+
+    // Allowed says whether xenon may drive the mouse and keyboard. Only the
+    // portal asks the person, the first time.
+    public static Task<bool> Allowed() => Backend.Allowed();
+
+    public static async Task Click((int X, int Y) at)
+    {
+        await Backend.Move(at);
+        await Backend.Button(MouseButton.Button1, down: true);
+        await Backend.Button(MouseButton.Button1, down: false);
     }
 
     // Press presses a button at a point and holds it for hold, which is a long press.
@@ -66,13 +86,10 @@ static class Input
         {
             button = MouseButton.Button2;
         }
-        var down = simulator.Sequence()
-            .AddMouseMovement((short)at.X, (short)at.Y)
-            .AddMousePress(button)
-            .Simulate();
-        Check(down);
+        await Backend.Move(at);
+        await Backend.Button(button, down: true);
         await Task.Delay(hold);
-        Check(simulator.SimulateMouseRelease(button));
+        await Backend.Button(button, down: false);
     }
 
     // Drag holds the left button down from one point to another, moving in even steps.
@@ -80,86 +97,98 @@ static class Input
     {
         var taking = duration ?? dragDuration;
         var steps = Math.Max(1, (int)(taking.TotalSeconds * dragStepsPerSecond));
-        var down = simulator.Sequence()
-            .AddMouseMovement((short)from.X, (short)from.Y)
-            .AddMousePress(MouseButton.Button1)
-            .Simulate();
-        Check(down);
+        await Backend.Move(from);
+        await Backend.Button(MouseButton.Button1, down: true);
         for (var step = 1; step <= steps; step++)
         {
             await Task.Delay(taking / steps);
             var x = from.X + (to.X - from.X) * step / steps;
             var y = from.Y + (to.Y - from.Y) * step / steps;
-            Check(simulator.SimulateMouseMovement((short)x, (short)y));
+            await Backend.Move((x, y));
         }
-        Check(simulator.SimulateMouseRelease(MouseButton.Button1));
+        await Backend.Button(MouseButton.Button1, down: false);
     }
 
     // Scroll turns the wheel at a point: up shows what is above, as the wheel does.
-    public static void Scroll((int X, int Y) at, string direction)
+    public static async Task Scroll((int X, int Y) at, string direction)
     {
-        // SharpHook turns the wheel up or left for a positive rotation.
-        var (rotation, axis) = direction switch
+        var (notches, sideways) = direction switch
         {
-            "up" => (scrollTurn, MouseWheelScrollDirection.Vertical),
-            "down" => (-scrollTurn, MouseWheelScrollDirection.Vertical),
-            "left" => (scrollTurn, MouseWheelScrollDirection.Horizontal),
-            "right" => (-scrollTurn, MouseWheelScrollDirection.Horizontal),
+            "up" => (scrollNotches, false),
+            "down" => (-scrollNotches, false),
+            "left" => (scrollNotches, true),
+            "right" => (-scrollNotches, true),
             _ => throw new UnreachableException(),
         };
-        var result = simulator.Sequence()
-            .AddMouseMovement((short)at.X, (short)at.Y)
-            .AddMouseWheel((short)rotation, axis)
-            .Simulate();
-        Check(result);
+        await Backend.Move(at);
+        await Backend.Wheel(notches, sideways);
     }
 
     // Zoom turns the wheel with ctrl held, which is what a computer has instead of a pinch.
-    public static void Zoom((int X, int Y) at, string direction)
+    public static async Task Zoom((int X, int Y) at, string direction)
     {
-        var rotation = direction switch
+        var notches = direction switch
         {
-            "in" => zoomTurn,
-            "out" => -zoomTurn,
+            "in" => zoomNotches,
+            "out" => -zoomNotches,
             _ => throw new UnreachableException(),
         };
-        var result = simulator.Sequence()
-            .AddMouseMovement((short)at.X, (short)at.Y)
-            .AddKeyPress(KeyCode.VcLeftControl)
-            .AddMouseWheel((short)rotation)
-            .AddKeyRelease(KeyCode.VcLeftControl)
-            .Simulate();
-        Check(result);
+        await Backend.Move(at);
+        await Backend.Key(control, down: true);
+        await Backend.Wheel(notches, sideways: false);
+        await Backend.Key(control, down: false);
     }
 
     // Press presses a key or a chord, such as enter, f5 or ctrl+s. The last
     // name is the key; the names before it are modifiers held down with it.
-    public static void Press(string chord)
+    public static async Task Press(string chord)
     {
         var names = chord.ToLowerInvariant().Split('+');
-        var keys = new List<KeyCode>();
+        var keys = new List<Key>();
         foreach (var name in names[..^1])
         {
             keys.Add(Modifier(name));
         }
-        keys.Add(Key(names[^1]));
-        Check(simulator.SimulateKeyStroke([.. keys]));
+        keys.Add(KeyNamed(names[^1]));
+        await Chord(keys);
     }
 
-    // Key takes a named key, a letter or digit, or F1 to F12.
-    static KeyCode Key(string name)
+    // Chord presses the keys in order and lets them go in reverse.
+    static async Task Chord(List<Key> keys)
+    {
+        foreach (var key in keys)
+        {
+            await Backend.Key(key, down: true);
+        }
+        foreach (var key in Enumerable.Reverse(keys))
+        {
+            await Backend.Key(key, down: false);
+        }
+    }
+
+    // KeyNamed takes a named key, a letter or digit, or F1 to F12.
+    static Key KeyNamed(string name)
     {
         if (named.TryGetValue(name, out var key))
         {
             return key;
         }
-        // SharpHook names the other keys after what they show: VcA, Vc1, VcF5.
-        if (IsLetterOrDigit(name) || IsFunctionKey(name))
+        if (IsLetterOrDigit(name))
         {
-            return Enum.Parse<KeyCode>("Vc" + name.ToUpperInvariant());
+            // A letter's or digit's keysym is its character code.
+            return new(SharpHookCode(name), name[0]);
+        }
+        if (IsFunctionKey(name))
+        {
+            // F1's keysym is 0xffbe, and F2 to F12 follow it.
+            var number = int.Parse(name[1..]);
+            return new(SharpHookCode(name), 0xffbe + number - 1);
         }
         throw new ArgumentException($"No key called {name}. Use a letter, a digit, F1 to F12, or {string.Join(", ", named.Keys)}.");
     }
+
+    // SharpHook names the other keys after what they show: VcA, Vc1, VcF5.
+    static KeyCode SharpHookCode(string name) => Enum.Parse<KeyCode>("Vc" + name.ToUpperInvariant());
 
     static bool IsLetterOrDigit(string name) => name.Length == 1 && char.IsAsciiLetterOrDigit(name[0]);
 
@@ -172,7 +201,7 @@ static class Input
         return number >= 1 && number <= 12;
     }
 
-    static KeyCode Modifier(string name)
+    static Key Modifier(string name)
     {
         if (modifiers.TryGetValue(name, out var modifier))
         {
@@ -182,21 +211,29 @@ static class Input
     }
 
     // Type enters text as characters, whatever the keyboard layout.
-    public static void Type(string text)
-    {
-        Check(simulator.SimulateTextEntry(text));
-    }
+    public static Task Type(string text) => Backend.Type(text);
 
-    public static void SelectAll()
-    {
-        Check(simulator.SimulateKeyStroke(KeyCode.VcLeftControl, KeyCode.VcA));
-    }
+    public static Task SelectAll() => Chord([control, KeyNamed("a")]);
+}
 
-    static void Check(UioHookResult result)
-    {
-        if (result != UioHookResult.Success)
-        {
-            throw new InvalidOperationException($"The input didn't reach the app ({result}).");
-        }
-    }
+// Key is a key as SharpHook names it and as its X keysym, which the portal takes.
+record Key(KeyCode Code, int Keysym);
+
+// IInputBackend is one way to make input: SharpHook or the portal.
+interface IInputBackend
+{
+    // Allowed says whether the person lets xenon make input this way.
+    Task<bool> Allowed();
+
+    // Move puts the pointer at a point on the screen, in screen pixels.
+    Task Move((int X, int Y) at);
+
+    Task Button(MouseButton button, bool down);
+
+    // Wheel turns the wheel; positive notches turn it up, or left when sideways.
+    Task Wheel(int notches, bool sideways);
+
+    Task Key(Key key, bool down);
+
+    Task Type(string text);
 }
