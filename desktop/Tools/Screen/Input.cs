@@ -184,7 +184,7 @@ static class Input
             var number = int.Parse(name[1..]);
             return new(SharpHookCode(name), 0xffbe + number - 1);
         }
-        throw new ArgumentException($"No key called {name}. Use a letter, a digit, F1 to F12, or {string.Join(", ", named.Keys)}.");
+        throw new ArgumentException($"There is no key called {name}.");
     }
 
     // SharpHook names the other keys after what they show: VcA, Vc1, VcF5.
@@ -207,7 +207,7 @@ static class Input
         {
             return modifier;
         }
-        throw new ArgumentException($"{name} isn't a modifier xenon holds. Use ctrl, alt or shift.");
+        throw new ArgumentException($"There is no modifier called {name}.");
     }
 
     // Type enters text as characters, whatever the keyboard layout.

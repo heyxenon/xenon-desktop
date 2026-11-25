@@ -8,8 +8,12 @@ sealed class Elements
 {
     // Centre is in screen pixels, where the element tells it. Action is the
     // element's own action, such as a button's press. IsShowing says whether
-    // the element is still there and on screen.
-    public record Element(string Kind, string Label, (int X, int Y)? Centre, Func<Task>? Action, bool Edit, bool Scroll, Func<Task<bool>> IsShowing);
+    // the element is still there and on screen. Ref is its ref on the screen
+    // that listed it, such as e5.
+    public record Element(string Kind, string Label, (int X, int Y)? Centre, Func<Task>? Action, bool Edit, bool Scroll, Func<Task<bool>> IsShowing)
+    {
+        public string Ref { get; init; } = "";
+    }
 
     public record View(string InFront, string[] Elements);
 
@@ -188,7 +192,7 @@ sealed class Elements
                 continue;
             }
             var reference = $"e{latest.Count + 1}";
-            latest[reference] = element;
+            latest[reference] = element with { Ref = reference };
             lines.Add(Line(reference, element));
         }
         return [.. lines];
