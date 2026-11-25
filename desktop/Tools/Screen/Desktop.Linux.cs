@@ -111,6 +111,13 @@ static class Desktop
         return (name, elements);
     }
 
+    // InFront names the active window as “title” — app, or is null when none is.
+    public static async Task<string?> InFront()
+    {
+        var front = await Front();
+        return front?.Name;
+    }
+
     // Type types into the focused text field through the field itself, so it works on Wayland too.
     public static async Task Type(string text, bool clear)
     {

@@ -27,6 +27,12 @@ sealed class Elements
     static readonly TimeSpan waitStep = TimeSpan.FromMilliseconds(500);
     static readonly TimeSpan waitLimit = TimeSpan.FromSeconds(15);
 
+    // open_app checks every openStep whether the new app's window is in
+    // front, for at most openLimit: most apps show a window within a few
+    // seconds, and a slower one can be waited for with wait_for.
+    static readonly TimeSpan openStep = TimeSpan.FromMilliseconds(200);
+    static readonly TimeSpan openLimit = TimeSpan.FromSeconds(5);
+
     // The screen when no window is in front.
     static readonly View emptyScreen = new("", []);
 
@@ -74,6 +80,22 @@ sealed class Elements
             screen = again;
         }
         return screen;
+    }
+
+    // Opened waits until a window other than the one that was in front comes
+    // to the front, or until openLimit, then reads the screen once it settles.
+    public async Task<View> Opened(string? before)
+    {
+        var until = DateTime.UtcNow + openLimit;
+        while (DateTime.UtcNow < until)
+        {
+            if (await Desktop.InFront() != before)
+            {
+                break;
+            }
+            await Task.Delay(openStep);
+        }
+        return await Settled();
     }
 
     static bool Same(View one, View other) => one.InFront == other.InFront && one.Elements.SequenceEqual(other.Elements);
