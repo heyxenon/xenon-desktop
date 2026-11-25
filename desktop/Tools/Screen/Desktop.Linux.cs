@@ -107,7 +107,11 @@ static class Desktop
         {
             try
             {
-                elements.Add(await Element(node, seen, scale));
+                var element = await Element(node, seen, scale);
+                if (!OnlyLaysOut(element))
+                {
+                    elements.Add(element);
+                }
             }
             catch (TimeoutException)
             {
@@ -116,6 +120,13 @@ static class Desktop
         }
         return (name, elements);
     }
+
+    // OnlyLaysOut says whether an element is a panel or filler that accepts
+    // nothing. Toolkits wrap controls in many of those just to place them, and
+    // Avalonia names each after its class, "Border" or "StackPanel", so they
+    // would bury the controls on the screen.
+    static bool OnlyLaysOut(Elements.Element element) =>
+        element.Kind is "panel" or "filler" && element.Action == null && !element.Edit && !element.Scroll;
 
     // InFront names the active window as “title” — app, or is null when none is.
     public static async Task<string?> InFront()
