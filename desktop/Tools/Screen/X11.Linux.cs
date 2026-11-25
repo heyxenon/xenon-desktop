@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using SkiaSharp;
 
@@ -6,7 +7,8 @@ namespace Xenon;
 // X11 asks the X server where the active window is and for its pixels, and
 // asks the window manager to bring a window to the front. These are the
 // pixels input uses, whatever scale the app draws at: a GTK 3 app at 200%
-// tells AT-SPI places in half-size pixels.
+// tells AT-SPI places in half-size pixels. It also grabs the keys of the
+// xenon shortcut.
 static partial class X11
 {
     const string library = "libX11.so.6";
@@ -25,6 +27,15 @@ static partial class X11
     // XGetImage's whole-pixel format, and its mask that keeps every bit plane.
     const int zPixmap = 2;
     static readonly nuint allPlanes = nuint.MaxValue;
+    // The shortcut's keys and grab, from X11/X.h and X11/keysymdef.h.
+    const nuint spaceKeysym = 0x20;
+    const uint shiftMask = 1;
+    const uint capsLockMask = 2;
+    const uint altMask = 8;
+    const uint numLockMask = 16;
+    const int grabModeAsync = 1;
+    const int keyPress = 2;
+    const byte badAccess = 10;
 
     // Xlib calls on one connection mustn't overlap, so they take turns. An X
     // error doesn't end xenon: Avalonia's X11 error handler, set at startup,
@@ -133,6 +144,87 @@ static partial class X11
         }
     }
 
+    // GrabShortcut grabs Alt+Shift+Space for the xenon shortcut and says
+    // whether the X server gave xenon the keys. The grab is on a connection of
+    // its own, which a thread then waits on, calling pressed for each press.
+    public static bool GrabShortcut(Action pressed)
+    {
+        var keys = XOpenDisplay(0);
+        if (keys == 0)
+        {
+            throw new InvalidOperationException("Xenon can't reach the X server.");
+        }
+        if (!Grab(keys))
+        {
+            XCloseDisplay(keys);
+            return false;
+        }
+        var thread = new Thread(() => WaitForPresses(keys, pressed)) { IsBackground = true, Name = "xenon shortcut" };
+        thread.Start();
+        return true;
+    }
+
+    // The X server refuses keys that another app holds with a BadAccess
+    // error, which goes to the process's one error handler. So while xenon
+    // grabs, it puts in its own handler. Avalonia's and SharpHook's own
+    // connections can raise errors meanwhile, since they don't take the turn,
+    // so the handler counts only errors on grabbing, the connection that
+    // grabs, and hands the rest to the handler it replaced.
+    static nint grabbing;
+    static bool grabRefused;
+    static unsafe delegate* unmanaged[Cdecl]<nint, XErrorEvent*, int> replacedHandler;
+
+    // Grab grabs the keys with Caps Lock and Num Lock each on and off, since a
+    // grab matches its modifiers exactly.
+    static unsafe bool Grab(nint keys)
+    {
+        lock (turn)
+        {
+            var root = XDefaultRootWindow(keys);
+            var space = XKeysymToKeycode(keys, spaceKeysym);
+            grabbing = keys;
+            grabRefused = false;
+            replacedHandler = XSetErrorHandler(&OnGrabError);
+            foreach (var locks in (uint[])[0, capsLockMask, numLockMask, capsLockMask | numLockMask])
+            {
+                XGrabKey(keys, space, altMask | shiftMask | locks, root, ownerEvents: false, grabModeAsync, grabModeAsync);
+            }
+            // XSync returns once the X server has handled the grabs, so any error has arrived.
+            XSync(keys, discard: false);
+            XSetErrorHandler(replacedHandler);
+            return !grabRefused;
+        }
+    }
+
+    // OnGrabError notes a BadAccess error on the grabbing connection, the X
+    // server's answer to a grab of keys that another app holds.
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    static unsafe int OnGrabError(nint display, XErrorEvent* error)
+    {
+        if (display != grabbing)
+        {
+            return replacedHandler == null ? 0 : replacedHandler(display, error);
+        }
+        if (error->ErrorCode == badAccess)
+        {
+            grabRefused = true;
+        }
+        return 0;
+    }
+
+    // WaitForPresses waits for the grabbed keys for as long as xenon runs.
+    static void WaitForPresses(nint keys, Action pressed)
+    {
+        while (true)
+        {
+            XNextEvent(keys, out var happened);
+            if (happened.Type == keyPress)
+            {
+                pressed();
+            }
+        }
+    }
+
     // ActiveWindowId reads the root window's _NET_ACTIVE_WINDOW, or 0 when it isn't set.
     static nuint ActiveWindowId(nuint root) => WindowIds(root, "_NET_ACTIVE_WINDOW").FirstOrDefault();
 
@@ -230,6 +322,24 @@ static partial class X11
         public nint Source;
     }
 
+    // XEvent is a 192-byte union whose first field is the event's type.
+    [StructLayout(LayoutKind.Sequential, Size = 192)]
+    struct XEvent
+    {
+        public int Type;
+    }
+
+    // XErrorEvent's first fields, as Xlib lays them out.
+    [StructLayout(LayoutKind.Sequential)]
+    struct XErrorEvent
+    {
+        public int Type;
+        public nint Display;
+        public nuint ResourceId;
+        public nuint Serial;
+        public byte ErrorCode;
+    }
+
     // XImage's first fields, as Xlib lays them out.
     [StructLayout(LayoutKind.Sequential)]
     struct XImage
@@ -286,4 +396,24 @@ static partial class X11
 
     [LibraryImport(library)]
     private static partial int XFlush(nint display);
+
+    [LibraryImport(library)]
+    private static partial int XCloseDisplay(nint display);
+
+    [LibraryImport(library)]
+    private static partial byte XKeysymToKeycode(nint display, nuint keysym);
+
+    [LibraryImport(library)]
+    private static partial int XGrabKey(nint display, int keycode, uint modifiers, nuint grabWindow,
+        [MarshalAs(UnmanagedType.Bool)] bool ownerEvents, int pointerMode, int keyboardMode);
+
+    [LibraryImport(library)]
+    private static partial int XSync(nint display, [MarshalAs(UnmanagedType.Bool)] bool discard);
+
+    [LibraryImport(library)]
+    private static partial int XNextEvent(nint display, out XEvent happened);
+
+    [LibraryImport(library)]
+    private static unsafe partial delegate* unmanaged[Cdecl]<nint, XErrorEvent*, int> XSetErrorHandler(
+        delegate* unmanaged[Cdecl]<nint, XErrorEvent*, int> handler);
 }

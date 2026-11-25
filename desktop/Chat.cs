@@ -46,6 +46,8 @@ sealed class Chat(Bind xenon)
         return view;
     }
 
+    public void FocusInput() => input.Focus();
+
     void SendOrStop()
     {
         if (running != null)
