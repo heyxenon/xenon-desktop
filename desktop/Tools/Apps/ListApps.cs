@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Xenon;
 
@@ -6,7 +8,8 @@ namespace Xenon;
 // shell's app ID on Windows and GIO's app ID on Linux.
 static class ListApps
 {
-    record App(string Name, string Package);
+    // Start launches the app as the menu would.
+    public record App(string Name, string Package, [property: JsonIgnore] Action Start);
 
     public static Task<object> Run(JsonElement args)
     {
@@ -19,22 +22,31 @@ static class ListApps
 
 #if WINDOWS
     // Installed lists the shell's Apps folder, which is what the Start menu shows.
-    static List<App> Installed()
+    public static List<App> Installed()
     {
         var apps = new List<App>();
         var shellType = Type.GetTypeFromProgID("Shell.Application")!;
         dynamic shell = Activator.CreateInstance(shellType)!;
         foreach (var item in shell.NameSpace("shell:AppsFolder").Items())
         {
-            apps.Add(new App(item.Name, item.Path));
+            // The shell's items are dynamic; plain strings keep the launch simple.
+            string name = item.Name;
+            string id = item.Path;
+            apps.Add(new App(name, id, () => Launch(id)));
         }
         return apps;
+    }
+
+    // Launch opens the app through the shell, as the Start menu does.
+    static void Launch(string id)
+    {
+        Process.Start("explorer.exe", $@"shell:AppsFolder\{id}")?.Dispose();
     }
 #else
     // Installed lists what GIO says the app menu shows: it reads the XDG data
     // folders, lets the user's desktop files hide the system's, and applies
     // NoDisplay, Hidden, OnlyShowIn and NotShowIn for this desktop.
-    static List<App> Installed()
+    public static List<App> Installed()
     {
         Gio.Module.Initialize();
         var all = Gio.AppInfoHelper.GetAll();
@@ -49,7 +61,7 @@ static class ListApps
             var id = app.GetId();
             if (app.ShouldShow() && id != null)
             {
-                apps.Add(new App(app.GetDisplayName(), Package(id)));
+                apps.Add(new App(app.GetDisplayName(), Package(id), () => Launch(app)));
             }
         }
         // GIO hands over the list and the app infos in it. Xenon keeps the app
@@ -58,6 +70,16 @@ static class ListApps
         GLib.List.Free(all);
         all.Handle.SetHandleAsInvalid();
         return apps;
+    }
+
+    // Launch starts the app through GIO, which runs its desktop file's command
+    // or asks it over D-Bus, as the app menu does.
+    static void Launch(Gio.AppInfo app)
+    {
+        if (!app.Launch(null, null))
+        {
+            throw new InvalidOperationException($"{app.GetDisplayName()} didn't start.");
+        }
     }
 
     // Package is GIO's app ID without its .desktop ending, as open_app takes it.

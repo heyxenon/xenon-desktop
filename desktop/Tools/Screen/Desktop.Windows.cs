@@ -60,6 +60,19 @@ static class Desktop
         return children;
     }
 
+    // InFront names the foreground window as “title” — app, or is null when none is.
+    public static Task<string?> InFront() => UiAutomation.Run(FrontName);
+
+    static string? FrontName(UIA3Automation automation)
+    {
+        var handle = PInvoke.GetForegroundWindow();
+        if (handle.IsNull)
+        {
+            return null;
+        }
+        return Name(automation.FromHandle(handle));
+    }
+
     // Type types into the focused text field with key presses; clear selects all first.
     public static async Task Type(string text, bool clear)
     {

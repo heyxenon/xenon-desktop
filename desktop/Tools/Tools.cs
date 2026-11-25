@@ -19,6 +19,7 @@ static class Tools
         ["focus_window"] = new(new FocusWindow(elements).Run, Access.Accessibility),
         ["list_apps"] = new(ListApps.Run),
         ["list_windows"] = new(ListWindows.Run, Access.Accessibility),
+        ["open_app"] = new(new OpenApp(elements).Run, Access.Accessibility),
         ["press_key"] = new(new PressKey(elements).Run, Access.Accessibility),
         ["run_command"] = new(RunCommand.Run),
         ["screen"] = new(new ReadScreen(elements).Run, Access.Accessibility),
