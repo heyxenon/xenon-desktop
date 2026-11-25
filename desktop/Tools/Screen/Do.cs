@@ -52,7 +52,7 @@ sealed class Do(Elements elements)
         {
             if (steps[i].Kind == "tap" && Elements.IsRef(steps[i].Value))
             {
-                tapTargets[i] = elements.Find(steps[i].Value);
+                tapTargets[i] = elements.FindRef(steps[i].Value);
             }
         }
         return tapTargets;

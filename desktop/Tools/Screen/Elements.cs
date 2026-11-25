@@ -104,8 +104,8 @@ sealed class Elements
 
     static bool Same(View one, View other) => one.InFront == other.InFront && one.Elements.SequenceEqual(other.Elements);
 
-    // Find takes a ref from the latest screen, such as e12.
-    public Element Find(string reference)
+    // FindRef takes a ref from the latest screen, such as e12.
+    public Element FindRef(string reference)
     {
         if (latest.TryGetValue(reference, out var element))
         {
@@ -113,6 +113,9 @@ sealed class Elements
         }
         throw new ArgumentException($"There is no {reference} on the latest screen. Read the screen again.");
     }
+
+    // Find takes a ref from the latest screen, such as e12, or a label on it.
+    public Element Find(string target) => IsRef(target) ? FindRef(target) : Labelled(target);
 
     // IsRef says whether the text is a ref, such as e12, rather than a label.
     public static bool IsRef(string text) => Regex.IsMatch(text, @"^e\d+$");
