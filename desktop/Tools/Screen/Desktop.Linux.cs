@@ -375,7 +375,7 @@ static class Desktop
             {
                 throw;
             }
-            Input.Click(centre.Value);
+            await Input.Click(centre.Value);
         }
     }
 

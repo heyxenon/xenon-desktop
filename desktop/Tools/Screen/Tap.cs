@@ -27,7 +27,7 @@ sealed class Tap(Elements elements)
         }
         else if (element.Centre != null)
         {
-            Input.Click(element.Centre.Value);
+            await Input.Click(element.Centre.Value);
         }
         else
         {
