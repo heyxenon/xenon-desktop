@@ -36,7 +36,7 @@ sealed record Access(Func<Task<bool>> Granted, string Missing, string? Settings 
     // XenonInFront is whether one of xenon's windows is active. Xenon can run with none open.
     static bool XenonInFront()
     {
-        if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
+        if (Avalonia.Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
         {
             return false;
         }

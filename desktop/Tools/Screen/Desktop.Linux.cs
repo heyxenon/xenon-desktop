@@ -1,3 +1,4 @@
+using System.Text;
 using Tmds.DBus.Protocol;
 using Xenon.DBus;
 
@@ -15,6 +16,8 @@ static class Desktop
         public Component Component => Service.CreateComponent(Path);
         public Text Text => Service.CreateText(Path);
         public EditableText EditableText => Service.CreateEditableText(Path);
+        // App is the app the node belongs to: its root object, on the same bus name.
+        public DBus.Application App => Service.CreateApplication(rootPath);
     }
 
     // Seen is what one call round tells about a node. States is AT-SPI's
@@ -32,6 +35,9 @@ static class Desktop
     // An app that stops answering would hang every screen read, so each call
     // to an app gets callLimit, and an app or element that misses it is skipped.
     static readonly TimeSpan callLimit = TimeSpan.FromSeconds(1);
+
+    // Every app, and the registry that lists them, has its root object here.
+    const string rootPath = "/org/a11y/atspi/accessible/root";
 
     // The accessibility bus is a bus of its own, found through the session
     // bus. Xenon connects to it once, on first use.
@@ -101,8 +107,7 @@ static class Desktop
     static async Task Insert(Node field, string text)
     {
         var caret = await field.Text.GetCaretOffsetAsync();
-        // A length of -1 inserts all of it: GTK reads the length in bytes, Qt in characters.
-        await field.EditableText.InsertTextAsync(caret, text, -1);
+        await field.EditableText.InsertTextAsync(caret, text, await LengthFor(field, text));
         // Offsets count characters, not UTF-16 units.
         var after = caret + text.EnumerateRunes().Count();
         try
@@ -113,6 +118,19 @@ static class Desktop
         {
             // GTK 4 can't set the caret, but it already moved it past what it inserted.
         }
+    }
+
+    // LengthFor is the text's length as the field's toolkit counts it. Qt
+    // counts UTF-16 units and cuts the text to that length, so -1 inserts
+    // nothing; GTK and the other ATK toolkits count UTF-8 bytes.
+    static async Task<int> LengthFor(Node field, string text)
+    {
+        var toolkit = await field.App.GetToolkitNameAsync();
+        if (toolkit == "Qt")
+        {
+            return text.Length;
+        }
+        return Encoding.UTF8.GetByteCount(text);
     }
 
     // Box is where the active window is on screen.
@@ -201,7 +219,7 @@ static class Desktop
     static async Task<Node> Root()
     {
         var registry = new DBusService(await connection.Value, "org.a11y.atspi.Registry");
-        return new Node(registry, "/org/a11y/atspi/accessible/root");
+        return new Node(registry, rootPath);
     }
 
     // Walk visits a window's shown elements, in reading order. It pushes each

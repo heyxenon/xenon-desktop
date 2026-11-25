@@ -59,4 +59,7 @@
       <arg name="done" type="b" direction="out"/>
     </method>
   </interface>
+  <interface name="org.a11y.atspi.Application">
+    <property name="ToolkitName" type="s" access="read"/>
+  </interface>
 </node>
