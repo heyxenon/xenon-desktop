@@ -11,7 +11,7 @@ sealed class Elements
     public record View(string InFront, string[] Elements);
 
     public const string NoWindow = "No window is in front that xenon can read.";
-    public const string NoTextField = "Nothing that takes text has keyboard focus. Tap a text field first.";
+    public const string NoTextField = "No text field is focused. Tap one first.";
 
     // MostElements bounds one screen, so a huge list or document can't flood the model.
     public const int MostElements = 1_500;
