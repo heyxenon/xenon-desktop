@@ -10,7 +10,7 @@ sealed class OpenApp(Elements elements)
     {
         var name = args.GetProperty("app").GetString()!;
         var app = Find(name);
-        var before = await Desktop.InFront();
+        var before = await Desktop.FrontWindowId();
         app.Start();
         return await elements.Opened(before);
     }

@@ -93,7 +93,7 @@ sealed class Elements
         var until = DateTime.UtcNow + openLimit;
         while (DateTime.UtcNow < until)
         {
-            if (await Desktop.InFront() != before)
+            if (await Desktop.FrontWindowId() != before)
             {
                 break;
             }

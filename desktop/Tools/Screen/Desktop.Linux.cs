@@ -135,6 +135,20 @@ static class Desktop
         return front?.App;
     }
 
+    // FrontWindowId tells the active window apart from every other, even one
+    // with the same title, by its app's bus name and its path, or is null when
+    // no window is active.
+    public static async Task<string?> FrontWindowId()
+    {
+        var front = await Front();
+        if (front == null)
+        {
+            return null;
+        }
+        var window = front.Value.Window;
+        return window.Service.Name + window.Path;
+    }
+
     // InFront names the active window as “title” — app, or is null when none is.
     public static async Task<string?> InFront()
     {
