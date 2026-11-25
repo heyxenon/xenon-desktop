@@ -3,15 +3,25 @@ using SkiaSharp;
 
 namespace Xenon;
 
-// X11 asks the X server where the active window is and for its pixels. These
-// are the pixels input uses, whatever scale the app draws at: a GTK 3 app at
-// 200% tells AT-SPI places in half-size pixels.
+// X11 asks the X server where the active window is and for its pixels, and
+// asks the window manager to bring a window to the front. These are the
+// pixels input uses, whatever scale the app draws at: a GTK 3 app at 200%
+// tells AT-SPI places in half-size pixels.
 static partial class X11
 {
     const string library = "libX11.so.6";
 
     // _NET_ACTIVE_WINDOW holds a window id, whose type is XA_WINDOW.
     const nuint windowType = 33;
+    // How many values xenon reads from a property, at most.
+    const nint mostValues = 4096;
+    // A _NET_ACTIVE_WINDOW request is a client message to the root window,
+    // which the window manager hears through these two event masks. Its source
+    // says the request comes from a taskbar, which window managers obey.
+    const int clientMessage = 33;
+    // SubstructureNotifyMask | SubstructureRedirectMask
+    const nint substructureMasks = (1 << 19) | (1 << 20);
+    const nint fromTaskbar = 2;
     // XGetImage's whole-pixel format, and its mask that keeps every bit plane.
     const int zPixmap = 2;
     static readonly nuint allPlanes = nuint.MaxValue;
@@ -97,28 +107,92 @@ static partial class X11
         return bitmap;
     }
 
-    // ActiveWindowId reads the root window's _NET_ACTIVE_WINDOW, or 0 when it isn't set.
-    static nuint ActiveWindowId(nuint root)
+    // Activate asks the window manager to bring the window with this title to
+    // the front, as a taskbar does, and says whether a window had that title.
+    public static bool Activate(string title)
     {
-        var name = XInternAtom(display, "_NET_ACTIVE_WINDOW", onlyIfExists: true);
+        lock (turn)
+        {
+            var root = XDefaultRootWindow(Display());
+            var window = WindowIds(root, "_NET_CLIENT_LIST").FirstOrDefault(id => Title(id) == title);
+            if (window == 0)
+            {
+                return false;
+            }
+            var request = new XClientMessageEvent
+            {
+                Type = clientMessage,
+                Window = window,
+                MessageType = XInternAtom(display, "_NET_ACTIVE_WINDOW", onlyIfExists: false),
+                Format = 32,
+                Source = fromTaskbar,
+            };
+            XSendEvent(display, root, propagate: false, substructureMasks, ref request);
+            XFlush(display);
+            return true;
+        }
+    }
+
+    // ActiveWindowId reads the root window's _NET_ACTIVE_WINDOW, or 0 when it isn't set.
+    static nuint ActiveWindowId(nuint root) => WindowIds(root, "_NET_ACTIVE_WINDOW").FirstOrDefault();
+
+    // WindowIds reads a property that holds window ids, such as the root
+    // window's _NET_CLIENT_LIST of every window the window manager shows.
+    static List<nuint> WindowIds(nuint window, string property)
+    {
+        var name = XInternAtom(display, property, onlyIfExists: true);
         if (name == 0)
         {
-            return 0;
+            return [];
         }
-        var status = XGetWindowProperty(display, root, name, 0, 1, delete: false, windowType,
+        var status = XGetWindowProperty(display, window, name, 0, mostValues, delete: false, windowType,
             out _, out var format, out var count, out _, out var value);
         if (status != 0 || value == 0)
         {
-            return 0;
+            return [];
         }
         try
         {
-            // Xlib gives 32-bit properties as C longs, which are pointer-sized on Linux.
-            if (format != 32 || count != 1)
+            if (format != 32)
             {
-                return 0;
+                return [];
             }
-            return (nuint)Marshal.ReadIntPtr(value);
+            var ids = new List<nuint>();
+            // Xlib gives 32-bit values as C longs, which are pointer-sized on Linux.
+            for (var i = 0; i < (int)count; i++)
+            {
+                ids.Add((nuint)Marshal.ReadIntPtr(value, i * IntPtr.Size));
+            }
+            return ids;
+        }
+        finally
+        {
+            XFree(value);
+        }
+    }
+
+    // Title reads a window's _NET_WM_NAME, the title the window manager shows.
+    static string Title(nuint window)
+    {
+        var name = XInternAtom(display, "_NET_WM_NAME", onlyIfExists: true);
+        var utf8 = XInternAtom(display, "UTF8_STRING", onlyIfExists: true);
+        if (name == 0 || utf8 == 0)
+        {
+            return "";
+        }
+        var status = XGetWindowProperty(display, window, name, 0, mostValues, delete: false, utf8,
+            out _, out var format, out var count, out _, out var value);
+        if (status != 0 || value == 0)
+        {
+            return "";
+        }
+        try
+        {
+            if (format != 8)
+            {
+                return "";
+            }
+            return Marshal.PtrToStringUTF8(value, (int)count);
         }
         finally
         {
@@ -138,6 +212,22 @@ static partial class X11
             throw new InvalidOperationException("Xenon can't reach the X server.");
         }
         return display;
+    }
+
+    // XClientMessageEvent, as Xlib lays it out within its 192-byte XEvent.
+    // Its data is five C longs; a _NET_ACTIVE_WINDOW request uses the first,
+    // the source, and leaves the time and the current window at 0.
+    [StructLayout(LayoutKind.Sequential, Size = 192)]
+    struct XClientMessageEvent
+    {
+        public int Type;
+        public nuint Serial;
+        public int SendEvent;
+        public nint Display;
+        public nuint Window;
+        public nuint MessageType;
+        public int Format;
+        public nint Source;
     }
 
     // XImage's first fields, as Xlib lays them out.
@@ -189,4 +279,11 @@ static partial class X11
 
     [LibraryImport(library)]
     private static partial int XFree(nint data);
+
+    [LibraryImport(library)]
+    private static partial int XSendEvent(nint display, nuint window, [MarshalAs(UnmanagedType.Bool)] bool propagate,
+        nint eventMask, ref XClientMessageEvent sent);
+
+    [LibraryImport(library)]
+    private static partial int XFlush(nint display);
 }

@@ -21,7 +21,7 @@ record OpenWindow(string Title, string App, bool Minimized,
         {
             if (DateTime.UtcNow >= until)
             {
-                throw new InvalidOperationException($"The desktop wouldn't bring “{title}” to the front. Ask the person to click it, then try again.");
+                throw new InvalidOperationException($"“{title}” didn't come to the front. Ask the person to click it, then try again.");
             }
             await Task.Delay(raiseStep);
         }
