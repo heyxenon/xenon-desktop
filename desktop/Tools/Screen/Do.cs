@@ -84,7 +84,7 @@ sealed class Do(Elements elements)
         switch (step.Kind)
         {
             case "tap":
-                await Tap.Press(step.Value, tapTarget ?? elements.Labelled(step.Value));
+                await Tap.Press(tapTarget ?? elements.Labelled(step.Value));
                 await elements.Settled();
                 break;
             case "type":

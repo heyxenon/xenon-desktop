@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace Xenon;
 
 // PowerShell on Windows and a bash login shell on Linux, in xenon's
-// workspace folder, stopped after two minutes.
+// files folder, stopped after two minutes.
 static class RunCommand
 {
     static readonly TimeSpan limit = TimeSpan.FromMinutes(2);
@@ -37,7 +37,7 @@ static class RunCommand
         var output = Tail(Snapshot(printed));
         if (!finished)
         {
-            throw new TimeoutException($"Stopped after {limit.TotalMinutes} minutes. It printed: {output}");
+            throw new TimeoutException($"Stopped after two minutes. It printed: {output}");
         }
         return new { exitCode = shell.ExitCode, output };
     }
