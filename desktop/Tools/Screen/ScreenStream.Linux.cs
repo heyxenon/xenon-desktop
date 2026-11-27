@@ -61,7 +61,7 @@ static class ScreenStream
         if (Gst.ElementFactory.Find("pipewiresrc") == null)
         {
             throw new InvalidOperationException(
-                "Xenon can't see the screen on Wayland: GStreamer's PipeWire plugin isn't installed (gstreamer1.0-pipewire).");
+                "xenon can't see the screen on Wayland: GStreamer's PipeWire plugin isn't installed (gstreamer1.0-pipewire).");
         }
         var pipeline = (Gst.Bin)Gst.Functions.ParseLaunch(
             $"pipewiresrc fd={fd} path={stream} ! videoconvert ! video/x-raw,format=BGRx ! appsink name=frames");
