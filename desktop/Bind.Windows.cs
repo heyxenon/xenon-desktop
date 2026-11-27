@@ -9,6 +9,14 @@ sealed unsafe partial class Bind
     readonly nuint xenon;
     readonly Action<string, string> onEvent;
 
+    // Press is raised with each input Go has this computer press, a
+    // control.Input as JSON, in order, on a Go thread.
+    public event Action<string>? Press;
+
+    // Frame is raised with each frame of a screen this computer watches: the
+    // device, and H.264 in Annex B. It comes on a Go thread.
+    public event Action<string, byte[]>? Frame;
+
     // onEvent is called on a Go thread.
     public Bind(string settings, Action<string, string> onEvent)
     {
@@ -16,7 +24,7 @@ sealed unsafe partial class Bind
         // Not freed: Go can still send events while stopping.
         var self = GCHandle.Alloc(this);
         nuint x;
-        Throw(xenon_new(settings, &OnEvent, (nuint)GCHandle.ToIntPtr(self), &x));
+        Throw(xenon_new(settings, &OnEvent, &OnPress, &OnFrame, (nuint)GCHandle.ToIntPtr(self), &x));
         xenon = x;
     }
 
@@ -35,11 +43,39 @@ sealed unsafe partial class Bind
         return json;
     }
 
+    // SetPresses tells Go whether this computer can press on itself now.
+    public void SetPresses(bool on) => xenon_set_presses(xenon, on);
+
+    // ShareFrame sends Go one frame of this computer's screen, H.264 in Annex
+    // B captured at micros.
+    public void ShareFrame(byte[] frame, long micros)
+    {
+        fixed (byte* data = frame)
+        {
+            xenon_share_frame(xenon, data, frame.Length, micros);
+        }
+    }
+
     [UnmanagedCallersOnly]
     static void OnEvent(nuint app, byte* topic, byte* body)
     {
         var bind = (Bind)GCHandle.FromIntPtr((nint)app).Target!;
         bind.onEvent(Marshal.PtrToStringUTF8((nint)topic)!, Marshal.PtrToStringUTF8((nint)body)!);
+    }
+
+    [UnmanagedCallersOnly]
+    static void OnPress(nuint app, byte* input)
+    {
+        var bind = (Bind)GCHandle.FromIntPtr((nint)app).Target!;
+        bind.Press?.Invoke(Marshal.PtrToStringUTF8((nint)input)!);
+    }
+
+    // OnFrame copies the frame, which is valid only during the call.
+    [UnmanagedCallersOnly]
+    static void OnFrame(nuint app, byte* device, byte* data, int length)
+    {
+        var bind = (Bind)GCHandle.FromIntPtr((nint)app).Target!;
+        bind.Frame?.Invoke(Marshal.PtrToStringUTF8((nint)device)!, new ReadOnlySpan<byte>(data, length).ToArray());
     }
 
     static void Throw(byte* err)
@@ -54,7 +90,7 @@ sealed unsafe partial class Bind
     }
 
     [LibraryImport("xenon", StringMarshalling = StringMarshalling.Utf8)]
-    private static partial byte* xenon_new(string settings, delegate* unmanaged<nuint, byte*, byte*, void> onEvent, nuint app, nuint* xenon);
+    private static partial byte* xenon_new(string settings, delegate* unmanaged<nuint, byte*, byte*, void> onEvent, delegate* unmanaged<nuint, byte*, void> onPress, delegate* unmanaged<nuint, byte*, byte*, int, void> onFrame, nuint app, nuint* xenon);
 
     [LibraryImport("xenon")]
     private static partial byte* xenon_start(nuint xenon);
@@ -64,6 +100,12 @@ sealed unsafe partial class Bind
 
     [LibraryImport("xenon", StringMarshalling = StringMarshalling.Utf8)]
     private static partial byte* xenon_call(nuint xenon, string name, string args, byte** body);
+
+    [LibraryImport("xenon")]
+    private static partial void xenon_set_presses(nuint xenon, [MarshalAs(UnmanagedType.Bool)] bool on);
+
+    [LibraryImport("xenon")]
+    private static partial void xenon_share_frame(nuint xenon, byte* data, int length, long micros);
 
     [LibraryImport("xenon")]
     private static partial void xenon_free(byte* s);
