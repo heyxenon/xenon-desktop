@@ -69,7 +69,7 @@ static class ModelPicker
         }
         search.KeyDown += async (_, e) =>
         {
-            if (e.Key != Key.Enter || string.IsNullOrWhiteSpace(search.Text))
+            if (e.Key != Avalonia.Input.Key.Enter || string.IsNullOrWhiteSpace(search.Text))
             {
                 return;
             }
