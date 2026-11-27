@@ -186,6 +186,8 @@ sealed partial class Screens
         {
             (encoder, encoding) = (null, null);
             Failed?.Invoke(failure.Message);
+            // Without a picture to send, the watchers would wait for nothing.
+            await StopShowing();
         }
     }
 

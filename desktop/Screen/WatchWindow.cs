@@ -15,11 +15,17 @@ sealed class WatchWindow : Window
 {
     // Moves go at most 60 a second.
     static readonly TimeSpan moveGap = TimeSpan.FromMilliseconds(16);
+    // A screen with no picture this soon is most likely waiting for its
+    // person to let it be shared, as Wayland asks; past giveUp, nobody did.
+    static readonly TimeSpan askingAfter = TimeSpan.FromSeconds(3);
+    static readonly TimeSpan giveUp = TimeSpan.FromMinutes(2);
 
     readonly Watched screen;
     readonly Image picture = new() { Stretch = Stretch.Uniform };
     readonly TextBlock status = new() { VerticalAlignment = VerticalAlignment.Center };
     readonly Button control = new();
+    readonly DispatcherTimer asking = new() { Interval = askingAfter };
+    readonly DispatcherTimer notShared = new() { Interval = giveUp };
     WriteableBitmap? bitmap;
     bool controlling;
     DateTime lastMove;
@@ -39,7 +45,22 @@ sealed class WatchWindow : Window
         status.Text = screen.Problem ?? Title;
         ShowControl();
         screen.Pictured += picture => Dispatcher.UIThread.Post(() => Show(picture));
-        screen.Ended += why => status.Text = why ?? $"{screen.Device} stopped showing.";
+        screen.Ended += why => End(why ?? $"{screen.Device} stopped showing.");
+        asking.Tick += (_, _) =>
+        {
+            asking.Stop();
+            status.Text = $"{screen.Device} is asking the person there to share.";
+        };
+        notShared.Tick += async (_, _) =>
+        {
+            End($"{screen.Device}'s screen didn't arrive. Try again.");
+            await screen.Close();
+        };
+        if (screen.Problem == null)
+        {
+            asking.Start();
+            notShared.Start();
+        }
         screen.Released += () =>
         {
             controlling = false;
@@ -65,8 +86,22 @@ sealed class WatchWindow : Window
         }
     }
 
+    // End says why the watch ended; no picture comes after it.
+    void End(string why)
+    {
+        asking.Stop();
+        notShared.Stop();
+        status.Text = why;
+    }
+
     void Show(Decoded frame)
     {
+        if (asking.IsEnabled || notShared.IsEnabled)
+        {
+            asking.Stop();
+            notShared.Stop();
+            status.Text = controlling ? $"Controlling {screen.Device}" : Title;
+        }
         if (bitmap?.PixelSize != new PixelSize(frame.Width, frame.Height))
         {
             bitmap = new WriteableBitmap(new PixelSize(frame.Width, frame.Height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Opaque);
