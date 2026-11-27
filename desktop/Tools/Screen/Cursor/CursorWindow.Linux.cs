@@ -3,7 +3,7 @@ namespace Xenon;
 partial class CursorWindow
 {
     // Wayland lets no app lay a window over other apps' windows.
-    public static bool Allowed => !Portal.OnWayland;
+    public static bool OverlaysAllowed => !Portal.OnWayland;
 
     // ReduceMotion reads GNOME's animations switch, which other desktops share.
     public static bool ReduceMotion()

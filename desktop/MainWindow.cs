@@ -28,6 +28,7 @@ sealed class MainWindow : Window
         node.Started += OnStarted;
         node.Changed += Render;
         node.Chatted += OnChatted;
+        Xenon.Cursor.ActingChanged += Render;
         OnStarted();
         Render();
     }
@@ -48,6 +49,7 @@ sealed class MainWindow : Window
         node.Started -= OnStarted;
         node.Changed -= Render;
         node.Chatted -= OnChatted;
+        Xenon.Cursor.ActingChanged -= Render;
         base.OnClosed(e);
     }
 
@@ -74,8 +76,8 @@ sealed class MainWindow : Window
     // FocusInput puts the keyboard focus in the chat's message box, when the chat is showing.
     public void FocusInput() => chat?.FocusInput();
 
-    // Render shows the node's state above the chat, and why the xenon
-    // shortcut doesn't work, when it doesn't.
+    // Render shows the node's state above the chat, why the xenon shortcut
+    // doesn't work when it doesn't, and that xenon is acting where its cursor can't show.
     public void Render()
     {
         status.Children.Clear();
@@ -105,6 +107,10 @@ sealed class MainWindow : Window
         if (GlobalShortcut.Problem != null)
         {
             status.Children.Add(new TextBlock { Text = GlobalShortcut.Problem, TextWrapping = TextWrapping.Wrap });
+        }
+        if (Xenon.Cursor.Acting)
+        {
+            status.Children.Add(new TextBlock { Text = "xenon is acting on the screen." });
         }
     }
 }

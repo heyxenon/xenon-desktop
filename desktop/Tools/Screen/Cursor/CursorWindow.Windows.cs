@@ -6,7 +6,7 @@ namespace Xenon;
 
 partial class CursorWindow
 {
-    public static bool Allowed => true;
+    public static bool OverlaysAllowed => true;
 
     // ReduceMotion reads the "Animation effects" setting.
     public static unsafe bool ReduceMotion()
