@@ -353,7 +353,8 @@ static class Desktop
         {
             return await FromStream(ScreenStream.Picture);
         }
-        return X11.Capture(await Box());
+        var box = await Box();
+        return await Cursor.OutOfSight(() => X11.Capture(box));
     }
 
     // FromStream makes a ScreenStream call. ScreenStream starts GStreamer the

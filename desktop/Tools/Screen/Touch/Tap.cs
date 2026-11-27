@@ -23,6 +23,10 @@ sealed class Tap(Elements elements)
         {
             throw new InvalidOperationException($"{element.Ref} is gone. Read the screen again.");
         }
+        if (element.Centre != null)
+        {
+            await Cursor.Tap(element.Centre.Value);
+        }
         if (element.Action != null)
         {
             await element.Action();

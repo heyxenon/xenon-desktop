@@ -15,8 +15,8 @@ static class Input
 
     static IInputBackend Backend => lazyBackend.Value;
 
-    // A drag takes dragDuration unless the person says, moving dragStepsPerSecond times a second.
-    static readonly TimeSpan dragDuration = TimeSpan.FromSeconds(0.3);
+    // A drag takes DragDuration unless the person says, moving dragStepsPerSecond times a second.
+    public static readonly TimeSpan DragDuration = TimeSpan.FromSeconds(0.3);
     const int dragStepsPerSecond = 60;
 
     // A scroll turns the wheel five notches and a zoom three: enough to see a
@@ -93,15 +93,14 @@ static class Input
     }
 
     // Drag holds the left button down from one point to another, moving in even steps.
-    public static async Task Drag((int X, int Y) from, (int X, int Y) to, TimeSpan? duration)
+    public static async Task Drag((int X, int Y) from, (int X, int Y) to, TimeSpan duration)
     {
-        var taking = duration ?? dragDuration;
-        var steps = Math.Max(1, (int)(taking.TotalSeconds * dragStepsPerSecond));
+        var steps = Math.Max(1, (int)(duration.TotalSeconds * dragStepsPerSecond));
         await Backend.Move(from);
         await Backend.Button(MouseButton.Button1, down: true);
         for (var step = 1; step <= steps; step++)
         {
-            await Task.Delay(taking / steps);
+            await Task.Delay(duration / steps);
             var x = from.X + (to.X - from.X) * step / steps;
             var y = from.Y + (to.Y - from.Y) * step / steps;
             await Backend.Move((x, y));

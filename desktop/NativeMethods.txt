@@ -1,11 +1,17 @@
 GetForegroundWindow
 GetMessage
 GetSystemPowerStatus
+GetWindowLong
 GetWindowText
 GetWindowTextLength
 GetWindowThreadProcessId
 RegisterHotKey
+SetLayeredWindowAttributes
+SetWindowDisplayAffinity
+SetWindowLong
+SystemParametersInfo
 VIRTUAL_KEY
+WINDOW_EX_STYLE
 WM_HOTKEY
 WTSQuerySessionInformation
 WTSFreeMemory

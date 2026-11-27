@@ -8,7 +8,7 @@ namespace Xenon;
 // asks the window manager to bring a window to the front. These are the
 // pixels input uses, whatever scale the app draws at: a GTK 3 app at 200%
 // tells AT-SPI places in half-size pixels. It also grabs the keys of the
-// xenon shortcut.
+// xenon shortcut, and floats xenon's cursor window over the others.
 static partial class X11
 {
     const string library = "libX11.so.6";
@@ -36,6 +36,12 @@ static partial class X11
     const int grabModeAsync = 1;
     const int keyPress = 2;
     const byte badAccess = 10;
+    // An input shape set to no rectangles takes no clicks.
+    const nuint overrideRedirectBit = 1 << 9;
+    const string shapeLibrary = "libXext.so.6";
+    const int shapeInput = 2;
+    const int shapeSet = 0;
+    const int unsorted = 0;
 
     // Xlib calls on one connection mustn't overlap, so they take turns. An X
     // error doesn't end xenon: Avalonia's X11 error handler, set at startup,
@@ -225,6 +231,27 @@ static partial class X11
         }
     }
 
+    // MakeOverlay must run before the window is first shown; override-redirect keeps the window manager from focusing or listing it.
+    public static void MakeOverlay(nuint window)
+    {
+        lock (turn)
+        {
+            var attributes = new XSetWindowAttributes { OverrideRedirect = 1 };
+            XChangeWindowAttributes(Display(), window, overrideRedirectBit, ref attributes);
+            XShapeCombineRectangles(display, window, shapeInput, 0, 0, 0, 0, shapeSet, unsorted);
+            XFlush(display);
+        }
+    }
+
+    public static void Raise(nuint window)
+    {
+        lock (turn)
+        {
+            XRaiseWindow(Display(), window);
+            XFlush(display);
+        }
+    }
+
     // ActiveWindowId reads the root window's _NET_ACTIVE_WINDOW, or 0 when it isn't set.
     static nuint ActiveWindowId(nuint root) => WindowIds(root, "_NET_ACTIVE_WINDOW").FirstOrDefault();
 
@@ -322,6 +349,27 @@ static partial class X11
         public nint Source;
     }
 
+    // XSetWindowAttributes, as Xlib lays it out; only the fields a call's mask names are read.
+    [StructLayout(LayoutKind.Sequential)]
+    struct XSetWindowAttributes
+    {
+        public nuint BackgroundPixmap;
+        public nuint BackgroundPixel;
+        public nuint BorderPixmap;
+        public nuint BorderPixel;
+        public int BitGravity;
+        public int WinGravity;
+        public int BackingStore;
+        public nuint BackingPlanes;
+        public nuint BackingPixel;
+        public int SaveUnder;
+        public nint EventMask;
+        public nint DoNotPropagateMask;
+        public int OverrideRedirect;
+        public nuint Colormap;
+        public nuint Cursor;
+    }
+
     // XEvent is a 192-byte union whose first field is the event's type.
     [StructLayout(LayoutKind.Sequential, Size = 192)]
     struct XEvent
@@ -416,4 +464,14 @@ static partial class X11
     [LibraryImport(library)]
     private static unsafe partial delegate* unmanaged[Cdecl]<nint, XErrorEvent*, int> XSetErrorHandler(
         delegate* unmanaged[Cdecl]<nint, XErrorEvent*, int> handler);
+
+    [LibraryImport(library)]
+    private static partial int XChangeWindowAttributes(nint display, nuint window, nuint mask, ref XSetWindowAttributes attributes);
+
+    [LibraryImport(library)]
+    private static partial int XRaiseWindow(nint display, nuint window);
+
+    [LibraryImport(shapeLibrary)]
+    private static partial void XShapeCombineRectangles(nint display, nuint window, int kind, int x, int y,
+        nint rectangles, int count, int operation, int ordering);
 }
