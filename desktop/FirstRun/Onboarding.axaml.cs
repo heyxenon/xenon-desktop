@@ -148,7 +148,7 @@ sealed partial class Onboarding : UserControl
     // thread; the account's first model is then the one xenon thinks with.
     async void OnSignInAccount(object? sender, RoutedEventArgs e)
     {
-        if (node?.Xenon is not { } xenon || offered is not { } account)
+        if (node?.Xenon == null || offered is not { } account)
         {
             return;
         }
@@ -156,17 +156,7 @@ sealed partial class Onboarding : UserControl
         ShowAnswer(accountWaiting);
         try
         {
-            var signedIn = await Task.Run(() => xenon.Call<Account>("account.signIn", new { provider = account.Provider }));
-            if (signedIn.Problem is { } why)
-            {
-                throw new InvalidOperationException(GoJson.Say(why));
-            }
-            Front();
-            var plan = (await Task.Run(() => xenon.Call<ModelPicker.Provider[]>("models", new { }))).First(provider => provider.Id == account.Provider);
-            var model = plan.Models[0];
-            var choice = new ModelPicker.Choice(plan.Id, model.Id, Key: null);
-            await node.UseModel(choice);
-            ModelPicker.Save(choice, model.Name, account.Name, signedIn.Email);
+            await ModelPicker.UseAccount(node, account, Front);
             Decide(ModelPicker.SavedName()!);
         }
         catch (InvalidOperationException failure)
@@ -233,7 +223,7 @@ sealed partial class Onboarding : UserControl
             return;
         }
         var own = ModelPicker.Saved();
-        var choice = new ModelPicker.Choice(own?.Provider, own?.Name, own?.Key, peer.Name);
+        var choice = new ModelPicker.Choice(own?.Provider, own?.Name, ThinkOn: peer.Name);
         try
         {
             await node.UseModel(choice);

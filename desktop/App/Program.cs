@@ -111,7 +111,7 @@ sealed partial class App : Application
     void ChooseModel()
     {
         Open();
-        window!.ShowModelPicker();
+        window!.ShowModelPage();
     }
 
     void NewChat()

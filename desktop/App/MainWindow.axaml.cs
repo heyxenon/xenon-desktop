@@ -136,7 +136,7 @@ sealed partial class MainWindow : Window
         var open = chat?.Id;
         chat = new ChatView(xenon, node);
         chat.ChatStarted += PickOpenChat;
-        chat.ChooseModel += ShowModelPicker;
+        chat.ChooseModel += ShowModelPage;
         _ = ListChats(xenon);
         chat.Open(open);
         PickOpenChat();
@@ -391,15 +391,17 @@ sealed partial class MainWindow : Window
         ShowChat();
     }
 
-    void OnChangeModel(object? sender, RoutedEventArgs e) => ShowModelPicker();
+    void OnChangeModel(object? sender, RoutedEventArgs e) => ShowModelPage();
 
-    void OnModelSaved(string name) => ShowChat();
-
-    public void ShowModelPicker()
+    // ShowModelPage shows who answers and the ways this computer can, from
+    // which Add adds another.
+    public void ShowModelPage()
     {
         if (node.Xenon != null)
         {
-            ShowPage(new ModelPicker(node, OnModelSaved, ShowChat));
+            ShowPage(new ModelPage(node, ShowAddModel));
         }
     }
+
+    void ShowAddModel() => ShowPage(new ModelPicker(node, _ => ShowModelPage(), ShowModelPage));
 }

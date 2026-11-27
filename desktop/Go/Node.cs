@@ -53,6 +53,9 @@ sealed class Node
     public string? Name { get; private set; }
     public Peer[] Peers { get; private set; } = [];
 
+    // Sources are the ways this computer can answer, as Go's "sources" says.
+    public Source[] Sources { get; private set; } = [];
+
     // A computer with its own battery counts as a laptop.
     public static string Kind => DeviceState.HasBattery() ? "laptop" : "desktop";
 
@@ -124,6 +127,24 @@ sealed class Node
         Changed?.Invoke();
     }
 
+    // ListSources asks Go for the sources, which its "sources" event then keeps current.
+    public async Task ListSources()
+    {
+        if (Xenon is not { } xenon)
+        {
+            return;
+        }
+        try
+        {
+            Sources = await Task.Run(() => xenon.Call<Source[]>("sources", new { }));
+        }
+        catch (InvalidOperationException)
+        {
+            return; // the page shows what it had
+        }
+        Changed?.Invoke();
+    }
+
     // Restart starts xenon again, to sign in again.
     public void Restart()
     {
@@ -149,6 +170,9 @@ sealed class Node
                 break;
             case "peers":
                 Peers = json.Deserialize<Peer[]>(GoJson.Options) ?? [];
+                break;
+            case "sources":
+                Sources = json.Deserialize<Source[]>(GoJson.Options) ?? [];
                 break;
             case "status":
                 Status = json.RootElement.TryGetProperty("word", out _) ? GoJson.Say(json.RootElement) : null;
