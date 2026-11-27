@@ -11,7 +11,9 @@ sealed class Zoom(Elements elements)
         var y = args.GetProperty("y").GetInt32();
         var direction = args.GetProperty("direction").GetString()!;
         var window = await Desktop.Box();
-        await Input.Zoom(window.At(x, y), direction);
+        var at = window.At(x, y);
+        await Cursor.Pinch(at, spread: direction == "in");
+        await Input.Zoom(at, direction);
         return await elements.Settled();
     }
 }
