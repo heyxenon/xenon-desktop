@@ -76,6 +76,9 @@ static class Input
     // portal asks the person, the first time.
     public static Task<bool> Allowed() => Backend.Allowed();
 
+    // Unlike Allowed, never asks the person.
+    public static bool AllowedNow => Backend.AllowedNow;
+
     public static async Task Click((int X, int Y) at)
     {
         await Move(at);
@@ -261,6 +264,9 @@ interface IInputBackend
 {
     // Allowed says whether the person lets xenon make input this way.
     Task<bool> Allowed();
+
+    // Never asks the person.
+    bool AllowedNow { get; }
 
     // Move puts the pointer at a point on the screen, in screen pixels.
     Task Move((int X, int Y) at);

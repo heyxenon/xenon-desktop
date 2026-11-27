@@ -49,28 +49,19 @@
             <Button Classes="page" Click="OnDevices" AutomationProperties.Name="{x:Static design:Words+Devices.Title}">
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
                 <PathIcon Data="{StaticResource IconDevices}" />
-                <StackPanel Grid.Column="1">
-                  <TextBlock Text="{x:Static design:Words+Devices.Title}" />
-                  <TextBlock x:Name="devicesSummary" Classes="caption" TextTrimming="CharacterEllipsis" />
-                </StackPanel>
+                <TextBlock Grid.Column="1" Text="{x:Static design:Words+Devices.Title}" VerticalAlignment="Center" />
               </Grid>
             </Button>
             <Button Classes="page" Click="OnChangeModel" AutomationProperties.Name="{x:Static design:Words+Model.Label}">
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
                 <PathIcon Data="{StaticResource IconModel}" />
-                <StackPanel Grid.Column="1">
-                  <TextBlock Text="{x:Static design:Words+Model.Label}" />
-                  <TextBlock x:Name="modelSummary" Classes="caption" TextTrimming="CharacterEllipsis" />
-                </StackPanel>
+                <TextBlock Grid.Column="1" Text="{x:Static design:Words+Model.Label}" VerticalAlignment="Center" />
               </Grid>
             </Button>
             <Button Classes="page" Click="OnPermissions" AutomationProperties.Name="{x:Static design:Words+Permissions.Title}">
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
                 <PathIcon Data="{StaticResource IconPermissions}" />
-                <StackPanel Grid.Column="1">
-                  <TextBlock Text="{x:Static design:Words+Permissions.Title}" />
-                  <TextBlock x:Name="permissionsSummary" Classes="caption" TextTrimming="CharacterEllipsis" />
-                </StackPanel>
+                <TextBlock Grid.Column="1" Text="{x:Static design:Words+Permissions.Title}" VerticalAlignment="Center" />
               </Grid>
             </Button>
             <TextBlock x:Name="version" Classes="caption" Margin="8,8,0,0" />

@@ -20,6 +20,9 @@ static class Desktop
     // Readable is true: UI Automation needs no switch.
     public static Task<bool> Readable() => Task.FromResult(true);
 
+    // Windows has no switch to turn on.
+    public static Task TurnOnReading() => Task.CompletedTask;
+
     // Read returns the foreground window, named as “title” — app, and its
     // elements in reading order, or null when no window is in front.
     public static Task<(string Name, string WindowId, List<Elements.Element> Elements)?> Read() => UiAutomation.Run(ReadFront);

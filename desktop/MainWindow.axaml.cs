@@ -35,17 +35,6 @@ sealed partial class MainWindow : Window
         OnChanged();
         ShowShortcutProblem();
         version.Text = Words.App.Version(typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "");
-        Activated += (_, _) => ShowSummaries();
-    }
-
-    // The foot's one-line summaries: the devices online, who answers, and
-    // what isn't allowed yet.
-    async void ShowSummaries()
-    {
-        devicesSummary.Text = Words.Devices.OnlineCount(node.Peers.Count(peer => peer.Online) + (node.Name != null ? 1 : 0));
-        modelSummary.Text = ModelPicker.SavedName() ?? Words.Model.ChooseWho;
-        var off = await PermissionsPage.OffCount();
-        permissionsSummary.Text = off > 0 ? Words.Permissions.OffCount(off) : Words.Permissions.AllAllowed;
     }
 
     void OnChanged()
@@ -60,7 +49,6 @@ sealed partial class MainWindow : Window
             onboarding.Update(node, Node.Welcomed);
         }
         ShowIntro();
-        ShowSummaries();
         chat?.ShowModel();
         (body.Content as DevicesPage)?.Update();
     }
@@ -109,7 +97,6 @@ sealed partial class MainWindow : Window
         FirstRunFinished?.Invoke();
         intro.Content = null;
         ShowIntro();
-        ShowSummaries();
     }
 
     protected override void OnClosing(WindowClosingEventArgs e)
@@ -404,12 +391,7 @@ sealed partial class MainWindow : Window
 
     void OnChangeModel(object? sender, RoutedEventArgs e) => ShowModelPicker();
 
-    // The foot's summary reads the saved choice, which is kept after Go takes it.
-    void OnModelSaved(string name)
-    {
-        ShowSummaries();
-        ShowChat();
-    }
+    void OnModelSaved(string name) => ShowChat();
 
     public void ShowModelPicker()
     {

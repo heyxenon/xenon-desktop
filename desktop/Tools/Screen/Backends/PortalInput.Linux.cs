@@ -30,6 +30,9 @@ sealed class PortalInput : IInputBackend
         }
     }
 
+    // True once a session runs, or a kept token will start one without asking.
+    public bool AllowedNow => RemoteSession.Allowed;
+
     // Move places the pointer in the shared screen's own pixels, as
     // ScreenStream.Area measures them.
     public Task Move((int X, int Y) at) => RemoteSession.Use(session =>

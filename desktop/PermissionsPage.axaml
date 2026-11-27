@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:design="clr-namespace:Xenon.Design"
+             x:Class="Xenon.PermissionsPage"
+             AutomationProperties.Name="{x:Static design:Words+Permissions.Title}">
+  <UserControl.Styles>
+    <Style Selector="Grid.permission PathIcon.lead">
+      <Setter Property="Width" Value="20" />
+      <Setter Property="Height" Value="20" />
+    </Style>
+    <Style Selector="Grid.permission > :is(Control)">
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+  </UserControl.Styles>
+
+  <ScrollViewer>
+    <StackPanel MaxWidth="640" Margin="24" Spacing="24">
+      <TextBlock x:Name="title" Classes="title" Text="{x:Static design:Words+Permissions.Title}" />
+
+      <Border Classes="card" Padding="6">
+        <StackPanel Spacing="2">
+          <Button x:Name="readingRow" Classes="row" Click="OnTurnOnReading" AutomationProperties.Name="{x:Static design:Words+Permissions.ReadWindows}">
+            <Grid Classes="permission" ColumnDefinitions="Auto,*,48" ColumnSpacing="12">
+              <PathIcon Classes="lead" Data="{StaticResource IconWindow}" />
+              <TextBlock Grid.Column="1" Text="{x:Static design:Words+Permissions.ReadWindows}" />
+              <PathIcon x:Name="readingOn" Grid.Column="2" HorizontalAlignment="Right" Data="{StaticResource IconCheck}" Width="14" Height="14" Foreground="{DynamicResource Ok}" />
+            </Grid>
+          </Button>
+          <Button x:Name="inputRow" Classes="row" Click="OnTurnOnInput" AutomationProperties.Name="{x:Static design:Words+Permissions.ClickAndType}">
+            <Grid Classes="permission" ColumnDefinitions="Auto,*,48" ColumnSpacing="12">
+              <PathIcon Classes="lead" Data="{StaticResource IconKeyboard}" />
+              <TextBlock Grid.Column="1" Text="{x:Static design:Words+Permissions.ClickAndType}" />
+              <PathIcon x:Name="inputOn" Grid.Column="2" HorizontalAlignment="Right" Data="{StaticResource IconCheck}" Width="14" Height="14" Foreground="{DynamicResource Ok}" />
+            </Grid>
+          </Button>
+          <!-- A setting of xenon's own, so its click switches it off again too. -->
+          <Button Classes="row" Click="OnOpenAtLogin" AutomationProperties.Name="{x:Static design:Words+Devices.OpenAtLogin}">
+            <Grid Classes="permission" ColumnDefinitions="Auto,*,48" ColumnSpacing="12">
+              <PathIcon Classes="lead" Data="{StaticResource IconDesktop}" />
+              <TextBlock Grid.Column="1" Text="{x:Static design:Words+Devices.OpenAtLogin}" />
+              <PathIcon x:Name="openAtLoginOn" Grid.Column="2" HorizontalAlignment="Right" Data="{StaticResource IconCheck}" Width="14" Height="14" Foreground="{DynamicResource Ok}" />
+            </Grid>
+          </Button>
+        </StackPanel>
+      </Border>
+      <Button x:Name="next" Classes="accent" HorizontalAlignment="Right" IsVisible="False"
+              Content="{x:Static design:Words+Common.Continue}" Click="OnContinue" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

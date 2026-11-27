@@ -1,0 +1,51 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:design="clr-namespace:Xenon.Design"
+             x:Class="Xenon.ModelPicker"
+             AutomationProperties.Name="{x:Static design:Words+Model.Label}"
+             AutomationProperties.HelpText="{x:Static design:Words+Model.CloudNote}">
+  <UserControl.Styles>
+    <Style Selector="ComboBox, TextBox">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
+  </UserControl.Styles>
+
+  <Border Classes="card" MaxWidth="440" Margin="24" Padding="24" VerticalAlignment="Center">
+    <StackPanel Spacing="16">
+      <StackPanel Spacing="4">
+        <TextBlock Classes="title" Text="{x:Static design:Words+Model.Label}" />
+        <!-- The saved model, so the person always sees who answers. -->
+        <TextBlock Classes="caption" FontWeight="SemiBold" Text="{x:Static design:Words+Model.WhoAnswers}" />
+        <TextBlock x:Name="current" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock x:Name="failed" Classes="fail" TextWrapping="Wrap" IsVisible="False" />
+      </StackPanel>
+
+      <StackPanel Spacing="4">
+        <TextBlock Text="{x:Static design:Words+Model.Provider}" />
+        <ComboBox x:Name="providerBox" PlaceholderText="{x:Static design:Words+Model.ChooseProvider}" IsEnabled="False"
+                  AutomationProperties.Name="{x:Static design:Words+Model.Provider}" SelectionChanged="OnProviderChanged" />
+      </StackPanel>
+
+      <StackPanel Spacing="4">
+        <TextBlock Text="{x:Static design:Words+Model.Label}" />
+        <ComboBox x:Name="modelBox" PlaceholderText="{x:Static design:Words+Model.Title}" IsEnabled="False"
+                  AutomationProperties.Name="{x:Static design:Words+Model.Label}" SelectionChanged="OnModelOrKeyChanged" />
+      </StackPanel>
+
+      <StackPanel x:Name="keyPart" Spacing="4">
+        <TextBlock Text="{x:Static design:Words+Model.Key}" />
+        <TextBox x:Name="keyBox" PasswordChar="•"
+                 AutomationProperties.Name="{x:Static design:Words+Model.Key}" AutomationProperties.HelpText="{x:Static design:Words+Model.KeyKeptComputer}"
+                 TextChanged="OnModelOrKeyChanged" />
+      </StackPanel>
+
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <!-- Shown only when there is a model to go back to. -->
+        <Button x:Name="cancel" Content="{x:Static design:Words+Common.Cancel}" IsVisible="False" IsCancel="True" Click="OnCancel" />
+        <Button x:Name="save" Classes="accent" Content="{x:Static design:Words+Common.Save}" IsEnabled="False" IsDefault="True" Click="OnSave" />
+      </StackPanel>
+      <!-- Why Go refused the model; the one in use stays. -->
+      <TextBlock x:Name="refused" Classes="fail" TextWrapping="Wrap" IsVisible="False" />
+    </StackPanel>
+  </Border>
+</UserControl>

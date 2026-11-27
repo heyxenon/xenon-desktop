@@ -115,6 +115,29 @@
       <Setter Property="AutomationProperties.Name" Value="{Binding $parent[ComboBox].(AutomationProperties.Name)}" />
     </Style>
 
+    <!-- A row the person clicks to turn something on: highlighted while it's
+         off, with a check once it's on. -->
+    <Style Selector="Button.row">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="10,6" />
+      <Setter Property="CornerRadius" Value="{StaticResource RadiusControl}" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Button.row:not(.off):pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.row:not(.off):pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.row.off">
+      <Setter Property="Background" Value="{DynamicResource Selection}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Link}" />
+    </Style>
+    <Style Selector="Button.row.off PathIcon.lead">
+      <Setter Property="Foreground" Value="{DynamicResource Link}" />
+    </Style>
+
     <!-- A quiet choice that reads as text, such as Later. -->
     <Style Selector="Button.text">
       <Setter Property="Background" Value="Transparent" />
