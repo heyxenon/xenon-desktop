@@ -1,0 +1,65 @@
+<!-- The parts of AT-SPI's interfaces (at-spi2-core, xml/) that the screen tools use. -->
+<node>
+  <interface name="org.a11y.atspi.Accessible">
+    <property name="Name" type="s" access="read"/>
+    <method name="GetChildren">
+      <arg name="children" type="a(so)" direction="out"/>
+    </method>
+    <method name="GetRoleName">
+      <arg name="name" type="s" direction="out"/>
+    </method>
+    <method name="GetState">
+      <arg name="states" type="au" direction="out"/>
+    </method>
+    <method name="GetInterfaces">
+      <arg name="interfaces" type="as" direction="out"/>
+    </method>
+  </interface>
+  <interface name="org.a11y.atspi.Action">
+    <property name="NActions" type="i" access="read"/>
+    <method name="GetName">
+      <arg name="index" type="i" direction="in"/>
+      <arg name="name" type="s" direction="out"/>
+    </method>
+    <method name="DoAction">
+      <arg name="index" type="i" direction="in"/>
+      <arg name="done" type="b" direction="out"/>
+    </method>
+  </interface>
+  <interface name="org.a11y.atspi.Component">
+    <method name="GetExtents">
+      <arg name="coordType" type="u" direction="in"/>
+      <arg name="extents" type="(iiii)" direction="out"/>
+    </method>
+    <method name="GrabFocus">
+      <arg name="focused" type="b" direction="out"/>
+    </method>
+  </interface>
+  <interface name="org.a11y.atspi.Text">
+    <property name="CaretOffset" type="i" access="read"/>
+    <method name="SetCaretOffset">
+      <arg name="offset" type="i" direction="in"/>
+      <arg name="moved" type="b" direction="out"/>
+    </method>
+    <method name="GetText">
+      <arg name="startOffset" type="i" direction="in"/>
+      <arg name="endOffset" type="i" direction="in"/>
+      <arg name="text" type="s" direction="out"/>
+    </method>
+  </interface>
+  <interface name="org.a11y.atspi.EditableText">
+    <method name="SetTextContents">
+      <arg name="text" type="s" direction="in"/>
+      <arg name="done" type="b" direction="out"/>
+    </method>
+    <method name="InsertText">
+      <arg name="position" type="i" direction="in"/>
+      <arg name="text" type="s" direction="in"/>
+      <arg name="length" type="i" direction="in"/>
+      <arg name="done" type="b" direction="out"/>
+    </method>
+  </interface>
+  <interface name="org.a11y.atspi.Application">
+    <property name="ToolkitName" type="s" access="read"/>
+  </interface>
+</node>

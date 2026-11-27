@@ -1,0 +1,84 @@
+<!-- The parts of xdg-desktop-portal's RemoteDesktop, ScreenCast,
+     GlobalShortcuts and Request interfaces that xenon uses, from the
+     xdg-desktop-portal 1.18 interface XML. -->
+<node>
+  <interface name="org.freedesktop.portal.RemoteDesktop">
+    <method name="CreateSession">
+      <arg name="options" type="a{sv}" direction="in"/>
+      <arg name="handle" type="o" direction="out"/>
+    </method>
+    <method name="SelectDevices">
+      <arg name="session_handle" type="o" direction="in"/>
+      <arg name="options" type="a{sv}" direction="in"/>
+      <arg name="handle" type="o" direction="out"/>
+    </method>
+    <method name="Start">
+      <arg name="session_handle" type="o" direction="in"/>
+      <arg name="parent_window" type="s" direction="in"/>
+      <arg name="options" type="a{sv}" direction="in"/>
+      <arg name="handle" type="o" direction="out"/>
+    </method>
+    <method name="NotifyPointerMotionAbsolute">
+      <arg name="session_handle" type="o" direction="in"/>
+      <arg name="options" type="a{sv}" direction="in"/>
+      <arg name="stream" type="u" direction="in"/>
+      <arg name="x" type="d" direction="in"/>
+      <arg name="y" type="d" direction="in"/>
+    </method>
+    <method name="NotifyPointerButton">
+      <arg name="session_handle" type="o" direction="in"/>
+      <arg name="options" type="a{sv}" direction="in"/>
+      <arg name="button" type="i" direction="in"/>
+      <arg name="state" type="u" direction="in"/>
+    </method>
+    <method name="NotifyPointerAxisDiscrete">
+      <arg name="session_handle" type="o" direction="in"/>
+      <arg name="options" type="a{sv}" direction="in"/>
+      <arg name="axis" type="u" direction="in"/>
+      <arg name="steps" type="i" direction="in"/>
+    </method>
+    <method name="NotifyKeyboardKeysym">
+      <arg name="session_handle" type="o" direction="in"/>
+      <arg name="options" type="a{sv}" direction="in"/>
+      <arg name="keysym" type="i" direction="in"/>
+      <arg name="state" type="u" direction="in"/>
+    </method>
+  </interface>
+  <interface name="org.freedesktop.portal.ScreenCast">
+    <method name="SelectSources">
+      <arg name="session_handle" type="o" direction="in"/>
+      <arg name="options" type="a{sv}" direction="in"/>
+      <arg name="handle" type="o" direction="out"/>
+    </method>
+    <method name="OpenPipeWireRemote">
+      <arg name="session_handle" type="o" direction="in"/>
+      <arg name="options" type="a{sv}" direction="in"/>
+      <arg name="fd" type="h" direction="out"/>
+    </method>
+  </interface>
+  <interface name="org.freedesktop.portal.GlobalShortcuts">
+    <method name="CreateSession">
+      <arg name="options" type="a{sv}" direction="in"/>
+      <arg name="handle" type="o" direction="out"/>
+    </method>
+    <method name="BindShortcuts">
+      <arg name="session_handle" type="o" direction="in"/>
+      <arg name="shortcuts" type="a(sa{sv})" direction="in"/>
+      <arg name="parent_window" type="s" direction="in"/>
+      <arg name="options" type="a{sv}" direction="in"/>
+      <arg name="request_handle" type="o" direction="out"/>
+    </method>
+    <signal name="Activated">
+      <arg name="session_handle" type="o"/>
+      <arg name="shortcut_id" type="s"/>
+      <arg name="timestamp" type="t"/>
+      <arg name="options" type="a{sv}"/>
+    </signal>
+  </interface>
+  <interface name="org.freedesktop.portal.Request">
+    <signal name="Response">
+      <arg name="response" type="u"/>
+      <arg name="results" type="a{sv}"/>
+    </signal>
+  </interface>
+</node>

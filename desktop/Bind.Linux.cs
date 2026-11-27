@@ -1,0 +1,164 @@
+using System.Diagnostics;
+using System.Text.Json;
+
+namespace Xenon;
+
+// Bind runs xenon's Go side, shared/libxenon/cmd/xenon-stdio, as a process of
+// its own and talks to it in JSON lines over its stdin and stdout. Linux can't
+// load the Go code as a library the way Windows does; that command's doc says why.
+sealed class Bind
+{
+    // Message is one line from Go: a reply, with its request's id, or an event, with its topic.
+    record Message(long Id, string? Topic, string? Body, string? Error);
+
+    const string stopped = "xenon's background process stopped";
+
+    static readonly JsonSerializerOptions web = new(JsonSerializerDefaults.Web);
+
+    readonly Process process;
+    readonly Action<string, string> onEvent;
+    // The requests waiting for a reply, by id. Its lock also guards ended and running.
+    readonly Dictionary<long, TaskCompletionSource<Message>> waiting = [];
+    bool ended; // Go's process has ended
+    bool running; // from Go accepting the settings until Stop
+    long lastId;
+
+    // onEvent is called on a background thread.
+    public Bind(string settings, Action<string, string> onEvent)
+    {
+        this.onEvent = onEvent;
+        process = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "xenon-stdio"))
+        {
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+        })!;
+        new Thread(Read) { IsBackground = true, Name = "xenon-stdio" }.Start();
+        Send(0, settings); // Go replies to the settings with id 0
+        lock (waiting)
+        {
+            running = true;
+        }
+    }
+
+    // Start joins the network and can take minutes; don't call it on the UI thread.
+    public void Start() => Request("start");
+
+    // Stop leaves the network: Go stops once its stdin closes. The Bind can't be used afterwards.
+    public void Stop()
+    {
+        lock (waiting)
+        {
+            running = false;
+        }
+        lock (process.StandardInput)
+        {
+            process.StandardInput.Close();
+        }
+        process.WaitForExit();
+    }
+
+    public string Call(string name, string args) => Request("call", name, args);
+
+    string Request(string func, string? name = null, string? args = null)
+    {
+        var id = Interlocked.Increment(ref lastId);
+        return Send(id, JsonSerializer.Serialize(new { id, func, name, args }));
+    }
+
+    // Send writes one line to Go and waits for the reply with the given id.
+    string Send(long id, string line)
+    {
+        var reply = new TaskCompletionSource<Message>();
+        lock (waiting)
+        {
+            if (ended)
+            {
+                throw new InvalidOperationException(stopped);
+            }
+            waiting.Add(id, reply);
+        }
+        lock (process.StandardInput)
+        {
+            try
+            {
+                process.StandardInput.WriteLine(line);
+            }
+            catch (Exception e) when (e is IOException or ObjectDisposedException)
+            {
+                // Go's process has ended or is stopping, so Read is about to fail the reply.
+            }
+        }
+        var message = reply.Task.GetAwaiter().GetResult();
+        if (message.Error != null)
+        {
+            throw new InvalidOperationException(message.Error);
+        }
+        return message.Body ?? "";
+    }
+
+    // Read hands Go's replies to the requests waiting for them, and its events
+    // to onEvent, until Go's process ends.
+    void Read()
+    {
+        while (process.StandardOutput.ReadLine() is { } line)
+        {
+            if (Parse(line) is { } message)
+            {
+                Handle(message);
+            }
+        }
+        OnEnded();
+    }
+
+    void Handle(Message message)
+    {
+        if (message.Topic != null)
+        {
+            onEvent(message.Topic, message.Body!);
+            return;
+        }
+        TaskCompletionSource<Message>? reply;
+        lock (waiting)
+        {
+            waiting.Remove(message.Id, out reply);
+        }
+        reply?.SetResult(message);
+    }
+
+    // OnEnded fails the requests still waiting. If Go's process ended while
+    // running, Go crashed; the app can't work without it, so it exits too, as
+    // it would with Go running inside it.
+    void OnEnded()
+    {
+        bool crashed;
+        lock (waiting)
+        {
+            ended = true;
+            crashed = running;
+            foreach (var reply in waiting.Values)
+            {
+                reply.SetException(new InvalidOperationException(stopped));
+            }
+            waiting.Clear();
+        }
+        if (crashed)
+        {
+            Environment.Exit(1); // Go wrote why to stderr
+        }
+    }
+
+    // Parse reads one line from Go. A line that isn't a message, such as
+    // something a library printed to stdout, goes to stderr instead.
+    static Message? Parse(string line)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<Message>(line, web);
+        }
+        catch (JsonException)
+        {
+            Console.Error.WriteLine(line);
+            return null;
+        }
+    }
+}

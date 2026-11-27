@@ -1,0 +1,15 @@
+GetForegroundWindow
+GetMessage
+GetSystemPowerStatus
+GetWindowText
+GetWindowTextLength
+GetWindowThreadProcessId
+RegisterHotKey
+VIRTUAL_KEY
+WM_HOTKEY
+WTSQuerySessionInformation
+WTSFreeMemory
+WTSINFOEXW
+WTS_CURRENT_SERVER_HANDLE
+WTS_CURRENT_SESSION
+WTS_SESSIONSTATE_LOCK

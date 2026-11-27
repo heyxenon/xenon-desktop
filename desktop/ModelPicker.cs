@@ -11,13 +11,14 @@ static class ModelPicker
     public record Model(string Id, string Name);
     public record Provider(string Id, string Name, Model[] Models);
     public record Picked(string Provider, string Model);
+    public record Choice(string Provider, string Name, string Key);
 
-    static readonly string file = Path.Combine(Screen.Home, "model.json");
+    static readonly string file = Path.Combine(Node.Home, "model.json");
     static readonly ICredentialStore keys = CredentialManager.Create("xenon");
     static readonly JsonSerializerOptions web = new(JsonSerializerDefaults.Web);
 
     // Saved returns the saved model and its key, or null.
-    public static object? Saved()
+    public static Choice? Saved()
     {
         if (!File.Exists(file))
         {
@@ -25,7 +26,7 @@ static class ModelPicker
         }
         var picked = JsonSerializer.Deserialize<Picked>(File.ReadAllText(file), web)!;
         var key = keys.Get(picked.Provider, "key")?.Password;
-        return key == null ? null : new { provider = picked.Provider, name = picked.Model, key };
+        return key == null ? null : new Choice(picked.Provider, picked.Model, key);
     }
 
     public static Control View(Bind xenon, Action picked)
@@ -44,7 +45,7 @@ static class ModelPicker
             }
             var p = providers[provider.SelectedIndex];
             keys.AddOrUpdate(p.Id, "key", key.Text);
-            Directory.CreateDirectory(Screen.Home);
+            Directory.CreateDirectory(Node.Home);
             File.WriteAllText(file, JsonSerializer.Serialize(new Picked(p.Id, p.Models[model.SelectedIndex].Id), web));
             picked();
         };

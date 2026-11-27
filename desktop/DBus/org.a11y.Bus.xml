@@ -1,0 +1,11 @@
+<!-- The accessibility bus launcher (at-spi2-core): where the bus is, and whether it's on. -->
+<node>
+  <interface name="org.a11y.Bus">
+    <method name="GetAddress">
+      <arg name="address" type="s" direction="out"/>
+    </method>
+  </interface>
+  <interface name="org.a11y.Status">
+    <property name="IsEnabled" type="b" access="readwrite"/>
+  </interface>
+</node>
