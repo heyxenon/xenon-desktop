@@ -19,11 +19,12 @@ sealed class Drag(Elements elements)
         var window = await Desktop.Box();
         var from = window.At(fromX, fromY);
         var to = window.At(toX, toY);
-        TimeSpan? duration = null;
+        var duration = Input.DragDuration;
         if (args.TryGetProperty("seconds", out var seconds))
         {
             duration = TimeSpan.FromSeconds(seconds.GetDouble());
         }
+        await Cursor.Drag(from, to, duration);
         await Input.Drag(from, to, duration);
         return await elements.Settled();
     }

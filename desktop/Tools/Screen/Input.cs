@@ -15,9 +15,14 @@ static class Input
 
     static IInputBackend Backend => lazyBackend.Value;
 
-    // A drag takes dragDuration unless the person says, moving dragStepsPerSecond times a second.
-    static readonly TimeSpan dragDuration = TimeSpan.FromSeconds(0.3);
-    const int dragStepsPerSecond = 60;
+    // A drag takes DragDuration unless the person says.
+    public static readonly TimeSpan DragDuration = TimeSpan.FromSeconds(0.3);
+
+    // Drags and glides move the pointer this many times a second.
+    const int stepsPerSecond = 60;
+
+    // Wayland doesn't tell apps where the pointer is, so xenon remembers where it last put it.
+    static (int X, int Y)? pointer;
 
     // A scroll turns the wheel five notches and a zoom three: enough to see a
     // change, and little enough not to skip past what was wanted.
@@ -73,7 +78,7 @@ static class Input
 
     public static async Task Click((int X, int Y) at)
     {
-        await Backend.Move(at);
+        await Move(at);
         await Backend.Button(MouseButton.Button1, down: true);
         await Backend.Button(MouseButton.Button1, down: false);
     }
@@ -86,27 +91,49 @@ static class Input
         {
             button = MouseButton.Button2;
         }
-        await Backend.Move(at);
+        await Move(at);
         await Backend.Button(button, down: true);
         await Task.Delay(hold);
         await Backend.Button(button, down: false);
     }
 
     // Drag holds the left button down from one point to another, moving in even steps.
-    public static async Task Drag((int X, int Y) from, (int X, int Y) to, TimeSpan? duration)
+    public static async Task Drag((int X, int Y) from, (int X, int Y) to, TimeSpan duration)
     {
-        var taking = duration ?? dragDuration;
-        var steps = Math.Max(1, (int)(taking.TotalSeconds * dragStepsPerSecond));
-        await Backend.Move(from);
+        var steps = Math.Max(1, (int)(duration.TotalSeconds * stepsPerSecond));
+        await Move(from);
         await Backend.Button(MouseButton.Button1, down: true);
         for (var step = 1; step <= steps; step++)
         {
-            await Task.Delay(taking / steps);
+            await Task.Delay(duration / steps);
             var x = from.X + (to.X - from.X) * step / steps;
             var y = from.Y + (to.Y - from.Y) * step / steps;
-            await Backend.Move((x, y));
+            await Move((x, y));
         }
         await Backend.Button(MouseButton.Button1, down: false);
+    }
+
+    // Glide moves the pointer from where xenon last put it to a point, eased, so the person can follow it.
+    public static async Task Glide((int X, int Y) to)
+    {
+        if (pointer is not { } from)
+        {
+            return;
+        }
+        var length = CursorLook.GlideTime(double.Hypot(to.X - from.X, to.Y - from.Y));
+        var steps = Math.Max(1, (int)(length.TotalSeconds * stepsPerSecond));
+        for (var step = 1; step <= steps; step++)
+        {
+            var eased = CursorLook.Ease.Ease((double)step / steps);
+            await Move((from.X + (int)((to.X - from.X) * eased), from.Y + (int)((to.Y - from.Y) * eased)));
+            await Task.Delay(length / steps);
+        }
+    }
+
+    static async Task Move((int X, int Y) at)
+    {
+        await Backend.Move(at);
+        pointer = at;
     }
 
     // Scroll turns the wheel at a point: up shows what is above, as the wheel does.
@@ -120,7 +147,7 @@ static class Input
             "right" => (-scrollNotches, true),
             _ => throw new UnreachableException(),
         };
-        await Backend.Move(at);
+        await Move(at);
         await Backend.Wheel(notches, sideways);
     }
 
@@ -133,7 +160,7 @@ static class Input
             "out" => -zoomNotches,
             _ => throw new UnreachableException(),
         };
-        await Backend.Move(at);
+        await Move(at);
         await Backend.Key(control, down: true);
         await Backend.Wheel(notches, sideways: false);
         await Backend.Key(control, down: false);
