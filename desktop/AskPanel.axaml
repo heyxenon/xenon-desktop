@@ -1,0 +1,68 @@
+<!-- The quick-ask panel: a small window over whatever the person is doing,
+     opened by the xenon shortcut, that sends to the current chat and keeps
+     the answer until it is closed. -->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Xenon"
+        xmlns:design="clr-namespace:Xenon.Design"
+        x:Class="Xenon.AskPanel"
+        Title="{x:Static design:Words+Chat.AskLabel}"
+        Width="{StaticResource SizePanelWidth}" SizeToContent="Height" CanResize="False"
+        WindowDecorations="None" ShowInTaskbar="False" Topmost="True"
+        Background="Transparent" TransparencyLevelHint="AcrylicBlur, Transparent">
+  <Window.Styles>
+    <Style Selector="Button.round">
+      <Setter Property="Width" Value="{StaticResource TargetDesktop}" />
+      <Setter Property="Height" Value="{StaticResource TargetDesktop}" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="{StaticResource RadiusRound}" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.round PathIcon">
+      <Setter Property="Width" Value="14" />
+      <Setter Property="Height" Value="14" />
+    </Style>
+  </Window.Styles>
+
+  <Border x:Name="frame" Background="{DynamicResource Container}" CornerRadius="{StaticResource RadiusPanel}" Padding="12"
+          PointerPressed="OnDrag">
+    <StackPanel Spacing="12">
+      <!-- With no model, the one card: where to choose who answers. -->
+      <Grid x:Name="chooseWhere" ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="False">
+        <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{x:Static design:Words+Panel.ChooseWhere}" />
+        <Button Grid.Column="1" Classes="accent" Content="{x:Static design:Words+Model.ChooseWho}" Click="OnChooseModel" />
+      </Grid>
+
+      <!-- The answer, kept after a turn ends while the panel is open. -->
+      <StackPanel x:Name="answer" Spacing="6" IsVisible="False">
+        <ScrollViewer MaxHeight="156">
+          <local:MarkdownView x:Name="reply" />
+        </ScrollViewer>
+        <StackPanel Orientation="Horizontal" Spacing="4">
+          <Button x:Name="steps" Classes="text" Click="OnOpenInChat" />
+          <Button Classes="text" Foreground="{DynamicResource Link}" Content="{x:Static design:Words+Panel.OpenInChat}" Click="OnOpenInChat" />
+        </StackPanel>
+      </StackPanel>
+
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+        <Panel x:Name="orb" Width="28" Height="28" VerticalAlignment="Center">
+          <Ellipse x:Name="glow" Fill="{DynamicResource Work}" Opacity="0" />
+          <local:Mark x:Name="mark" Margin="3" Opacity="0.5" />
+        </Panel>
+        <TextBox x:Name="box" Grid.Column="1" VerticalAlignment="Center" PlaceholderText="{x:Static design:Words+Chat.Ask}"
+                 AutomationProperties.Name="{x:Static design:Words+Chat.AskLabel}" />
+        <TextBlock x:Name="meta" Grid.Column="2" Classes="caption" VerticalAlignment="Center" />
+        <Panel Grid.Column="3" VerticalAlignment="Center">
+          <Button x:Name="stop" Classes="round accent" IsVisible="False" Click="OnStop"
+                  ToolTip.Tip="{x:Static design:Words+Chat.StopShortcut}" AutomationProperties.Name="{x:Static design:Words+Common.Stop}">
+            <PathIcon Data="{StaticResource IconStop}" />
+          </Button>
+          <Button x:Name="close" Classes="round" Click="OnClose" AutomationProperties.Name="{x:Static design:Words+Common.Close}">
+            <PathIcon Data="{StaticResource IconClose}" />
+          </Button>
+        </Panel>
+      </Grid>
+    </StackPanel>
+  </Border>
+</Window>
