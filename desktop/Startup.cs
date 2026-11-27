@@ -18,7 +18,20 @@ static class Startup
 #else
         var autostart = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "autostart");
         Directory.CreateDirectory(autostart);
-        File.WriteAllText(Path.Combine(autostart, "xenon.desktop"), $"[Desktop Entry]\nType=Application\nName=xenon\nExec={command}\n");
+        File.WriteAllText(Path.Combine(autostart, "xenon.desktop"), $"[Desktop Entry]\nType=Application\nName=xenon\nIcon=xenon\nExec={command}\n");
+        InstallIcon();
 #endif
     }
+
+#if !WINDOWS
+    // InstallIcon puts xenon's icon where desktop files find it by name.
+    static void InstallIcon()
+    {
+        var apps = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "icons", "hicolor", "256x256", "apps");
+        Directory.CreateDirectory(apps);
+        using var icon = typeof(Startup).Assembly.GetManifestResourceStream("app-icon-256.png")!;
+        using var file = File.Create(Path.Combine(apps, "xenon.png"));
+        icon.CopyTo(file);
+    }
+#endif
 }

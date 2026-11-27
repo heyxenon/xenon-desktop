@@ -85,7 +85,7 @@ sealed class App : Application
         quit.Click += (_, _) => desktop.Shutdown();
         var tray = new TrayIcon
         {
-            Icon = new WindowIcon(typeof(App).Assembly.GetManifestResourceStream("icon.png")!),
+            Icon = new WindowIcon(typeof(App).Assembly.GetManifestResourceStream("tray-icon.png")!),
             ToolTipText = "xenon",
             Menu = [open, quit],
         };

@@ -11,6 +11,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Xenon</RootNamespace>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationIcon>Assets/app-icon.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
@@ -44,7 +45,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="../shared/assets/logo/icon-1024.png" LogicalName="icon.png" />
+    <EmbeddedResource Include="Assets/app-icon-256.png" LogicalName="app-icon-256.png" />
+    <EmbeddedResource Include="Assets/tray-icon.png" LogicalName="tray-icon.png" />
   </ItemGroup>
 
   <!-- The Go side, built into libs/ by shared/libxenon/build.sh desktop. -->
