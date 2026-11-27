@@ -26,6 +26,7 @@ sealed class Do(Elements elements)
             }
             try
             {
+                await PermissionPrompt.RefuseIfInFront();
                 await Take(steps[i], tapTargets.GetValueOrDefault(i));
             }
             catch (Exception e)

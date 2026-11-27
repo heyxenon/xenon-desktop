@@ -9,6 +9,7 @@ using FlaUI.Core.Patterns;
 using FlaUI.UIA3;
 using SkiaSharp;
 using Windows.Win32;
+using Windows.Win32.Foundation;
 
 namespace Xenon;
 
@@ -21,9 +22,9 @@ static class Desktop
 
     // Read returns the foreground window, named as “title” — app, and its
     // elements in reading order, or null when no window is in front.
-    public static Task<(string Name, List<Elements.Element> Elements)?> Read() => UiAutomation.Run(ReadFront);
+    public static Task<(string Name, string WindowId, List<Elements.Element> Elements)?> Read() => UiAutomation.Run(ReadFront);
 
-    static (string Name, List<Elements.Element> Elements)? ReadFront(UIA3Automation automation)
+    static (string Name, string WindowId, List<Elements.Element> Elements)? ReadFront(UIA3Automation automation)
     {
         var handle = PInvoke.GetForegroundWindow();
         if (handle.IsNull)
@@ -47,7 +48,7 @@ static class Desktop
                 next.Push(child);
             }
         }
-        return (Name(window), elements);
+        return (Name(window), IdOf(handle), elements);
     }
 
     // Children lists an element's children as the walker sees them.
@@ -63,17 +64,76 @@ static class Desktop
         return children;
     }
 
-    // FrontApp names the foreground window's app, or is null when no window is in front.
-    public static Task<string?> FrontApp()
+    // The programs that ask the person for permissions: User Account Control
+    // and Windows' sign-in prompt for credentials. Settings is one too while
+    // it shows xenon's own page.
+    static readonly string[] permissionPrompts = ["consent", "CredentialUIBroker"];
+    const string settings = "SystemSettings";
+
+    // PermissionPromptInFront says whether the foreground window asks the person for a permission.
+    public static async Task<bool> PermissionPromptInFront()
     {
-        var window = PInvoke.GetForegroundWindow();
-        if (window.IsNull)
+        var app = await FrontApp();
+        if (app == null)
         {
-            return Task.FromResult<string?>(null);
+            return false;
         }
-        PInvoke.GetWindowThreadProcessId(window, out var id);
-        using var app = Process.GetProcessById((int)id);
-        return Task.FromResult<string?>(app.ProcessName);
+        if (permissionPrompts.Contains(app, StringComparer.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+        if (app.Equals(settings, StringComparison.OrdinalIgnoreCase))
+        {
+            return await ShowsXenon();
+        }
+        return false;
+    }
+
+    // ShowsXenon says whether the foreground window shows xenon's name, as
+    // Settings does at the top of xenon's own page.
+    static async Task<bool> ShowsXenon()
+    {
+        var front = await Read();
+        if (front == null)
+        {
+            return false;
+        }
+        return front.Value.Elements.Any(element => element.Label.Equals("xenon", StringComparison.OrdinalIgnoreCase));
+    }
+
+    // FrontApp names the foreground window's app, or is null when no window is in front.
+    public static Task<string?> FrontApp() => UiAutomation.Run(FrontAppName);
+
+    // A store app's window, as Settings' is, belongs to ApplicationFrameHost;
+    // the app itself is the process of the CoreWindow inside it.
+    const string storeAppHost = "ApplicationFrameHost";
+    const string storeAppWindow = "Windows.UI.Core.CoreWindow";
+
+    static string? FrontAppName(UIA3Automation automation)
+    {
+        var handle = PInvoke.GetForegroundWindow();
+        if (handle.IsNull)
+        {
+            return null;
+        }
+        var window = automation.FromHandle(handle);
+        var app = ProcessName(window.Properties.ProcessId.Value);
+        if (app != storeAppHost)
+        {
+            return app;
+        }
+        var storeApp = window.FindFirstChild(found => found.ByClassName(storeAppWindow));
+        if (storeApp == null)
+        {
+            return app;
+        }
+        return ProcessName(storeApp.Properties.ProcessId.Value);
+    }
+
+    static string ProcessName(int id)
+    {
+        using var process = Process.GetProcessById(id);
+        return process.ProcessName;
     }
 
     // FrontWindowId tells the foreground window apart from every other, even one
@@ -85,8 +145,10 @@ static class Desktop
         {
             return Task.FromResult<string?>(null);
         }
-        return Task.FromResult<string?>(((nint)window).ToString());
+        return Task.FromResult<string?>(IdOf(window));
     }
+
+    static string IdOf(HWND window) => ((nint)window).ToString();
 
     // InFront names the foreground window as “title” — app, or is null when none is.
     public static Task<string?> InFront() => UiAutomation.Run(FrontName);

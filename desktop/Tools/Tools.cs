@@ -6,8 +6,13 @@ namespace Xenon;
 // shared/libxenon/tools/catalogue/<group>/<name>.jsonc.
 static class Tools
 {
-    // Needs is what the tool needs granted before it runs.
-    record Tool(Func<JsonElement, Task<object>> Run, params Access[] Needs);
+    // Needs is what the tool needs granted before it runs. Acts says the tool
+    // clicks, types or presses on the screen, which it won't do to a
+    // permission prompt.
+    record Tool(Func<JsonElement, Task<object>> Run, params Access[] Needs)
+    {
+        public bool Acts { get; init; }
+    }
 
     // The screen tools share the latest screen; Node will own it once it runs xenon without a window.
     static readonly Elements elements = new();
@@ -16,20 +21,20 @@ static class Tools
     {
         ["device_state"] = new(DeviceState.Run),
         ["do"] = new(new Do(elements).Run, Access.Accessibility),
-        ["drag"] = new(new Drag(elements).Run, Access.Accessibility, Access.RemoteDesktop),
+        ["drag"] = new(new Drag(elements).Run, Access.Accessibility, Access.RemoteDesktop) { Acts = true },
         ["focus_window"] = new(new FocusWindow(elements).Run, Access.Accessibility),
         ["list_apps"] = new(ListApps.Run),
         ["list_windows"] = new(ListWindows.Run, Access.Accessibility),
         ["open_app"] = new(new OpenApp(elements).Run, Access.Accessibility),
-        ["press_key"] = new(new PressKey(elements).Run, Access.Accessibility, Access.RemoteDesktop),
+        ["press_key"] = new(new PressKey(elements).Run, Access.Accessibility, Access.RemoteDesktop) { Acts = true },
         ["run_command"] = new(RunCommand.Run),
         ["screen"] = new(new ReadScreen(elements).Run, Access.Accessibility, Access.RemoteDesktop),
-        ["scroll"] = new(new Scroll(elements).Run, Access.Accessibility, Access.RemoteDesktop),
-        ["tap"] = new(new Tap(elements).Run, Access.Accessibility),
-        ["tap_at"] = new(new TapAt(elements).Run, Access.Accessibility, Access.RemoteDesktop),
-        ["type"] = new(new TypeText(elements).Run, Access.Accessibility),
+        ["scroll"] = new(new Scroll(elements).Run, Access.Accessibility, Access.RemoteDesktop) { Acts = true },
+        ["tap"] = new(new Tap(elements).Run, Access.Accessibility) { Acts = true },
+        ["tap_at"] = new(new TapAt(elements).Run, Access.Accessibility, Access.RemoteDesktop) { Acts = true },
+        ["type"] = new(new TypeText(elements).Run, Access.Accessibility) { Acts = true },
         ["wait_for"] = new(new WaitFor(elements).Run, Access.Accessibility),
-        ["zoom"] = new(new Zoom(elements).Run, Access.Accessibility, Access.RemoteDesktop),
+        ["zoom"] = new(new Zoom(elements).Run, Access.Accessibility, Access.RemoteDesktop) { Acts = true },
     };
 
     static readonly JsonSerializerOptions json = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
@@ -53,6 +58,10 @@ static class Tools
             }
             var tool = all[name];
             await RequireAccess(tool);
+            if (tool.Acts)
+            {
+                await PermissionPrompt.RefuseIfInFront();
+            }
             var result = await tool.Run(call.GetProperty("arguments"));
             return JsonSerializer.Serialize(new { id, result }, json);
         }

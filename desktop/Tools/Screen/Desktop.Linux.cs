@@ -96,9 +96,10 @@ static class Desktop
         }
     }
 
-    // Read returns the active window, named as “title” — app, and its shown
-    // elements in reading order, or null when no window is active.
-    public static async Task<(string Name, List<Elements.Element> Elements)?> Read()
+    // Read returns the active window, named as “title” — app, with its id, as
+    // FrontWindowId gives it, and its shown elements in reading order, or null
+    // when no window is active.
+    public static async Task<(string Name, string WindowId, List<Elements.Element> Elements)?> Read()
     {
         var front = await Front();
         if (front == null)
@@ -123,7 +124,7 @@ static class Desktop
                 // The element stopped answering part way; leave it out.
             }
         }
-        return (name, elements);
+        return (name, IdOf(window), elements);
     }
 
     // OnlyLaysOut says whether an element is a panel or filler that accepts
@@ -132,6 +133,118 @@ static class Desktop
     // would bury the controls on the screen.
     static bool OnlyLaysOut(Elements.Element element) =>
         element.Kind is "panel" or "filler" && element.Action == null && !element.Edit && !element.Scroll;
+
+    // The programs that ask the person for permissions: polkit's
+    // authentication agents, and the desktop portal's dialogs. GNOME Shell
+    // shows its own polkit and portal dialogs, and a settings app is a prompt
+    // while it shows xenon's own page.
+    static readonly string[] polkitAgents = ["polkit-gnome-authentication-agent-1", "polkit-kde-authentication-agent-1", "lxpolkit"];
+    static readonly string[] portalDialogs = ["xdg-desktop-portal-gnome", "xdg-desktop-portal-kde", "xdg-desktop-portal-gtk"];
+    const string gnomeShell = "gnome-shell";
+    static readonly string[] settingsApps = ["gnome-control-center", "systemsettings", "systemsettings5"];
+
+    // The roles of a table or tree of items, as a file chooser lists files in.
+    static readonly string[] itemTableRoles = ["table", "tree table", "tree grid", "tree"];
+
+    // PermissionPromptInFront says whether the active window asks the person for a permission.
+    public static async Task<bool> PermissionPromptInFront()
+    {
+        var front = await Front();
+        if (front == null)
+        {
+            return false;
+        }
+        var window = front.Value.Window;
+        var program = await Program(window);
+        if (polkitAgents.Contains(program))
+        {
+            return true;
+        }
+        if (portalDialogs.Contains(program))
+        {
+            return !await ChoosesFiles(window);
+        }
+        if (program == gnomeShell)
+        {
+            // The shell's one window is its stage, which holds its dialogs.
+            return await Shows(window, seen => seen.Role is "dialog" or "alert");
+        }
+        if (settingsApps.Contains(program))
+        {
+            return await Shows(window, seen => seen.Name.Equals("xenon", StringComparison.OrdinalIgnoreCase));
+        }
+        return false;
+    }
+
+    // Program names the program that shows the window, from its command line.
+    // App names can't be used: apps set their own, often in the person's language.
+    static async Task<string> Program(AccessibleObject window)
+    {
+        var id = await ProcessId(window.Service.Name);
+        var commandLine = await File.ReadAllTextAsync($"/proc/{id}/cmdline");
+        return Path.GetFileName(commandLine.Split('\0')[0]);
+    }
+
+    // ProcessId asks the accessibility bus which process owns an app's bus name.
+    static async Task<uint> ProcessId(string busName)
+    {
+        var bus = await Connection();
+        MessageBuffer request;
+        using (var writer = bus.GetMessageWriter())
+        {
+            writer.WriteMethodCallHeader("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+                "GetConnectionUnixProcessID", "s", MessageFlags.None);
+            writer.WriteString(busName);
+            request = writer.CreateMessage();
+        }
+        return await bus.CallMethodAsync(request, (message, _) => message.GetBodyReader().ReadUInt32(), null);
+    }
+
+    // ChoosesFiles says whether a portal window is a file chooser, which isn't
+    // a permission prompt. GTK 3 marks its file chooser with a role of its
+    // own, "file chooser". Otherwise the window must show a table or tree of
+    // items and a field to type a name or a place into. The portal's access
+    // dialogs and its screen and window choosers have neither, KDE's showing
+    // screens as a list or grid of pictures, so everything else from the
+    // portal is refused. Roles and states tell them apart in every language,
+    // where titles are translated. Checked against GTK 3 and GTK 4: GTK 3's
+    // open and save dialogs pass, and GTK 4's save dialogs; GTK 4's open
+    // dialogs have no such role and show no field until a place is typed, so
+    // they are refused until a safe sign turns up, as print and "open with"
+    // dialogs may be, which leaves them to the person.
+    static async Task<bool> ChoosesFiles(AccessibleObject window)
+    {
+        var listsItems = false;
+        var takesText = false;
+        await foreach (var (_, seen) in Walk(window).Take(Elements.MostElements))
+        {
+            if (seen.Role == "file chooser")
+            {
+                return true;
+            }
+            listsItems = listsItems || itemTableRoles.Contains(seen.Role);
+            takesText = takesText || seen.Has(State.Editable);
+            if (listsItems && takesText)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Shows says whether one of the window's showing elements matches. Each of
+    // its AT-SPI calls has the usual time limit.
+    static async Task<bool> Shows(AccessibleObject window, Func<Seen, bool> matches)
+    {
+        await foreach (var (_, seen) in Walk(window).Take(Elements.MostElements))
+        {
+            if (matches(seen))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
 
     // FrontApp names the app whose window is active, or is null when none is.
     public static async Task<string?> FrontApp()
@@ -150,9 +263,10 @@ static class Desktop
         {
             return null;
         }
-        var window = front.Value.Window;
-        return window.Service.Name + window.Path;
+        return IdOf(front.Value.Window);
     }
+
+    static string IdOf(AccessibleObject window) => window.Service.Name + window.Path;
 
     // InFront names the active window as “title” — app, or is null when none is.
     public static async Task<string?> InFront()
