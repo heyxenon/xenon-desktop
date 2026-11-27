@@ -41,6 +41,9 @@ static class Tools
 
     public static IEnumerable<string> Names => all.Keys;
 
+    // Set when a tool lacks access, so the chat offers Continue after the turn.
+    public static bool LackedAccess { get; set; }
+
     // Answer runs the call from a "tool" event and returns what Call("result") takes.
     public static async Task<string> Answer(JsonElement call)
     {
@@ -79,6 +82,7 @@ static class Tools
         {
             if (!await access.Granted())
             {
+                LackedAccess = true;
                 throw new UnauthorizedAccessException(await access.Ask());
             }
         }

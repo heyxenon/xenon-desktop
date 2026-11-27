@@ -14,8 +14,6 @@ sealed class Bind
 
     const string stopped = "xenon's background process stopped";
 
-    static readonly JsonSerializerOptions web = new(JsonSerializerDefaults.Web);
-
     readonly Process process;
     readonly Action<string, string> onEvent;
     // The requests waiting for a reply, by id. Its lock also guards ended and running.
@@ -189,7 +187,7 @@ sealed class Bind
     {
         try
         {
-            return JsonSerializer.Deserialize<Message>(line, web);
+            return JsonSerializer.Deserialize<Message>(line, GoJson.Options);
         }
         catch (JsonException)
         {

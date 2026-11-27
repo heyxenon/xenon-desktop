@@ -1,0 +1,180 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Xenon"
+             xmlns:design="clr-namespace:Xenon.Design"
+             x:Class="Xenon.ChatView"
+             AutomationProperties.Name="{x:Static design:Words+Chat.Title}">
+  <UserControl.Resources>
+    <!-- Folded lines look like text, not boxed headers. -->
+    <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="Transparent" />
+    <SolidColorBrush x:Key="ExpanderHeaderBackgroundPointerOver" Color="Transparent" />
+    <SolidColorBrush x:Key="ExpanderHeaderBackgroundPressed" Color="Transparent" />
+    <SolidColorBrush x:Key="ExpanderContentBackground" Color="Transparent" />
+    <Thickness x:Key="ExpanderHeaderBorderThickness">0</Thickness>
+    <Thickness x:Key="ExpanderContentDownBorderThickness">0</Thickness>
+    <Thickness x:Key="ExpanderHeaderPadding">0</Thickness>
+    <Thickness x:Key="ExpanderContentPadding">0,4,0,0</Thickness>
+  </UserControl.Resources>
+
+  <UserControl.Styles>
+    <Style Selector="Border.bubble">
+      <Setter Property="Background" Value="{DynamicResource Bubble}" />
+      <Setter Property="CornerRadius" Value="{StaticResource BubbleCornerRadius}" />
+      <Setter Property="Padding" Value="16,10" />
+      <Setter Property="Margin" Value="48,0,0,0" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+    </Style>
+    <Style Selector="Border.bubble SelectableTextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource OnBubble}" />
+    </Style>
+    <Style Selector="Border.bubble.waiting">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Quiet}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Border.bubble.waiting SelectableTextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    </Style>
+    <Style Selector="Expander">
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+    <Style Selector="Button.icon">
+      <Setter Property="Width" Value="40" />
+      <Setter Property="Height" Value="40" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="VerticalAlignment" Value="Bottom" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.icon PathIcon">
+      <Setter Property="Width" Value="18" />
+      <Setter Property="Height" Value="18" />
+    </Style>
+    <Style Selector="Button.small">
+      <Setter Property="Padding" Value="8,2" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="MinHeight" Value="24" />
+    </Style>
+    <Style Selector="Expander /template/ ToggleButton">
+      <Setter Property="MinHeight" Value="28" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="*,Auto">
+    <ScrollViewer x:Name="scroll" AutomationProperties.Name="{x:Static design:Words+Chat.Messages}">
+      <StackPanel MaxWidth="760" Margin="24,16" Spacing="12">
+        <ProgressBar x:Name="loadingBar" IsIndeterminate="True" IsVisible="False" AutomationProperties.Name="{x:Static design:Words+Chat.Opening}" />
+
+        <ItemsControl x:Name="history" AutomationProperties.Name="{x:Static design:Words+Chat.History}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="12" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.DataTemplates>
+            <DataTemplate x:DataType="local:Said">
+              <Border Classes="bubble">
+                <SelectableTextBlock Classes="chat" Text="{Binding Text}" TextWrapping="Wrap" AutomationProperties.Name="{Binding Spoken}" />
+              </Border>
+            </DataTemplate>
+            <DataTemplate x:DataType="local:Wrote">
+              <StackPanel Spacing="4">
+                <local:MarkdownView Text="{Binding Text}" AutomationProperties.Name="{Binding Spoken}" />
+                <TextBlock Classes="quiet" Text="{x:Static design:Words+Chat.Stopped}" IsVisible="{Binding Stopped}" />
+              </StackPanel>
+            </DataTemplate>
+            <DataTemplate x:DataType="local:Work">
+              <Expander Header="{Binding Summary}" AutomationProperties.Name="{Binding Summary}">
+                <ItemsControl ItemsSource="{Binding Steps}" Margin="0,0,0,4">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <StackPanel Spacing="6" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                </ItemsControl>
+              </Expander>
+            </DataTemplate>
+            <DataTemplate x:DataType="local:Thought">
+              <TextBlock Classes="quiet" FontStyle="Italic" Text="{Binding Text}" TextWrapping="Wrap" />
+            </DataTemplate>
+            <DataTemplate x:DataType="local:Ran">
+              <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8" AutomationProperties.Name="{Binding Spoken}">
+                <Ellipse Width="5" Height="5" Fill="{DynamicResource Quiet}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Classes="quiet" FontWeight="SemiBold" Text="{Binding Name}" />
+                <TextBlock Grid.Column="2" Classes="quiet" Text="{Binding Details}" TextTrimming="CharacterEllipsis"
+                           IsVisible="{Binding Details, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.DataTemplates>
+        </ItemsControl>
+
+        <!-- The streaming reply, until its stored entry replaces it. -->
+        <Expander x:Name="thinkingFold" Header="{x:Static design:Words+Chat.Thought}" AutomationProperties.Name="{x:Static design:Words+Chat.Thought}" IsVisible="False">
+          <TextBlock x:Name="thinking" Classes="quiet" FontStyle="Italic" TextWrapping="Wrap" />
+        </Expander>
+        <local:MarkdownView x:Name="replying" IsVisible="False" />
+
+        <StackPanel x:Name="working" Orientation="Horizontal" Spacing="8" IsVisible="False">
+          <ProgressBar IsIndeterminate="True" Width="48" MinWidth="0" VerticalAlignment="Center" AutomationProperties.Name="{x:Static design:Words+Chat.Working}" />
+          <TextBlock x:Name="workingText" Classes="quiet" />
+        </StackPanel>
+        <TextBlock x:Name="note" Classes="quiet" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        <!-- Announces a finished reply to screen readers; it takes no room. -->
+        <TextBlock x:Name="announcer" Height="0" Opacity="0" AutomationProperties.LiveSetting="Polite" />
+        <StackPanel x:Name="troubleView" Spacing="2" IsVisible="False">
+          <TextBlock x:Name="troubleHeadline" Classes="fail" TextWrapping="Wrap" />
+          <TextBlock x:Name="troubleWhy" Classes="caption" TextWrapping="Wrap" />
+        </StackPanel>
+        <Button x:Name="continueButton" Classes="accent" Content="{x:Static design:Words+Common.Continue}" Click="OnContinue" IsVisible="False" />
+
+        <ItemsControl x:Name="waiting" AutomationProperties.Name="{x:Static design:Words+Chat.Waiting}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="12" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="local:Waiting">
+              <StackPanel HorizontalAlignment="Right" Spacing="4">
+                <Border Classes="bubble waiting">
+                  <SelectableTextBlock Classes="chat" Text="{Binding Text}" TextWrapping="Wrap" />
+                </Border>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                  <TextBlock Classes="caption" Text="{Binding Caption}" VerticalAlignment="Center" />
+                  <Button Classes="small" Content="{x:Static design:Words+Chat.DontSend}" Click="OnUnqueue"
+                          IsVisible="{Binding CanTakeBack}" AutomationProperties.Name="{Binding TakeBackName}" />
+                </StackPanel>
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </ScrollViewer>
+
+    <StackPanel x:Name="empty" Grid.Row="0" Spacing="16" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24">
+      <local:Mark Width="64" Height="64" />
+      <TextBlock x:Name="emptyText" Classes="display" TextAlignment="Center" TextWrapping="Wrap" />
+      <Button x:Name="chooseModel" Classes="accent" HorizontalAlignment="Center"
+              Content="{x:Static design:Words+Model.ChooseWho}" Click="OnChooseModel" />
+    </StackPanel>
+
+    <StackPanel Grid.Row="1">
+      <!-- What Go says about who answers, such as the device it thinks on being offline. -->
+      <TextBlock x:Name="statusLine" Classes="caption" TextWrapping="Wrap" MaxWidth="760" Margin="24,8,24,0"
+                 IsVisible="False" AutomationProperties.LiveSetting="Polite" />
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" MaxWidth="760" Margin="24,8,24,24">
+        <TextBox x:Name="input" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="160" Classes="chat"
+                 PlaceholderText="{x:Static design:Words+Chat.Ask}" AutomationProperties.Name="{x:Static design:Words+Chat.AskLabel}" />
+        <Button x:Name="stop" Grid.Column="1" Classes="icon" ToolTip.Tip="{x:Static design:Words+Chat.StopShortcut}"
+                AutomationProperties.Name="{x:Static design:Words+Common.Stop}" Click="OnStop">
+          <PathIcon Data="{StaticResource IconStop}" />
+        </Button>
+        <Button x:Name="send" Grid.Column="2" Classes="icon accent" ToolTip.Tip="{x:Static design:Words+Chat.SendShortcut}"
+                AutomationProperties.Name="{x:Static design:Words+Chat.Send}" Click="OnSend">
+          <PathIcon Data="{StaticResource IconSend}" />
+        </Button>
+      </Grid>
+    </StackPanel>
+  </Grid>
+</UserControl>
