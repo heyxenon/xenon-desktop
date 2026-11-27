@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using GitCredentialManager;
 
@@ -123,8 +124,13 @@ sealed partial class ModelPicker : UserControl
 
     Provider? ChosenProvider => providerBox.SelectedIndex < 0 ? null : providers[providerBox.SelectedIndex];
 
-    // A signed-in account's provider needs no key.
-    bool NeedsKey => ChosenProvider is not { } provider || !accounts.Contains(provider.Id);
+    // The provider of models that run on this computer.
+    const string local = "local";
+
+    bool Local => ChosenProvider?.Id == local;
+
+    // A signed-in account's provider, or a model that runs here, needs no key.
+    bool NeedsKey => ChosenProvider is not { } provider || !(accounts.Contains(provider.Id) || provider.Id == local);
 
     // A provider with a key kept already can keep it.
     bool HasKey => ChosenProvider is { } provider && keys.Get(provider.Id, "key") != null;
@@ -134,13 +140,68 @@ sealed partial class ModelPicker : UserControl
         modelBox.ItemsSource = ChosenProvider?.Models.Select(model => model.Name).ToArray();
         modelBox.IsEnabled = ChosenProvider != null;
         keyPart.IsVisible = NeedsKey;
+        localPart.IsVisible = Local;
+        save.Content = Local ? Words.Model.UseLocal : Words.Common.Save;
         keyBox.PlaceholderText = HasKey ? Words.Model.KeyEmptyKeeps : Words.Model.KeyPaste;
         save.IsEnabled = Ready();
     }
 
     void OnModelOrKeyChanged(object? sender, RoutedEventArgs e) => save.IsEnabled = Ready();
 
-    bool Ready() => ChosenProvider != null && modelBox.SelectedIndex >= 0 && (!NeedsKey || HasKey || !string.IsNullOrWhiteSpace(keyBox.Text));
+    bool Ready() => ChosenProvider != null && (modelBox.SelectedIndex >= 0 || Local && !string.IsNullOrWhiteSpace(source.Text))
+        && (!NeedsKey || HasKey || !string.IsNullOrWhiteSpace(keyBox.Text));
+
+    // Search finds models on Hugging Face as the person presses Enter.
+    async void OnSearch(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Avalonia.Input.Key.Enter || string.IsNullOrWhiteSpace(search.Text))
+        {
+            return;
+        }
+        quants.ItemsSource = null;
+        repos.ItemsSource = await Find("search_models", new { query = search.Text.Trim() }, Words.Model.SearchFailed);
+        repos.IsEnabled = true;
+    }
+
+    async void OnRepo(object? sender, SelectionChangedEventArgs e)
+    {
+        if (repos.SelectedItem is string repo)
+        {
+            quants.ItemsSource = await Find("quants", new { repo }, Words.Model.QuantsFailed);
+            quants.IsEnabled = true;
+        }
+    }
+
+    // A size picked is the model to load, as its org/repo:QUANT name.
+    void OnQuant(object? sender, SelectionChangedEventArgs e)
+    {
+        if (quants.SelectedItem is string quant)
+        {
+            source.Text = quant;
+        }
+    }
+
+    async Task<string[]> Find(string call, object args, Func<string, string> failed)
+    {
+        refused.IsVisible = false;
+        try
+        {
+            return await Task.Run(() => node.Xenon!.Call<string[]>(call, args));
+        }
+        catch (InvalidOperationException failure)
+        {
+            refused.Text = failed(failure.Message);
+            refused.IsVisible = true;
+            return [];
+        }
+    }
+
+    // ShowLoading shows how far a model that runs here has come, from Go's status.
+    void ShowLoading()
+    {
+        loadingText.Text = node.Status;
+        loading.IsVisible = node.Status != null;
+    }
 
     void OnCancel(object? sender, RoutedEventArgs e) => onCancel?.Invoke();
 
@@ -148,12 +209,16 @@ sealed partial class ModelPicker : UserControl
     async void OnSave(object? sender, RoutedEventArgs e)
     {
         var provider = ChosenProvider!;
-        var model = provider.Models[modelBox.SelectedIndex];
+        // A link or name typed for a model that runs here wins over the list.
+        var (id, name) = Local && !string.IsNullOrWhiteSpace(source.Text)
+            ? (source.Text.Trim(), source.Text.Trim())
+            : (provider.Models[modelBox.SelectedIndex].Id, provider.Models[modelBox.SelectedIndex].Name);
         var typed = keyBox.Text?.Trim();
         var key = !NeedsKey ? null : string.IsNullOrEmpty(typed) ? keys.Get(provider.Id, "key")?.Password : typed;
         save.IsEnabled = false;
         refused.IsVisible = false;
-        var choice = new Choice(provider.Id, model.Id, key);
+        var choice = new Choice(provider.Id, id, key);
+        node.Changed += ShowLoading;
         try
         {
             await node.UseModel(choice);
@@ -165,7 +230,12 @@ sealed partial class ModelPicker : UserControl
             save.IsEnabled = Ready();
             return;
         }
-        Save(choice, model.Name, provider.Name);
+        finally
+        {
+            node.Changed -= ShowLoading;
+            loading.IsVisible = false;
+        }
+        Save(choice, name, provider.Name);
         current.Text = SavedName();
         onSaved(SavedName()!);
     }

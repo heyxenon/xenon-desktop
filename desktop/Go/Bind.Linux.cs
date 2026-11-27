@@ -34,11 +34,14 @@ sealed class Bind
     public Bind(string settings, Action<string, string> onEvent)
     {
         this.onEvent = onEvent;
-        process = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "xenon-stdio"))
+        var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "xenon-stdio"))
         {
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
-        })!;
+        };
+        // Go finds the libffi the app ships beside it before the system's.
+        start.Environment["LD_LIBRARY_PATH"] = $"{AppContext.BaseDirectory}:{Environment.GetEnvironmentVariable("LD_LIBRARY_PATH")}";
+        process = Process.Start(start)!;
         new Thread(Read) { IsBackground = true, Name = "xenon-stdio" }.Start();
         Send(0, settings); // Go replies to the settings with id 0
         lock (waiting)

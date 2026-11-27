@@ -32,6 +32,20 @@
                   AutomationProperties.Name="{x:Static design:Words+Model.Label}" SelectionChanged="OnModelOrKeyChanged" />
       </StackPanel>
 
+      <!-- A model that runs here: one already downloaded, or one found on
+           Hugging Face and its size, or a link to one. -->
+      <StackPanel x:Name="localPart" Spacing="8" IsVisible="False">
+        <TextBlock FontWeight="SemiBold" Text="{x:Static design:Words+Model.OnThisComputer}" />
+        <TextBox x:Name="search" PlaceholderText="{x:Static design:Words+Model.SearchHf}"
+                 AutomationProperties.Name="{x:Static design:Words+Model.SearchHf}" KeyDown="OnSearch" />
+        <ComboBox x:Name="repos" PlaceholderText="{x:Static design:Words+Model.Label}" IsEnabled="False"
+                  AutomationProperties.Name="{x:Static design:Words+Model.Label}" SelectionChanged="OnRepo" />
+        <ComboBox x:Name="quants" PlaceholderText="{x:Static design:Words+Model.Quant}" IsEnabled="False"
+                  AutomationProperties.Name="{x:Static design:Words+Model.Quant}" SelectionChanged="OnQuant" />
+        <TextBox x:Name="source" PlaceholderText="{x:Static design:Words+Model.Source}"
+                 AutomationProperties.Name="{x:Static design:Words+Model.Source}" TextChanged="OnModelOrKeyChanged" />
+      </StackPanel>
+
       <StackPanel x:Name="keyPart" Spacing="4">
         <TextBlock Text="{x:Static design:Words+Model.Key}" />
         <TextBox x:Name="keyBox" PasswordChar="•"
@@ -46,6 +60,12 @@
       </StackPanel>
       <!-- Why Go refused the model; the one in use stays. -->
       <TextBlock x:Name="refused" Classes="fail" TextWrapping="Wrap" IsVisible="False" />
+      <!-- A model that runs here downloads and loads first; Go says how far it is. -->
+      <StackPanel x:Name="loading" Orientation="Horizontal" Spacing="8" IsVisible="False">
+        <ProgressBar IsIndeterminate="True" Width="48" MinWidth="0" VerticalAlignment="Center" />
+        <TextBlock x:Name="loadingText" Classes="caption" VerticalAlignment="Center" TextWrapping="Wrap"
+                   AutomationProperties.LiveSetting="Polite" />
+      </StackPanel>
     </StackPanel>
   </Border>
 </UserControl>
