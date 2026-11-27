@@ -11,6 +11,11 @@ sealed class Drag(Elements elements)
         var fromY = args.GetProperty("from_y").GetInt32();
         var toX = args.GetProperty("to_x").GetInt32();
         var toY = args.GetProperty("to_y").GetInt32();
+        // A drag that doesn't move would only click.
+        if (fromX == toX && fromY == toY)
+        {
+            throw new ArgumentException("A drag needs two different points.");
+        }
         var window = await Desktop.Box();
         var from = window.At(fromX, fromY);
         var to = window.At(toX, toY);
