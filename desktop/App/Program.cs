@@ -44,7 +44,7 @@ sealed partial class App : Application
             screens = new Screens(node);
             ScreenWindows.Attach(screens);
             // The tray icon and the node's events keep the Tray alive.
-            new Tray(node, Open, () => Ask(), NewChat, () => desktop.Shutdown());
+            new Tray(node, screens, Open, () => Ask(), NewChat, () => desktop.Shutdown());
             _ = Instance.Listen(Open);
             _ = StartGlobalShortcut();
             if (desktop.Args?.Contains(Startup.Background) != true)
@@ -60,7 +60,7 @@ sealed partial class App : Application
     {
         if (window == null)
         {
-            window = new MainWindow(node);
+            window = new MainWindow(node, screens!);
             // Closing it only hides it, but a window closed from outside
             // xenon can't be shown again, so the next open makes a new one.
             window.Closed += (_, _) => window = null;

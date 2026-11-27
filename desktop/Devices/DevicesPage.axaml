@@ -28,13 +28,20 @@
 
       <StackPanel Spacing="6">
         <Border Classes="card">
-          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-            <Border Classes="badge online">
-              <PathIcon x:Name="thisIcon" />
-            </Border>
-            <TextBlock x:Name="thisDevice" Grid.Column="1" FontWeight="SemiBold" VerticalAlignment="Center"
-                       TextTrimming="CharacterEllipsis" AutomationProperties.HeadingLevel="2" />
-          </Grid>
+          <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+              <Border Classes="badge online">
+                <PathIcon x:Name="thisIcon" />
+              </Border>
+              <TextBlock x:Name="thisDevice" Grid.Column="1" FontWeight="SemiBold" VerticalAlignment="Center"
+                         TextTrimming="CharacterEllipsis" AutomationProperties.HeadingLevel="2" />
+            </Grid>
+            <StackPanel x:Name="showing" Orientation="Horizontal" Spacing="8" IsVisible="False">
+              <TextBlock x:Name="showingText" Classes="caption" VerticalAlignment="Center" TextWrapping="Wrap"
+                         AutomationProperties.LiveSetting="Polite" />
+              <Button Classes="danger" Content="{x:Static design:Words+Share.StopShowing}" Click="OnStopShowing" />
+            </StackPanel>
+          </StackPanel>
         </Border>
       </StackPanel>
 
@@ -56,13 +63,9 @@
                   <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
                     <TextBlock Classes="caption" Text="{Binding Status}" />
-                    <TextBlock Classes="caption" TextWrapping="Wrap" IsVisible="{Binding SharingOff}"
-                               Text="{x:Static design:Words+Devices.SharingOff}" />
                   </StackPanel>
-                  <!-- Watching needs the desktop's Go side to pass frames, which
-                       it can't yet, so the button shows but doesn't open a view. -->
-                  <Button Grid.Column="2" VerticalAlignment="Center" IsVisible="{Binding Sharing}" IsEnabled="False"
-                          Content="{x:Static design:Words+Devices.SeeScreen}" />
+                  <Button Grid.Column="2" VerticalAlignment="Center" IsVisible="{Binding Controllable}" Click="OnControl"
+                          Content="{x:Static design:Words+Control.Take}" />
                 </Grid>
               </DataTemplate>
             </ItemsControl.ItemTemplate>

@@ -14,8 +14,9 @@ record Peer(string Name, bool Online, string OS, PeerState? State)
     public string AnswersWith => Words.Devices.AnswersWith(State?.Model ?? "");
 }
 
-// Model is the ID of the model the device answers with, or "" with none.
-record PeerState(string Label, string Kind, bool Sharing, string? Model);
+// Model is the ID of the model the device answers with, or "" with none;
+// Presses says it can press on itself now, so it can be controlled.
+record PeerState(string Label, string Kind, string? Model, bool Presses = false);
 
 // Node is this computer on the network. It runs xenon and answers tool calls
 // for as long as the app runs, with or without a window.

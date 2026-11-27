@@ -6,9 +6,9 @@ using Avalonia.Media;
 
 namespace Xenon;
 
-// Sharing says the device's screen can be watched now; SharingOff that it is
-// online but has screen sharing off.
-record DeviceRow(string Name, bool Online, Geometry? Icon, string Status, bool Sharing = false, bool SharingOff = false)
+// Controllable says the device runs xenon and is online, so it can be
+// watched and controlled; Device is the network's name for it.
+record DeviceRow(string Name, bool Online, Geometry? Icon, string Status, bool Controllable = false, string Device = "")
 {
     public string Spoken => $"{Name}, {Status}";
 }
@@ -16,12 +16,16 @@ record DeviceRow(string Name, bool Online, Geometry? Icon, string Status, bool S
 sealed partial class DevicesPage : UserControl
 {
     readonly Node node;
+    readonly Screens screens;
 
-    public DevicesPage(Node node)
+    public DevicesPage(Node node, Screens screens)
     {
         InitializeComponent();
         this.node = node;
+        this.screens = screens;
         Update();
+        screens.Changed += Update;
+        DetachedFromVisualTree += (_, _) => screens.Changed -= Update;
     }
 
     public void Update()
@@ -30,14 +34,15 @@ sealed partial class DevicesPage : UserControl
         thisIcon.Data = Icon(Node.Kind, "");
         DeviceRow[] here = [new(node.Name ?? "", true, Icon(Node.Kind, ""), Words.Devices.ThisComputer)];
         devices.ItemsSource = here.Concat(node.Peers.Select(Row)).ToArray();
+        showing.IsVisible = screens.Watchers.Length > 0;
+        showingText.Text = Words.Share.ShowingComputer(string.Join(", ", screens.Watchers));
     }
 
     static DeviceRow Row(Peer peer)
     {
-        var sharing = peer.Online && peer.State?.Sharing == true;
         return new(peer.Shown, peer.Online, Icon(peer.State?.Kind ?? "", peer.OS),
             peer.Online ? Words.Devices.StatusOnline : Words.Devices.StatusOffline,
-            Sharing: sharing, SharingOff: peer.Online && peer.State != null && !sharing);
+            Controllable: peer.Online && peer.State != null, Device: peer.Name);
     }
 
     // Falls back to the device's system when it didn't say its kind.
@@ -99,4 +104,17 @@ sealed partial class DevicesPage : UserControl
             }
         }
     }
+
+    // Control opens the device's screen and takes control, which its person
+    // may refuse; the screen then stays open to watch.
+    void OnControl(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is DeviceRow row)
+        {
+            WatchWindow.ControlNext(row.Device);
+            _ = screens.Watch(row.Device);
+        }
+    }
+
+    void OnStopShowing(object? sender, RoutedEventArgs e) => _ = screens.StopShowing();
 }

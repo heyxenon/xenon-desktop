@@ -9,6 +9,6 @@ static class ScreenWindows
     public static void Attach(Screens screens)
     {
         screens.Opened += screen => new WatchWindow(screen).Show();
-        screens.Failed += why => Question.Ask(why, "Close");
+        screens.Failed += why => Notice.Show(GoJson.Say(why));
     }
 }

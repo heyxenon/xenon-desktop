@@ -6,7 +6,7 @@ static partial class Video
 {
     // x264 and libav's decoder come in GStreamer plugin sets not every
     // desktop installs.
-    const string missing = "Seeing screens needs GStreamer's H.264 plugins: gstreamer1.0-plugins-ugly and gstreamer1.0-libav.";
+    static string missing => Words.Watching.NeedsPlugins;
 
     static Video()
     {

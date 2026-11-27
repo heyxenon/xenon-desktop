@@ -10,12 +10,21 @@ sealed class Tray
     readonly TrayIcon icon;
     readonly NativeMenuItem status = new();
     readonly NativeMenuItem stop = new();
+    readonly NativeMenuItem showing = new() { IsEnabled = false };
+    readonly NativeMenuItem stopShowing = new(Words.Share.StopShowing);
+    readonly NativeMenuItem controlled = new() { IsEnabled = false };
+    readonly NativeMenuItem stopControl = new(Words.Common.Stop);
+    readonly Screens screens;
     readonly Dictionary<string, string> titles = []; // each chat's title, from Go's list
     string? answering; // the chat whose turn is running
 
-    public Tray(Node node, Action open, Action ask, Action newChat, Action quit)
+    public Tray(Node node, Screens screens, Action open, Action ask, Action newChat, Action quit)
     {
         this.node = node;
+        this.screens = screens;
+        // Who sees or controls this computer always shows, with the way to end it.
+        stopShowing.Click += (_, _) => _ = screens.StopShowing();
+        stopControl.Click += (_, _) => _ = screens.StopControl();
         var openItem = new NativeMenuItem(Words.App.Open);
         openItem.Click += (_, _) => open();
         var askItem = new NativeMenuItem(Words.Chat.AskLabel);
@@ -29,14 +38,27 @@ sealed class Tray
         icon = new TrayIcon
         {
             Icon = new WindowIcon(typeof(Tray).Assembly.GetManifestResourceStream("tray-icon.png")!),
-            Menu = [status, openItem, askItem, newChatItem, stop, new NativeMenuItemSeparator(), quitItem],
+            Menu = [status, showing, stopShowing, controlled, stopControl, openItem, askItem, newChatItem, stop, new NativeMenuItemSeparator(), quitItem],
         };
         icon.Clicked += (_, _) => open();
         TrayIcon.SetIcons(Application.Current!, [icon]);
         node.Changed += ShowStatus;
+        node.Changed += ShowScreen;
+        screens.Changed += ShowScreen;
         node.Chatted += OnChatted;
         ShowStatus();
         ShowStop();
+        ShowScreen();
+    }
+
+    // ShowScreen names the devices watching this screen, and the one
+    // controlling it; clicking either ends it.
+    void ShowScreen()
+    {
+        showing.IsVisible = stopShowing.IsVisible = screens.Watchers.Length > 0;
+        showing.Header = Words.Share.ShowingComputer(string.Join(", ", screens.Watchers));
+        controlled.IsVisible = stopControl.IsVisible = node.ControlledBy != null;
+        controlled.Header = Words.Control.ControlledBy(node.ControlledBy ?? "");
     }
 
     // Same order as Onboarding.ShowNetwork, so the tray and the window agree.

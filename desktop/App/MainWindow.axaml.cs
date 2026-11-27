@@ -11,14 +11,16 @@ namespace Xenon;
 sealed partial class MainWindow : Window
 {
     readonly Node node;
+    readonly Screens screens;
     ChatView? chat;
     bool listing; // set while the list is filled, so its selection isn't a pick
     Chat[] chats = [];
     readonly Onboarding onboarding = new();
     string? renaming; // the chat whose title is being edited
 
-    public MainWindow(Node node)
+    public MainWindow(Node node, Screens screens)
     {
+        this.screens = screens;
         InitializeComponent();
         Icon = new WindowIcon(typeof(MainWindow).Assembly.GetManifestResourceStream("app-icon-256.png")!);
         this.node = node;
@@ -69,7 +71,7 @@ sealed partial class MainWindow : Window
     // permissions, and signing in again is done.
     void OnOnboarded()
     {
-        intro.Content = Node.Welcomed ? null : new PermissionsPage(FinishFirstRun);
+        intro.Content = Node.Welcomed ? null : new PermissionsPage(screens, FinishFirstRun);
         ShowIntro();
     }
 
@@ -376,9 +378,9 @@ sealed partial class MainWindow : Window
         body.Content = page;
     }
 
-    void OnDevices(object? sender, RoutedEventArgs e) => ShowPage(new DevicesPage(node));
+    void OnDevices(object? sender, RoutedEventArgs e) => ShowPage(new DevicesPage(node, screens));
 
-    void OnPermissions(object? sender, RoutedEventArgs e) => ShowPage(new PermissionsPage());
+    void OnPermissions(object? sender, RoutedEventArgs e) => ShowPage(new PermissionsPage(screens));
 
     void OnNewChat(object? sender, RoutedEventArgs e) => NewChat();
 

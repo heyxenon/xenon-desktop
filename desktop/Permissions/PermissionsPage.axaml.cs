@@ -8,12 +8,14 @@ namespace Xenon;
 sealed partial class PermissionsPage : UserControl
 {
     readonly Action? onContinue;
+    readonly Screens screens;
 
     // With onContinue, the page is the first run's last step, which never
     // blocks: Continue is always there.
-    public PermissionsPage(Action? onContinue = null)
+    public PermissionsPage(Screens screens, Action? onContinue = null)
     {
         InitializeComponent();
+        this.screens = screens;
         this.onContinue = onContinue;
         if (onContinue != null)
         {
@@ -93,6 +95,7 @@ sealed partial class PermissionsPage : UserControl
         }
         inputRow.IsEnabled = false;
         await Input.Allowed();
+        screens.ShowPresses();
         inputRow.IsEnabled = true;
         await Check();
     }

@@ -1,0 +1,64 @@
+<!-- Another device's screen, edge to edge, with a bar of icons that fades:
+     whose screen it is, control, keyboard, full screen and close. -->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:design="clr-namespace:Xenon.Design"
+        x:Class="Xenon.WatchWindow"
+        Width="960" Height="600" Background="{DynamicResource Video}" Topmost="True">
+  <Window.Styles>
+    <Style Selector="Border#bar">
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="{StaticResource MotionSwap}" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Border#bar Button">
+      <Setter Property="Foreground" Value="{DynamicResource OnPill}" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="8" />
+    </Style>
+    <Style Selector="Border#bar Button PathIcon">
+      <Setter Property="Width" Value="18" />
+      <Setter Property="Height" Value="18" />
+    </Style>
+    <!-- Control is a toggle, in the accent while this computer controls the device. -->
+    <Style Selector="Border#bar Button.on">
+      <Setter Property="Background" Value="{DynamicResource Link}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnLink}" />
+    </Style>
+  </Window.Styles>
+
+  <Panel x:Name="area" Background="Transparent" Focusable="True">
+    <Image x:Name="picture" Stretch="Uniform" />
+    <!-- What the picture waits for, such as its person allowing it. -->
+    <TextBlock x:Name="note" Foreground="{DynamicResource OnPill}" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="480"
+               HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+    <!-- Why the picture stopped, over it dimmed. -->
+    <StackPanel x:Name="ended" Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="False">
+      <TextBlock x:Name="endedText" Foreground="{DynamicResource OnPill}" TextWrapping="Wrap" TextAlignment="Center"
+                 AutomationProperties.LiveSetting="Polite" />
+      <Button HorizontalAlignment="Center" Content="{x:Static design:Words+Common.Close}" Click="OnClose" />
+    </StackPanel>
+    <Border x:Name="bar" Background="{DynamicResource Pill}" CornerRadius="{StaticResource RadiusPanel}" Padding="12,6"
+            HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="16">
+      <StackPanel Orientation="Horizontal" Spacing="4">
+        <TextBlock x:Name="deviceName" Foreground="{DynamicResource OnPill}" FontSize="{StaticResource TextSizeCaption}"
+                   VerticalAlignment="Center" Margin="4,0,8,0" />
+        <Button x:Name="control" Click="OnControl">
+          <PathIcon Data="{StaticResource IconControl}" />
+        </Button>
+        <Button x:Name="keyboard" Click="OnKeyboard" IsVisible="False"
+                ToolTip.Tip="{x:Static design:Words+Watching.Keyboard}" AutomationProperties.Name="{x:Static design:Words+Watching.Keyboard}">
+          <PathIcon Data="{StaticResource IconKeyboard}" />
+        </Button>
+        <Button x:Name="fullScreen" Click="OnFullScreen">
+          <PathIcon x:Name="fullScreenIcon" />
+        </Button>
+        <Button Click="OnClose" ToolTip.Tip="{x:Static design:Words+Control.StopWatching}" AutomationProperties.Name="{x:Static design:Words+Control.StopWatching}">
+          <PathIcon Data="{StaticResource IconClose}" />
+        </Button>
+      </StackPanel>
+    </Border>
+  </Panel>
+</Window>
