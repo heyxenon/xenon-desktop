@@ -31,6 +31,19 @@ sealed class Node
     public event Action? Changed;
     public event Action<string, JsonElement>? Chatted;
 
+    // Screened comes with the events about sharing, watching and control,
+    // on the UI thread.
+    public event Action<string, JsonElement>? Screened;
+
+    // Sharing says the person lets their other devices see this screen;
+    // ControlledBy is the device pressing on it now, if any.
+    public bool Sharing { get; private set; }
+
+    public string? ControlledBy { get; private set; }
+
+    // Own is the part of this device's state the app shows.
+    record Own(bool Sharing, string? ControlledBy);
+
     public void Start()
     {
         var model = ModelPicker.Saved();
@@ -86,6 +99,21 @@ sealed class Node
             case "peers":
                 Peers = json.Deserialize<Peer[]>() ?? [];
                 break;
+            case "state":
+                var own = json.Deserialize<Own>(web);
+                Sharing = own?.Sharing == true;
+                ControlledBy = own?.ControlledBy is { Length: > 0 } by ? by : null;
+                break;
+            case "encode":
+            case "keyframe":
+            case "watchers":
+            case "unwatched":
+            case "watchOpened":
+            case "released":
+            case "controlAsked":
+            case "controlUnasked":
+                Screened?.Invoke(topic, json.RootElement.Clone());
+                return;
             case "removed":
                 Restart(); // signs in again
                 return;

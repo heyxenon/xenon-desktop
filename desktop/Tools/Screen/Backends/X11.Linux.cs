@@ -57,6 +57,16 @@ static partial class X11
     static nint display;
 
     // ActiveWindow is where the window manager's active window is, or null when there is none.
+    // Screen is the whole X screen, the root window's size.
+    public static Box Screen()
+    {
+        lock (turn)
+        {
+            XGetGeometry(Display(), XDefaultRootWindow(display), out _, out _, out _, out var width, out var height, out _, out _);
+            return new Box(0, 0, (int)width, (int)height);
+        }
+    }
+
     public static Box? ActiveWindow()
     {
         lock (turn)

@@ -9,13 +9,15 @@ namespace Xenon;
 sealed class MainWindow : Window
 {
     readonly Node node;
+    readonly Screens screens;
     readonly StackPanel status = new() { Spacing = 8, Margin = new Thickness(0, 0, 0, 16) };
     readonly ContentControl body = new();
     Chat? chat;
 
-    public MainWindow(Node node)
+    public MainWindow(Node node, Screens screens)
     {
         this.node = node;
+        this.screens = screens;
         Title = "xenon";
         Icon = new WindowIcon(typeof(MainWindow).Assembly.GetManifestResourceStream("app-icon-256.png")!);
         Width = 560;
@@ -27,6 +29,7 @@ sealed class MainWindow : Window
         Content = page;
         node.Started += OnStarted;
         node.Changed += Render;
+        screens.Changed += Render;
         node.Chatted += OnChatted;
         Xenon.Cursor.ActingChanged += Render;
         OnStarted();
@@ -48,6 +51,7 @@ sealed class MainWindow : Window
     {
         node.Started -= OnStarted;
         node.Changed -= Render;
+        screens.Changed -= Render;
         node.Chatted -= OnChatted;
         Xenon.Cursor.ActingChanged -= Render;
         base.OnClosed(e);
@@ -76,6 +80,43 @@ sealed class MainWindow : Window
     // FocusInput puts the keyboard focus in the chat's message box, when the chat is showing.
     public void FocusInput() => chat?.FocusInput();
 
+    // A peer, with a way to see its screen while it's online; one that
+    // doesn't share says so when it's tried.
+    Control PeerRow(Node.Peer peer)
+    {
+        var name = new TextBlock { Text = peer.Online ? $"{peer.Name} · online" : $"{peer.Name} · offline", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+        if (!peer.Online)
+        {
+            return name;
+        }
+        var see = new Button { Content = "See screen" };
+        see.Click += (_, _) => _ = screens.Watch(peer.Name);
+        return new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8, Children = { name, see } };
+    }
+
+    // RenderScreen shows the sharing setting, who watches this screen and
+    // who controls this computer, each with a way to end it.
+    void RenderScreen()
+    {
+        var share = new CheckBox { Content = "Show this screen to my devices", IsChecked = node.Sharing };
+        share.IsCheckedChanged += (_, _) => _ = screens.Share(share.IsChecked == true);
+        status.Children.Add(share);
+        if (screens.Watchers.Length > 0)
+        {
+            var stop = new Button { Content = "Stop showing" };
+            stop.Click += (_, _) => _ = screens.StopShowing();
+            status.Children.Add(new TextBlock { Text = $"Showing this computer on {string.Join(", ", screens.Watchers)}" });
+            status.Children.Add(stop);
+        }
+        if (node.ControlledBy is { } by)
+        {
+            var stop = new Button { Content = "Stop" };
+            stop.Click += (_, _) => _ = screens.StopControl();
+            status.Children.Add(new TextBlock { Text = $"Controlled by {by}" });
+            status.Children.Add(stop);
+        }
+    }
+
     // Render shows the node's state above the chat, why the xenon shortcut
     // doesn't work when it doesn't, and that xenon is acting where its cursor can't show.
     public void Render()
@@ -101,8 +142,9 @@ sealed class MainWindow : Window
             status.Children.Add(new TextBlock { Text = $"This is {node.Name}", FontSize = 20 });
             foreach (var peer in node.Peers)
             {
-                status.Children.Add(new TextBlock { Text = peer.Online ? $"{peer.Name} · online" : $"{peer.Name} · offline" });
+                status.Children.Add(PeerRow(peer));
             }
+            RenderScreen();
         }
         if (GlobalShortcut.Problem != null)
         {

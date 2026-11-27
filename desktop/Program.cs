@@ -25,6 +25,7 @@ sealed class App : Application
 {
     readonly Node node = new();
     MainWindow? window;
+    Screens? screens;
 
     public override void Initialize() => Styles.Add(new FluentTheme());
 
@@ -38,6 +39,8 @@ sealed class App : Application
             }
             node.Start();
             desktop.Exit += (_, _) => node.Stop();
+            screens = new Screens(node);
+            ShowScreens(screens);
             ShowTray(desktop);
             _ = Instance.Listen(Open);
             _ = StartGlobalShortcut();
@@ -49,12 +52,40 @@ sealed class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
+    // ShowScreens opens a watch window for each screen watched, asks the
+    // person before a device controls this computer or sees its screen, and
+    // says why this screen can't be shared.
+    static void ShowScreens(Screens screens)
+    {
+        var asking = new Dictionary<string, Window>();
+        screens.Opened += screen => new WatchWindow(screen).Show();
+        screens.ControlAsked += async device =>
+        {
+            var (answer, question) = Question.Ask($"{device} wants to control this computer. It can move the pointer, click and type here.", "Don't allow", $"Always allow {device}", "Allow");
+            asking[device] = question;
+            var chosen = await answer;
+            if (asking.Remove(device))
+            {
+                await screens.Answer(device, allow: chosen > 0, always: chosen == 1);
+            }
+        };
+        screens.ControlUnasked += device =>
+        {
+            if (asking.Remove(device, out var question))
+            {
+                question.Close();
+            }
+        };
+        screens.Failed += why => Question.Ask(why, "Close");
+        Tools.AllowScreen = async () => await Question.Ask("Show this computer's screen on your other devices?", "Don't allow", "Allow").Answer == 1;
+    }
+
     // Open brings xenon's window to the front, ready to type a message.
     void Open()
     {
         if (window == null)
         {
-            window = new MainWindow(node);
+            window = new MainWindow(node, screens!);
             // Closing it only hides it, but a window closed from outside
             // xenon can't be shown again, so the next open makes a new one.
             window.Closed += (_, _) => window = null;

@@ -42,18 +42,27 @@ static class Tools
     public static IEnumerable<string> Names => all.Keys;
 
     // Answer runs the call from a "tool" event and returns what Call("result") takes.
+    // AllowScreen asks the person whether this screen may be shown on their
+    // other devices; the app sets it.
+    public static Func<Task<bool>>? AllowScreen { get; set; }
+
     public static async Task<string> Answer(JsonElement call)
     {
         var id = call.GetProperty("id").GetString();
         try
         {
             var name = call.GetProperty("name").GetString()!;
-            // Go asks "allow", e.g. for {"access": "files"}, before it reads or
-            // writes the person's files. Windows and Linux ask no permission
-            // for that, so the answer is always yes. It isn't a tool in Names,
-            // since Go only accepts names its catalogue has.
+            // Go asks "allow" before it reads or writes the person's files,
+            // which Windows and Linux allow, or before it shows this screen
+            // on another device, which the person answers. It isn't a tool in
+            // Names, since Go only accepts names its catalogue has.
             if (name == "allow")
             {
+                var screen = call.GetProperty("arguments").GetProperty("access").GetString() == "screen";
+                if (screen && AllowScreen != null && !await AllowScreen())
+                {
+                    return JsonSerializer.Serialize(new { id, error = "The person didn't allow it." }, json);
+                }
                 return JsonSerializer.Serialize(new { id, result = new { } }, json);
             }
             var tool = all[name];
