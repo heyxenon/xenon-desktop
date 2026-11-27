@@ -23,12 +23,6 @@ sealed partial class Screens
     // Changed comes when the watchers change.
     public event Action? Changed;
 
-    // ControlAsked asks the person whether a device may control this
-    // computer; ControlUnasked takes that question down.
-    public event Action<string>? ControlAsked;
-
-    public event Action<string>? ControlUnasked;
-
     // Opened comes with each screen this computer starts watching.
     public event Action<Watched>? Opened;
 
@@ -61,16 +55,11 @@ sealed partial class Screens
     // the person allows input.
     public void ShowPresses() => attached?.SetPresses(CanPress);
 
-    public Task<string?> Share(bool on) => Call("share", new { on });
-
     public Task<string?> StopShowing() => Call("stopShowing", new { });
 
     public Task<string?> StopControl() => Call("stopControl", new { });
 
-    // Answer is the person's answer to ControlAsked.
-    public Task<string?> Answer(string device, bool allow, bool always) => Call("allowControl", new { device, allow, always });
-
-    // Watch opens a device's screen, which shows once it shares.
+    // Watch opens a device's screen, which shows once its first frame comes.
     public async Task Watch(string device)
     {
         if (Open(device, control: false) is not { } screen)
@@ -145,12 +134,6 @@ sealed partial class Screens
                 break;
             case "released":
                 Find(body.GetProperty("target").GetString()!)?.OnReleased();
-                break;
-            case "controlAsked":
-                ControlAsked?.Invoke(body.GetProperty("device").GetString()!);
-                break;
-            case "controlUnasked":
-                ControlUnasked?.Invoke(body.GetProperty("device").GetString()!);
                 break;
         }
     }
