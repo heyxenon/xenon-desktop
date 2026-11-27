@@ -35,14 +35,11 @@ sealed class Node
     // on the UI thread.
     public event Action<string, JsonElement>? Screened;
 
-    // Sharing says the person lets their other devices see this screen;
-    // ControlledBy is the device pressing on it now, if any.
-    public bool Sharing { get; private set; }
-
+    // ControlledBy is the device pressing on this computer now, if any.
     public string? ControlledBy { get; private set; }
 
     // Own is the part of this device's state the app shows.
-    record Own(bool Sharing, string? ControlledBy);
+    record Own(string? ControlledBy);
 
     public void Start()
     {
@@ -101,7 +98,6 @@ sealed class Node
                 break;
             case "state":
                 var own = json.Deserialize<Own>(web);
-                Sharing = own?.Sharing == true;
                 ControlledBy = own?.ControlledBy is { Length: > 0 } by ? by : null;
                 break;
             case "encode":
@@ -110,8 +106,6 @@ sealed class Node
             case "unwatched":
             case "watchOpened":
             case "released":
-            case "controlAsked":
-            case "controlUnasked":
                 Screened?.Invoke(topic, json.RootElement.Clone());
                 return;
             case "removed":

@@ -5,9 +5,10 @@ using Avalonia.Media;
 
 namespace Xenon;
 
-// Question asks the person something in a small window over everything, such
-// as whether a device may control this computer. The first answer has the
-// focus and is the safe one, so Enter and Esc never give anything away.
+// Question tells the person something in a small window over everything,
+// such as why this screen can't be shared, with the answers to close it. The
+// first answer has the focus and is the safe one, so Enter and Esc never give
+// anything away.
 sealed class Question : Window
 {
     readonly TaskCompletionSource<int> answered = new();

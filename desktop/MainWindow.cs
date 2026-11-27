@@ -94,13 +94,10 @@ sealed class MainWindow : Window
         return new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8, Children = { name, see } };
     }
 
-    // RenderScreen shows the sharing setting, who watches this screen and
-    // who controls this computer, each with a way to end it.
+    // RenderScreen shows who watches this screen and who controls this
+    // computer, each with a way to end it.
     void RenderScreen()
     {
-        var share = new CheckBox { Content = "Show this screen to my devices", IsChecked = node.Sharing };
-        share.IsCheckedChanged += (_, _) => _ = screens.Share(share.IsChecked == true);
-        status.Children.Add(share);
         if (screens.Watchers.Length > 0)
         {
             var stop = new Button { Content = "Stop showing" };
