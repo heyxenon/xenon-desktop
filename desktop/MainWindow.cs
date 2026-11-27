@@ -1,5 +1,7 @@
+using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Media;
 
 namespace Xenon;
 
@@ -24,7 +26,7 @@ sealed class MainWindow : Window
         Content = page;
         node.Started += OnStarted;
         node.Changed += Render;
-        node.Chatted += (topic, json) => chat?.OnEvent(topic, json);
+        node.Chatted += OnChatted;
         OnStarted();
         Render();
     }
@@ -38,6 +40,17 @@ sealed class MainWindow : Window
         }
         base.OnClosing(e);
     }
+
+    // A window closed for good, as from outside xenon, stops following the node.
+    protected override void OnClosed(EventArgs e)
+    {
+        node.Started -= OnStarted;
+        node.Changed -= Render;
+        node.Chatted -= OnChatted;
+        base.OnClosed(e);
+    }
+
+    void OnChatted(string topic, JsonElement json) => chat?.OnEvent(topic, json);
 
     void OnStarted()
     {
@@ -57,7 +70,12 @@ sealed class MainWindow : Window
         }
     }
 
-    void Render()
+    // FocusInput puts the keyboard focus in the chat's message box, when the chat is showing.
+    public void FocusInput() => chat?.FocusInput();
+
+    // Render shows the node's state above the chat, and why the xenon
+    // shortcut doesn't work, when it doesn't.
+    public void Render()
     {
         status.Children.Clear();
         if (node.Error != null)
@@ -82,6 +100,10 @@ sealed class MainWindow : Window
             {
                 status.Children.Add(new TextBlock { Text = peer.Online ? $"{peer.Name} · online" : $"{peer.Name} · offline" });
             }
+        }
+        if (GlobalShortcut.Problem != null)
+        {
+            status.Children.Add(new TextBlock { Text = GlobalShortcut.Problem, TextWrapping = TextWrapping.Wrap });
         }
     }
 }

@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Themes.Fluent;
+using Avalonia.Threading;
 
 namespace Xenon;
 
@@ -39,6 +40,7 @@ sealed class App : Application
             desktop.Exit += (_, _) => node.Stop();
             ShowTray(desktop);
             _ = Instance.Listen(Open);
+            _ = StartGlobalShortcut();
             if (desktop.Args?.Contains(Startup.Background) != true)
             {
                 Open();
@@ -47,11 +49,32 @@ sealed class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
+    // Open brings xenon's window to the front, ready to type a message.
     void Open()
     {
-        window ??= new MainWindow(node);
+        if (window == null)
+        {
+            window = new MainWindow(node);
+            // Closing it only hides it, but a window closed from outside
+            // xenon can't be shown again, so the next open makes a new one.
+            window.Closed += (_, _) => window = null;
+        }
+        if (window.WindowState == WindowState.Minimized)
+        {
+            window.WindowState = WindowState.Normal;
+        }
         window.Show();
         window.Activate();
+        window.FocusInput();
+    }
+
+    // StartGlobalShortcut opens xenon each time the person presses the xenon
+    // shortcut, from any app. Once xenon knows whether the keys reach it, the
+    // window says why they don't, if they don't.
+    async Task StartGlobalShortcut()
+    {
+        await GlobalShortcut.Start(() => Dispatcher.UIThread.Post(Open));
+        window?.Render();
     }
 
     void ShowTray(IClassicDesktopStyleApplicationLifetime desktop)
