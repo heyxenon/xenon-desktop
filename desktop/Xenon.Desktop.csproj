@@ -15,9 +15,14 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Using Include="Xenon.Design" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
     <PackageReference Include="Devlooped.CredentialManager" Version="2.7.0" />
+    <PackageReference Include="Markdig" Version="1.6.0" />
     <PackageReference Include="SharpHook" Version="8.0.3" />
     <PackageReference Include="MessageFormat" Version="8.0.0" />
   </ItemGroup>

@@ -1,0 +1,136 @@
+<!-- Fluent in xenon's shared look (Design/Look.axaml), following the
+     system's light or dark mode. -->
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Xenon.App"
+             RequestedThemeVariant="Default">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="/Design/Look.axaml" />
+        <ResourceInclude Source="/Design/Icons.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <!-- Fluent's own keys, pointed at xenon's roles so selections,
+           placeholders, focused fields and ink primary buttons match; each
+           mode needs its own copy. -->
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <StaticResource x:Key="SystemControlHighlightListAccentLowBrush" ResourceKey="Selection" />
+          <StaticResource x:Key="SystemControlHighlightListAccentMediumBrush" ResourceKey="Selection" />
+          <StaticResource x:Key="SystemControlHighlightListAccentHighBrush" ResourceKey="Selection" />
+          <StaticResource x:Key="ComboBoxItemBackgroundSelected" ResourceKey="Selection" />
+          <StaticResource x:Key="ComboBoxItemBackgroundSelectedPointerOver" ResourceKey="Selection" />
+          <StaticResource x:Key="ComboBoxItemBackgroundSelectedPressed" ResourceKey="Selection" />
+          <StaticResource x:Key="ComboBoxDropDownBackground" ResourceKey="Card" />
+          <StaticResource x:Key="TextControlSelectionHighlightColor" ResourceKey="Selection" />
+          <StaticResource x:Key="TextControlBorderBrushFocused" ResourceKey="Focus" />
+          <StaticResource x:Key="TextControlPlaceholderForeground" ResourceKey="Quiet" />
+          <StaticResource x:Key="TextControlPlaceholderForegroundPointerOver" ResourceKey="Quiet" />
+          <StaticResource x:Key="TextControlPlaceholderForegroundFocused" ResourceKey="Quiet" />
+          <StaticResource x:Key="ComboBoxPlaceHolderForeground" ResourceKey="Quiet" />
+          <StaticResource x:Key="AccentButtonBackground" ResourceKey="Strong" />
+          <StaticResource x:Key="AccentButtonBackgroundPointerOver" ResourceKey="StrongHover" />
+          <StaticResource x:Key="AccentButtonBackgroundPressed" ResourceKey="StrongHover" />
+          <StaticResource x:Key="AccentButtonForeground" ResourceKey="OnStrong" />
+          <StaticResource x:Key="AccentButtonForegroundPointerOver" ResourceKey="OnStrong" />
+          <StaticResource x:Key="AccentButtonForegroundPressed" ResourceKey="OnStrong" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <StaticResource x:Key="SystemControlHighlightListAccentLowBrush" ResourceKey="Selection" />
+          <StaticResource x:Key="SystemControlHighlightListAccentMediumBrush" ResourceKey="Selection" />
+          <StaticResource x:Key="SystemControlHighlightListAccentHighBrush" ResourceKey="Selection" />
+          <StaticResource x:Key="ComboBoxItemBackgroundSelected" ResourceKey="Selection" />
+          <StaticResource x:Key="ComboBoxItemBackgroundSelectedPointerOver" ResourceKey="Selection" />
+          <StaticResource x:Key="ComboBoxItemBackgroundSelectedPressed" ResourceKey="Selection" />
+          <StaticResource x:Key="ComboBoxDropDownBackground" ResourceKey="Card" />
+          <StaticResource x:Key="TextControlSelectionHighlightColor" ResourceKey="Selection" />
+          <StaticResource x:Key="TextControlBorderBrushFocused" ResourceKey="Focus" />
+          <StaticResource x:Key="TextControlPlaceholderForeground" ResourceKey="Quiet" />
+          <StaticResource x:Key="TextControlPlaceholderForegroundPointerOver" ResourceKey="Quiet" />
+          <StaticResource x:Key="TextControlPlaceholderForegroundFocused" ResourceKey="Quiet" />
+          <StaticResource x:Key="ComboBoxPlaceHolderForeground" ResourceKey="Quiet" />
+          <StaticResource x:Key="AccentButtonBackground" ResourceKey="Strong" />
+          <StaticResource x:Key="AccentButtonBackgroundPointerOver" ResourceKey="StrongHover" />
+          <StaticResource x:Key="AccentButtonBackgroundPressed" ResourceKey="StrongHover" />
+          <StaticResource x:Key="AccentButtonForeground" ResourceKey="OnStrong" />
+          <StaticResource x:Key="AccentButtonForegroundPointerOver" ResourceKey="OnStrong" />
+          <StaticResource x:Key="AccentButtonForegroundPressed" ResourceKey="OnStrong" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+
+      <StaticResource x:Key="ControlCornerRadius" ResourceKey="RadiusControl" />
+      <StaticResource x:Key="ControlContentThemeFontSize" ResourceKey="TextSizeBody" />
+      <CornerRadius x:Key="OverlayCornerRadius">8</CornerRadius>
+      <!-- Placeholders as clear as captions. -->
+      <x:Double x:Key="TextControlPlaceholderOpacity">1</x:Double>
+      <!-- Speech bubbles keep the corner nearest the speaker square. -->
+      <CornerRadius x:Key="BubbleCornerRadius">20,20,4,20</CornerRadius>
+    </ResourceDictionary>
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme />
+
+    <!-- Windows and popups show xenon's font. -->
+    <Style Selector=":is(TopLevel)">
+      <Setter Property="FontFamily" Value="{StaticResource Font}" />
+    </Style>
+
+    <Style Selector="Window">
+      <Setter Property="Background" Value="{DynamicResource Canvas}" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    </Style>
+
+    <Style Selector="TextBlock.caption">
+      <Setter Property="FontSize" Value="{StaticResource TextSizeCaption}" />
+      <Setter Property="Foreground" Value="{DynamicResource Quiet}" />
+    </Style>
+    <Style Selector="TextBlock.quiet">
+      <Setter Property="FontSize" Value="{StaticResource TextSizeQuiet}" />
+      <Setter Property="Foreground" Value="{DynamicResource Quiet}" />
+    </Style>
+    <Style Selector=":is(TextBlock).chat">
+      <Setter Property="FontSize" Value="{StaticResource TextSizeChat}" />
+      <Setter Property="LineHeight" Value="26" />
+    </Style>
+    <Style Selector="TextBox.chat">
+      <Setter Property="FontSize" Value="{StaticResource TextSizeChat}" />
+    </Style>
+    <Style Selector="TextBlock.title">
+      <Setter Property="FontSize" Value="{StaticResource TextSizeTitle}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="AutomationProperties.HeadingLevel" Value="1" />
+    </Style>
+    <Style Selector="TextBlock.display">
+      <Setter Property="FontSize" Value="{StaticResource TextSizeDisplay}" />
+    </Style>
+    <!-- Screen readers announce an error as it appears. -->
+    <Style Selector="TextBlock.fail">
+      <Setter Property="Foreground" Value="{DynamicResource Fail}" />
+      <Setter Property="AutomationProperties.LiveSetting" Value="Polite" />
+    </Style>
+
+    <!-- Screen readers would otherwise call a dropdown's list "Popup". -->
+    <Style Selector="ComboBox /template/ Popup">
+      <Setter Property="AutomationProperties.Name" Value="{Binding $parent[ComboBox].(AutomationProperties.Name)}" />
+    </Style>
+
+    <!-- A quiet choice that reads as text, such as Later. -->
+    <Style Selector="Button.text">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource Quiet}" />
+    </Style>
+
+    <Style Selector="Button.danger">
+      <Setter Property="Foreground" Value="{DynamicResource Fail}" />
+    </Style>
+
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource Card}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Rule}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="{StaticResource RadiusCard}" />
+      <Setter Property="Padding" Value="16" />
+    </Style>
+  </Application.Styles>
+</Application>

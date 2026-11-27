@@ -1,0 +1,22 @@
+<!-- The mark drawing itself while xenon starts, over the first screen. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:design="clr-namespace:Xenon.Design"
+             x:Class="Xenon.Splash"
+             IsVisible="False" IsHitTestVisible="False"
+             AutomationProperties.Name="{x:Static design:Words+App.Name}">
+  <Panel>
+    <Border x:Name="backdrop" Background="{DynamicResource Canvas}" />
+    <!-- The same paths as Mark.axaml; the answer wave runs right to left,
+         so both draw from their own end and meet in the middle. -->
+    <Viewbox x:Name="mark" Width="{StaticResource SizeSplashMark}" Height="{StaticResource SizeSplashMark}" HorizontalAlignment="Center" VerticalAlignment="Center">
+      <Canvas Width="240" Height="240">
+        <Ellipse x:Name="glow" Fill="{DynamicResource MarkGlow}" Opacity="0" />
+        <Path x:Name="voice" Stroke="{DynamicResource MarkBlue}" StrokeThickness="18" StrokeLineCap="Round"
+              Data="M24 120h14c40 0 46-100 82 0s42 0 82 0h14" />
+        <Path x:Name="answer" Stroke="{DynamicResource MarkInk}" StrokeThickness="18" StrokeLineCap="Round"
+              Data="M216 120H202C162 120 156 20 120 120C84 220 78 120 38 120H24" />
+      </Canvas>
+    </Viewbox>
+  </Panel>
+</UserControl>

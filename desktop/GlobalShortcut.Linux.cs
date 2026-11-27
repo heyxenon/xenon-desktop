@@ -10,11 +10,6 @@ static partial class GlobalShortcut
 {
     // The portal knows the shortcut by this id, and shows its description.
     const string id = "open-xenon";
-    const string description = "Open xenon";
-
-    const string notAllowed = "The desktop didn't allow the xenon shortcut.";
-    const string unsupported = "This desktop doesn't let apps have a shortcut of their own. "
-        + "To open xenon from anywhere, add a shortcut that runs xenon in the desktop's keyboard settings.";
 
     // Take ends with a problem, or null, once the portal or the X server has answered.
     static async Task<string?> Take(Action pressed)
@@ -29,11 +24,11 @@ static partial class GlobalShortcut
         catch (Exception e) when (e is UnauthorizedAccessException or TimeoutException)
         {
             // The person said no in the desktop's dialog, or never answered it.
-            return notAllowed;
+            return Words.Shortcut.NotAllowed;
         }
         if (Portal.OnWayland)
         {
-            return unsupported;
+            return Words.Shortcut.Unsupported;
         }
         return GrabFromX11(pressed);
     }
@@ -73,7 +68,7 @@ static partial class GlobalShortcut
     static async Task BindShortcut(DBusConnection bus, Action pressed)
     {
         var portal = new DBus.GlobalShortcuts(bus, Portal.Name, Portal.Path);
-        var created = await Portal.Request(bus, notAllowed, token => portal.CreateSessionAsync(new()
+        var created = await Portal.Request(bus, Words.Shortcut.NotAllowed, token => portal.CreateSessionAsync(new()
         {
             ["handle_token"] = token,
             ["session_handle_token"] = token,
@@ -91,11 +86,11 @@ static partial class GlobalShortcut
 
         var shortcut = (id, new Dictionary<string, VariantValue>
         {
-            ["description"] = description,
+            ["description"] = Words.App.Open,
             // Written as the XDG shortcuts specification writes keys.
             ["preferred_trigger"] = "ALT+SHIFT+space",
         });
-        await Portal.Request(bus, notAllowed, token => portal.BindShortcutsAsync(session, [shortcut], "", new()
+        await Portal.Request(bus, Words.Shortcut.NotAllowed, token => portal.BindShortcutsAsync(session, [shortcut], "", new()
         {
             ["handle_token"] = token,
         }));
@@ -107,12 +102,12 @@ static partial class GlobalShortcut
     {
         try
         {
-            return X11.GrabShortcut(pressed) ? null : taken;
+            return X11.GrabShortcut(pressed) ? null : Words.Shortcut.Taken;
         }
         catch (InvalidOperationException)
         {
             // There is no X server either.
-            return unsupported;
+            return Words.Shortcut.Unsupported;
         }
     }
 }

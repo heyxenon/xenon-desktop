@@ -3,14 +3,24 @@ using Avalonia.Threading;
 
 namespace Xenon;
 
+// State is null while the device is offline.
+record Peer(string Name, bool Online, string OS, PeerState? State)
+{
+    // The device's own label when it has one, else its network name.
+    public string Shown => State?.Label is { Length: > 0 } label ? label : Name;
+
+    public string UseAiOn => Words.Start.UseAiOn(Shown);
+
+    public string AnswersWith => Words.Devices.AnswersWith(State?.Model ?? "");
+}
+
+// Model is the ID of the model the device answers with, or "" with none.
+record PeerState(string Label, string Kind, bool Sharing, string? Model);
+
 // Node is this computer on the network. It runs xenon and answers tool calls
 // for as long as the app runs, with or without a window.
 sealed class Node
 {
-    public record Peer(string Name, bool Online);
-
-    static readonly JsonSerializerOptions web = new(JsonSerializerDefaults.Web);
-
     public static readonly string Home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create), "Xenon");
 
     // Network is the folder Go keeps the network in; its files, the ones
@@ -19,14 +29,34 @@ sealed class Node
     public static readonly string Files = Path.Combine(Network, "xenon");
 
     public Bind? Xenon { get; private set; }
-    public bool HasModel { get; private set; }
+    // Model is the model Go started with.
+    public ModelPicker.Choice? Model { get; private set; }
+
+    // Status is what Go says about who answers, such as "Nothing answers
+    // yet.", or null when all is well.
+    public string? Status { get; private set; }
+    public bool HasModel => Model != null;
+
+    static readonly string welcomedFile = Path.Combine(Home, "welcomed");
+
+    // Welcomed says whether this device has been through the first run.
+    public static bool Welcomed => File.Exists(welcomedFile);
+
+    public static void SetWelcomed()
+    {
+        Directory.CreateDirectory(Home);
+        File.WriteAllText(welcomedFile, "");
+    }
     public string? Error { get; private set; }
     public string? Link { get; private set; }
     public string? Name { get; private set; }
     public Peer[] Peers { get; private set; } = [];
 
-    // Started is raised with each new Bind, Changed when the state above changes,
-    // and Chatted with the "step" and "done" events.
+    // A computer with its own battery counts as a laptop.
+    public static string Kind => DeviceState.HasBattery() ? "laptop" : "desktop";
+
+    // Started comes with each new Bind, Changed with each state change, and
+    // Chatted with each chat event, all on the UI thread.
     public event Action? Started;
     public event Action? Changed;
     public event Action<string, JsonElement>? Chatted;
@@ -41,40 +71,63 @@ sealed class Node
     // Own is the part of this device's state the app shows.
     record Own(string? ControlledBy);
 
+    // Start starts Go off the UI thread, so the window can draw meanwhile.
     public void Start()
     {
+        Error = null;
         var model = ModelPicker.Saved();
-        Bind joining;
-        try
-        {
-            joining = new Bind(Settings(model), (topic, body) => Dispatcher.UIThread.Post(() => OnEvent(topic, body)));
-        }
-        catch (InvalidOperationException e)
-        {
-            Fail(e.Message);
-            return;
-        }
-        Xenon = joining;
-        HasModel = model != null;
-        Started?.Invoke();
         Task.Run(() =>
         {
+            Bind joining;
+            try
+            {
+                joining = new Bind(Settings(model), (topic, body) => Dispatcher.UIThread.Post(() => OnEvent(topic, body)));
+            }
+            catch (InvalidOperationException e)
+            {
+                Dispatcher.UIThread.Post(() => Fail(GoJson.Say(e.Message)));
+                return;
+            }
+            // Ahead of the events Go sent while starting, which need the Bind.
+            Dispatcher.UIThread.Post(() => OnStarted(joining, model), DispatcherPriority.Send);
             try
             {
                 joining.Start();
             }
             catch (InvalidOperationException e)
             {
-                Dispatcher.UIThread.Post(() => Fail(e.Message));
+                Dispatcher.UIThread.Post(() => Fail(GoJson.Say(e.Message)));
             }
         });
+    }
+
+    void OnStarted(Bind started, ModelPicker.Choice? model)
+    {
+        Xenon = started;
+        Model = model;
+        Started?.Invoke();
         Changed?.Invoke();
     }
 
-    // Restart restarts xenon so it picks up a new model.
+    // UseModel switches who answers without restarting xenon; a running turn
+    // finishes on the model it started with. Go's reason comes back as the
+    // exception's message when it refuses the model.
+    public async Task UseModel(ModelPicker.Choice? model)
+    {
+        if (Xenon is not { } xenon)
+        {
+            return;
+        }
+        await Task.Run(() => xenon.Call<JsonElement>("model", (object?)model ?? new { }));
+        Model = model;
+        Changed?.Invoke();
+    }
+
+    // Restart starts xenon again, to sign in again.
     public void Restart()
     {
         Name = null;
+        Link = null;
         Xenon?.Stop();
         Start();
     }
@@ -94,10 +147,13 @@ sealed class Node
                 Name = json.RootElement.GetProperty("Name").GetString();
                 break;
             case "peers":
-                Peers = json.Deserialize<Peer[]>() ?? [];
+                Peers = json.Deserialize<Peer[]>(GoJson.Options) ?? [];
+                break;
+            case "status":
+                Status = json.RootElement.TryGetProperty("word", out _) ? GoJson.Say(json.RootElement) : null;
                 break;
             case "state":
-                var own = json.Deserialize<Own>(web);
+                var own = json.Deserialize<Own>(GoJson.Options);
                 ControlledBy = own?.ControlledBy is { Length: > 0 } by ? by : null;
                 break;
             case "encode":
@@ -111,8 +167,11 @@ sealed class Node
             case "removed":
                 Restart(); // signs in again
                 return;
+            case "chats":
+            case "history":
             case "step":
-            case "done":
+            case "turn":
+            case "queue":
                 Chatted?.Invoke(topic, json.RootElement);
                 return;
             case "tool":
@@ -139,13 +198,12 @@ sealed class Node
         ["dir"] = Network,
         ["hostname"] = Environment.MachineName.ToLowerInvariant(),
         ["label"] = Environment.MachineName,
-        // A computer with a battery of its own is a laptop.
-        ["kind"] = DeviceState.HasBattery() ? "laptop" : "desktop",
+        ["kind"] = Kind,
         ["platform"] = OperatingSystem.IsWindows() ? "windows" : "linux",
         ["zone"] = Zone(),
         ["model"] = model,
         ["tools"] = Tools.Names,
-    }, web);
+    }, GoJson.Options);
 
     // Zone returns the local time zone's IANA name, which is what Go expects.
     static string Zone()

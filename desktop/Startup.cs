@@ -4,26 +4,51 @@ using Microsoft.Win32;
 
 namespace Xenon;
 
-// Startup starts xenon in the background when the person signs in.
+// Starts xenon in the background at sign-in, so other devices can reach it.
 static class Startup
 {
     public const string Background = "--background";
 
-    public static void Enable()
-    {
-        var command = $"\"{Environment.ProcessPath}\" {Background}";
 #if WINDOWS
-        using var run = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run");
-        run.SetValue("xenon", command);
-#else
-        var autostart = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "autostart");
-        Directory.CreateDirectory(autostart);
-        File.WriteAllText(Path.Combine(autostart, "xenon.desktop"), $"[Desktop Entry]\nType=Application\nName=xenon\nIcon=xenon\nExec={command}\n");
-        InstallIcon();
-#endif
+    const string runKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+
+    public static bool Enabled
+    {
+        get
+        {
+            using var run = Registry.CurrentUser.OpenSubKey(runKey);
+            return run?.GetValue("xenon") != null;
+        }
     }
 
-#if !WINDOWS
+    public static void Enable()
+    {
+        using var run = Registry.CurrentUser.CreateSubKey(runKey);
+        run.SetValue("xenon", $"\"{Environment.ProcessPath}\" {Background}");
+    }
+
+    public static void Disable()
+    {
+        using var run = Registry.CurrentUser.OpenSubKey(runKey, writable: true);
+        run?.DeleteValue("xenon", throwOnMissingValue: false);
+    }
+#else
+    // DoNotVerify, since without it a missing config folder gives "" and a
+    // path relative to wherever xenon started.
+    static readonly string entry = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "autostart", "xenon.desktop");
+
+    public static bool Enabled => File.Exists(entry);
+
+    public static void Enable()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(entry)!);
+        File.WriteAllText(entry, $"[Desktop Entry]\nType=Application\nName=xenon\nIcon=xenon\nExec=\"{Environment.ProcessPath}\" {Background}\n");
+        InstallIcon();
+    }
+
+    public static void Disable() => File.Delete(entry);
+
     // InstallIcon puts xenon's icon where desktop files find it by name.
     static void InstallIcon()
     {
