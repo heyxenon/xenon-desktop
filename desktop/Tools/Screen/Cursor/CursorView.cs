@@ -36,6 +36,9 @@ sealed class CursorView : Control
 
     public bool ReduceMotion { get; set; }
 
+    // Blends is false where nothing see-through can show, which leaves out the halo and the glow.
+    public bool Blends { get; set; } = true;
+
     public bool Showing => fadeAt is { } fading && Now < fading + CursorLook.FadeOut;
 
     public Point? Dot => Showing ? DotAt(Now) : null;
@@ -54,7 +57,7 @@ sealed class CursorView : Control
         var length = TimeSpan.Zero;
         if (from != null && !ReduceMotion)
         {
-            length = GlideTime(from.Value, spot);
+            length = CursorLook.GlideTime(Point.Distance(from.Value, spot));
         }
         glide = new Glide(from ?? spot, spot, now, length);
         effect = null;
@@ -104,17 +107,6 @@ sealed class CursorView : Control
         return glide?.At(now);
     }
 
-    static TimeSpan GlideTime(Point from, Point to)
-    {
-        var distance = Point.Distance(from, to);
-        if (distance < 1)
-        {
-            return TimeSpan.Zero;
-        }
-        var glide = CursorLook.ShortestGlide + TimeSpan.FromMilliseconds(distance * CursorLook.GlideMillisecondsPerUnit);
-        return glide < CursorLook.LongestGlide ? glide : CursorLook.LongestGlide;
-    }
-
     public override void Render(DrawingContext context)
     {
         if (!Showing)
@@ -125,7 +117,7 @@ sealed class CursorView : Control
         var fading = Fading(now);
         using (context.PushOpacity(FadingIn(now - frameShownAt) * fading))
         {
-            DrawFrame(context, new Rect(Bounds.Size));
+            DrawFrame(context, new Rect(Bounds.Size), Blends);
         }
         if (effect != null && now >= effect.Start)
         {
@@ -138,7 +130,10 @@ sealed class CursorView : Control
         {
             using (context.PushOpacity(FadingIn(now - dotShownAt) * fading))
             {
-                DrawHalo(context, dot);
+                if (Blends)
+                {
+                    DrawHalo(context, dot);
+                }
                 DrawDot(context, dot, CursorLook.DotRadius);
             }
         }
@@ -156,16 +151,22 @@ sealed class CursorView : Control
 
     static double FadingIn(TimeSpan shown) => Math.Clamp(shown / CursorLook.Appear, 0, 1);
 
-    static void DrawFrame(DrawingContext context, Rect screen)
+    static void DrawFrame(DrawingContext context, Rect screen, bool glows)
     {
         var line = new Pen(new SolidColorBrush(CursorLook.Accent, CursorLook.FrameOpacity), CursorLook.FrameWidth);
+        var edges = new RoundedRect(screen.Deflate(CursorLook.FrameWidth / 2));
+        if (!glows)
+        {
+            context.DrawRectangle(null, line, edges);
+            return;
+        }
         var glow = new BoxShadow
         {
             IsInset = true,
             Blur = CursorLook.GlowDepth,
             Color = WithOpacity(CursorLook.Accent, CursorLook.GlowOpacity),
         };
-        context.DrawRectangle(null, line, new RoundedRect(screen.Deflate(CursorLook.FrameWidth / 2)), new BoxShadows(glow));
+        context.DrawRectangle(null, line, edges, new BoxShadows(glow));
     }
 
     static void DrawHalo(DrawingContext context, Point dot)

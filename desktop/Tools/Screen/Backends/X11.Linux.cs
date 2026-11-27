@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using Avalonia;
 using SkiaSharp;
 
 namespace Xenon;
@@ -36,10 +37,16 @@ static partial class X11
     const int grabModeAsync = 1;
     const int keyPress = 2;
     const byte badAccess = 10;
-    // An input shape set to no rectangles takes no clicks.
+    // An input shape set to no rectangles takes no clicks, and a bounding shape so set shows nothing.
     const nuint overrideRedirectBit = 1 << 9;
     const string shapeLibrary = "libXext.so.6";
+    const int shapeBounding = 0;
     const int shapeInput = 2;
+    // A window or visual made as its parent's: XCreateWindow's CopyFromParent.
+    const int copyFromParent = 0;
+    const uint inputOutput = 1;
+    // The shaped cursor's pixels are 32 bits each, which a 24-bit screen takes.
+    const int trueColourDepth = 24;
     const int shapeSet = 0;
     const int unsorted = 0;
 
@@ -252,6 +259,81 @@ static partial class X11
         }
     }
 
+    // CanShape says whether the screen takes the shaped cursor's pixels as they are.
+    public static bool CanShape()
+    {
+        lock (turn)
+        {
+            return XDefaultDepth(Display(), XDefaultScreen(display)) == trueColourDepth;
+        }
+    }
+
+    // MakeShapedOverlay makes a click-through window over every screen that
+    // shows nothing until ShowShaped cuts it to shape. With no background, the
+    // parts it uncovers show the screen as it was rather than a colour.
+    public static nuint MakeShapedOverlay()
+    {
+        nuint window;
+        lock (turn)
+        {
+            var root = XDefaultRootWindow(Display());
+            XGetGeometry(display, root, out _, out _, out _, out var width, out var height, out _, out _);
+            var attributes = new XSetWindowAttributes();
+            window = XCreateWindow(display, root, 0, 0, width, height, 0, copyFromParent, inputOutput, copyFromParent, 0, ref attributes);
+            XShapeCombineRectangles(display, window, shapeBounding, 0, 0, 0, 0, shapeSet, unsorted);
+        }
+        MakeOverlay(window);
+        return window;
+    }
+
+    public static void MapRaised(nuint window)
+    {
+        lock (turn)
+        {
+            XMapRaised(Display(), window);
+            XFlush(display);
+        }
+    }
+
+    public static void Unmap(nuint window)
+    {
+        lock (turn)
+        {
+            XUnmapWindow(Display(), window);
+            XFlush(display);
+        }
+    }
+
+    // ShowShaped cuts the window to parts of a picture placed at on the
+    // screen, then fills those parts from the picture, whose pixels are blue,
+    // green, red and a spare byte, as a 24-bit screen takes them.
+    public static unsafe void ShowShaped(nuint window, PixelPoint at, byte[] picture, int width, int height, List<PixelRect> parts)
+    {
+        lock (turn)
+        {
+            var shape = new XRectangle[parts.Count];
+            for (var i = 0; i < parts.Count; i++)
+            {
+                shape[i] = new XRectangle((short)parts[i].X, (short)parts[i].Y, (ushort)parts[i].Width, (ushort)parts[i].Height);
+            }
+            fixed (XRectangle* rectangles = shape)
+            fixed (byte* data = picture)
+            {
+                XShapeCombineRectangles(Display(), window, shapeBounding, at.X, at.Y, (nint)rectangles, shape.Length, shapeSet, unsorted);
+                var screen = XDefaultScreen(display);
+                var image = XCreateImage(display, XDefaultVisual(display, screen), trueColourDepth, zPixmap, 0, (nint)data, (uint)width, (uint)height, 32, width * 4);
+                var pen = XDefaultGC(display, screen);
+                foreach (var part in parts)
+                {
+                    XPutImage(display, window, pen, image, part.X, part.Y, at.X + part.X, at.Y + part.Y, (uint)part.Width, (uint)part.Height);
+                }
+                // XFree frees the image's description only; the pixels stay the caller's.
+                XFree(image);
+                XFlush(display);
+            }
+        }
+    }
+
     // ActiveWindowId reads the root window's _NET_ACTIVE_WINDOW, or 0 when it isn't set.
     static nuint ActiveWindowId(nuint root) => WindowIds(root, "_NET_ACTIVE_WINDOW").FirstOrDefault();
 
@@ -370,6 +452,9 @@ static partial class X11
         public nuint Cursor;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    record struct XRectangle(short X, short Y, ushort Width, ushort Height);
+
     // XEvent is a 192-byte union whose first field is the event's type.
     [StructLayout(LayoutKind.Sequential, Size = 192)]
     struct XEvent
@@ -474,4 +559,34 @@ static partial class X11
     [LibraryImport(shapeLibrary)]
     private static partial void XShapeCombineRectangles(nint display, nuint window, int kind, int x, int y,
         nint rectangles, int count, int operation, int ordering);
+
+    [LibraryImport(library)]
+    private static partial nuint XCreateWindow(nint display, nuint parent, int x, int y, uint width, uint height, uint border,
+        int depth, uint kind, nint visual, nuint mask, ref XSetWindowAttributes attributes);
+
+    [LibraryImport(library)]
+    private static partial int XMapRaised(nint display, nuint window);
+
+    [LibraryImport(library)]
+    private static partial int XUnmapWindow(nint display, nuint window);
+
+    [LibraryImport(library)]
+    private static partial int XDefaultScreen(nint display);
+
+    [LibraryImport(library)]
+    private static partial int XDefaultDepth(nint display, int screen);
+
+    [LibraryImport(library)]
+    private static partial nint XDefaultVisual(nint display, int screen);
+
+    [LibraryImport(library)]
+    private static partial nint XDefaultGC(nint display, int screen);
+
+    [LibraryImport(library)]
+    private static partial nint XCreateImage(nint display, nint visual, uint depth, int format, int offset, nint data,
+        uint width, uint height, int pad, int bytesPerLine);
+
+    [LibraryImport(library)]
+    private static partial int XPutImage(nint display, nuint drawable, nint gc, nint image, int fromX, int fromY,
+        int toX, int toY, uint width, uint height);
 }

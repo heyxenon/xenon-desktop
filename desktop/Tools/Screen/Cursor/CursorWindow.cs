@@ -65,11 +65,8 @@ sealed partial class CursorWindow : Window
     // Appear shows the window on top and redraws it every frame until the cursor has faded.
     public void Appear()
     {
-        if (!IsVisible)
-        {
-            Show();
-        }
-        Raise();
+        View.Blends = SeeThrough;
+        Present();
         if (!animating)
         {
             animating = true;
@@ -79,13 +76,13 @@ sealed partial class CursorWindow : Window
 
     void NextFrame(TimeSpan _)
     {
-        View.InvalidateVisual();
-        if (View.Showing)
+        if (!View.Showing)
         {
-            RequestAnimationFrame(NextFrame);
+            animating = false;
+            Vanish();
             return;
         }
-        animating = false;
-        Hide();
+        Redraw();
+        RequestAnimationFrame(NextFrame);
     }
 }

@@ -28,8 +28,19 @@ partial class CursorWindow
         PInvoke.SetWindowDisplayAffinity(window, WINDOW_DISPLAY_AFFINITY.WDA_EXCLUDEFROMCAPTURE);
     }
 
-    // Topmost already keeps the window on top.
-    void Raise()
+    // Windows always blends see-through windows.
+    public bool CanDraw => true;
+
+    // Topmost keeps the window on top once it shows.
+    public void Present()
     {
+        if (!IsVisible)
+        {
+            Show();
+        }
     }
+
+    void Redraw() => View.InvalidateVisual();
+
+    public void Vanish() => Hide();
 }

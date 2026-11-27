@@ -68,4 +68,15 @@ static class CursorLook
 
     public static readonly TimeSpan Idle = TimeSpan.FromMilliseconds(1000);
     public static readonly TimeSpan FadeOut = TimeSpan.FromMilliseconds(380);
+
+    // GlideTime is how long a glide over distance takes; less than a unit away, there's nothing to glide.
+    public static TimeSpan GlideTime(double distance)
+    {
+        if (distance < 1)
+        {
+            return TimeSpan.Zero;
+        }
+        var glide = ShortestGlide + TimeSpan.FromMilliseconds(distance * GlideMillisecondsPerUnit);
+        return glide < LongestGlide ? glide : LongestGlide;
+    }
 }

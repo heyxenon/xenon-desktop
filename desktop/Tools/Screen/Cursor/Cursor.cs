@@ -6,8 +6,9 @@ namespace Xenon;
 // Cursor shows the person where xenon acts: each screen tool calls it once, in screen pixels, before it acts.
 static class Cursor
 {
-    // A compositor redraws within a frame or two of the cursor hiding.
-    // ponytail: a fixed wait; a compositor that lags longer leaves the cursor in the picture.
+    // What was under the cursor is drawn again by the compositor or, without
+    // one, by the windows beneath, and neither says when it's done.
+    // ponytail: a fixed wait; a redraw that lags longer leaves the cursor in the picture.
     static readonly TimeSpan redrawn = TimeSpan.FromMilliseconds(50);
 
     // Like every Avalonia window, it is only touched on the UI thread.
@@ -74,7 +75,7 @@ static class Cursor
             return null;
         }
         window ??= new CursorWindow();
-        if (!window.SeeThrough)
+        if (!window.CanDraw)
         {
             return null;
         }
@@ -103,11 +104,11 @@ static class Cursor
 
     static bool HideForCapture()
     {
-        if (window == null || !window.IsVisible)
+        if (window == null || !window.View.Showing)
         {
             return false;
         }
-        window.Hide();
+        window.Vanish();
         return true;
     }
 
@@ -115,7 +116,7 @@ static class Cursor
     {
         if (window != null && window.View.Showing)
         {
-            window.Appear();
+            window.Present();
         }
     }
 }
