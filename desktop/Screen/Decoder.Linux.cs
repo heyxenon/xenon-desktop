@@ -12,7 +12,7 @@ static partial class Video
         {
             pipeline = (Gst.Bin)Gst.Functions.ParseLaunch(
                 "appsrc name=frames is-live=true format=time caps=video/x-h264,stream-format=byte-stream,alignment=au ! " +
-                "h264parse ! avdec_h264 ! videoconvert ! video/x-raw,format=BGRA ! appsink name=pictures sync=false max-buffers=2 drop=true");
+                "avdec_h264 ! videoconvert ! video/x-raw,format=BGRA ! appsink name=pictures sync=false max-buffers=2 drop=true");
             frames = (GstApp.AppSrc)pipeline.GetByName("frames")!;
             pipeline.SetState(Gst.State.Playing);
             var pictures = (GstApp.AppSink)pipeline.GetByName("pictures")!;
