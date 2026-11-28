@@ -19,7 +19,10 @@ sealed partial class ModelPage : UserControl
         this.onContinue = onContinue;
         onboarding.IsVisible = onContinue != null;
         another.Content = new AnotherDevice(node);
+        // Hooked up after loading, as the tab strip reports its first selection before the panels exist.
         tabs.SelectedIndex = node.Model?.ThinkOn == null ? 0 : 1;
+        tabs.SelectionChanged += (_, _) => ShowTab();
+        ShowTab();
         Show();
         node.Changed += Show;
         DetachedFromVisualTree += (_, _) => node.Changed -= Show;
@@ -27,7 +30,7 @@ sealed partial class ModelPage : UserControl
         _ = node.ListSources();
     }
 
-    void OnTab(object? sender, SelectionChangedEventArgs e)
+    void ShowTab()
     {
         here.IsVisible = tabs.SelectedIndex == 0;
         another.IsVisible = !here.IsVisible;
