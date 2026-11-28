@@ -2,7 +2,6 @@ using System.ComponentModel;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Gdi;
-using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace Xenon;
 
@@ -11,8 +10,7 @@ static partial class Video
     // ScreenGrab copies the primary screen, scaled to fit, into pixels of its own.
     sealed unsafe class ScreenGrab : IDisposable
     {
-        readonly int screenWidth = PInvoke.GetSystemMetrics(SYSTEM_METRICS_INDEX.SM_CXSCREEN);
-        readonly int screenHeight = PInvoke.GetSystemMetrics(SYSTEM_METRICS_INDEX.SM_CYSCREEN);
+        readonly Box primary = Screens.Primary();
         readonly HDC screen;
         readonly HDC memory;
         readonly HBITMAP bitmap;
@@ -26,7 +24,7 @@ static partial class Video
 
         public ScreenGrab(int? size)
         {
-            (Width, Height) = Fit(screenWidth, screenHeight, size);
+            (Width, Height) = Fit(primary.Width, primary.Height, size);
             try
             {
                 screen = PInvoke.GetDC(HWND.Null);
@@ -67,13 +65,13 @@ static partial class Video
         {
             // The secure desktop, as UAC and the lock screen show, can't be
             // copied, so the last picture stands until it goes.
-            if (Width == screenWidth && Height == screenHeight)
+            if (Width == primary.Width && Height == primary.Height)
             {
                 PInvoke.BitBlt(memory, 0, 0, Width, Height, screen, 0, 0, ROP_CODE.SRCCOPY);
             }
             else
             {
-                PInvoke.StretchBlt(memory, 0, 0, Width, Height, screen, 0, 0, screenWidth, screenHeight, ROP_CODE.SRCCOPY);
+                PInvoke.StretchBlt(memory, 0, 0, Width, Height, screen, 0, 0, primary.Width, primary.Height, ROP_CODE.SRCCOPY);
             }
             // GDI may batch drawing; the pixels are only there once it's flushed.
             PInvoke.GdiFlush();
