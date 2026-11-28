@@ -6,13 +6,6 @@ using Avalonia.Media;
 
 namespace Xenon;
 
-// Controllable says the device runs xenon and is online, so it can be
-// watched and controlled; Device is the network's name for it.
-record DeviceRow(string Name, bool Online, Geometry? Icon, string Status, bool Controllable = false, string Device = "")
-{
-    public string Spoken => $"{Name}, {Status}";
-}
-
 sealed partial class DevicesPage : UserControl
 {
     readonly Node node;
@@ -32,17 +25,34 @@ sealed partial class DevicesPage : UserControl
     {
         thisDevice.Text = Words.Devices.This(node.Name ?? "");
         thisIcon.Data = Icon(Node.Kind, "");
-        DeviceRow[] here = [new(node.Name ?? "", true, Icon(Node.Kind, ""), Words.Devices.ThisComputer)];
-        devices.ItemsSource = here.Concat(node.Peers.Select(Row)).ToArray();
+        devices.Children.Clear();
+        foreach (var peer in node.Peers)
+        {
+            devices.Children.Add(Row(peer));
+        }
+        alone.IsVisible = node.Peers.Length == 0;
         showing.IsVisible = screens.Watchers.Length > 0;
         showingText.Text = Words.Share.ShowingComputer(string.Join(", ", screens.Watchers));
     }
 
-    static DeviceRow Row(Peer peer)
+    // A device online running xenon can be controlled, which its person may
+    // refuse; the screen then stays open to watch.
+    ChoiceRow Row(Peer peer)
     {
-        return new(peer.Shown, peer.Online, Icon(peer.State?.Kind ?? "", peer.OS),
-            peer.Online ? Words.Devices.StatusOnline : Words.Devices.StatusOffline,
-            Controllable: peer.Online && peer.State != null, Device: peer.Name);
+        var status = peer.Online ? Words.Devices.StatusOnline : Words.Devices.StatusOffline;
+        var row = new ChoiceRow(peer.Shown, status, ChoiceMark.None, Icon(peer.State?.Kind ?? "", peer.OS), peer.Online)
+        {
+            IsEnabled = peer.Online && peer.State != null,
+        };
+        ToolTip.SetTip(row, Words.Control.Take);
+        row.Click += (_, _) => Control(peer.Name);
+        return row;
+    }
+
+    void Control(string device)
+    {
+        WatchWindow.ControlNext(device);
+        _ = screens.Watch(device);
     }
 
     // Falls back to the device's system when it didn't say its kind.
@@ -102,17 +112,6 @@ sealed partial class DevicesPage : UserControl
             {
                 await Leave(owner, anyway: true);
             }
-        }
-    }
-
-    // Control opens the device's screen and takes control, which its person
-    // may refuse; the screen then stays open to watch.
-    void OnControl(object? sender, RoutedEventArgs e)
-    {
-        if ((sender as Control)?.DataContext is DeviceRow row)
-        {
-            WatchWindow.ControlNext(row.Device);
-            _ = screens.Watch(row.Device);
         }
     }
 
