@@ -35,16 +35,17 @@ sealed partial class DevicesPage : UserControl
         showingText.Text = Words.Share.ShowingComputer(string.Join(", ", screens.Watchers));
     }
 
-    // A device online running xenon can be controlled, which its person may
-    // refuse; the screen then stays open to watch. The others are only listed.
+    // A device online that shows its screen opens here, controlled when
+    // something can press on it. The others are only listed.
     ChoiceRow Row(Peer peer)
     {
         var status = peer.Online ? Words.Devices.StatusOnline : Words.Devices.StatusOffline;
         var row = new ChoiceRow(peer.Shown, status, ChoiceMark.None, Icon(peer.State?.Kind ?? "", peer.OS), peer.Online);
-        if (peer.Online && peer.State != null)
+        if (peer.Online && peer.ShowsScreen)
         {
-            ToolTip.SetTip(row, Words.Control.Take);
-            row.Click += (_, _) => Control(peer.Name);
+            var control = node.CanPress(peer.Name);
+            ToolTip.SetTip(row, control ? Words.Control.Take : Words.Control.Watch);
+            row.Click += (_, _) => Open(peer.Name, control);
         }
         else
         {
@@ -53,9 +54,12 @@ sealed partial class DevicesPage : UserControl
         return row;
     }
 
-    void Control(string device)
+    void Open(string device, bool control)
     {
-        WatchWindow.ControlNext(device);
+        if (control)
+        {
+            WatchWindow.ControlNext(device);
+        }
         _ = screens.Watch(device);
     }
 

@@ -23,14 +23,19 @@ sealed partial class WatchWindow : Window
     static readonly TimeSpan giveUp = TimeSpan.FromMinutes(2);
     // Moves go at most 60 a second.
     static readonly TimeSpan moveGap = TimeSpan.FromMilliseconds(16);
+    // The window has no frame, so a drag this close to its side resizes it.
+    const double grip = 6;
 
     readonly Watched screen;
+    readonly Node node;
     readonly DispatcherTimer barTimer = new() { Interval = barTime };
     readonly DispatcherTimer asking = new() { Interval = askingAfter };
     readonly DispatcherTimer notShared = new() { Interval = giveUp };
     WriteableBitmap? bitmap;
     bool controlling;
     bool over; // the watch ended
+    bool askedToShare; // the picture waits for its person to share it
+    string? controlWord; // taking control, or why it was refused
     DateTime lastMove;
 
     // The devices whose screen opens next with control, as the person asked.
@@ -42,10 +47,11 @@ sealed partial class WatchWindow : Window
     // ControlNext makes the device's screen take control as it opens.
     public static void ControlNext(string device) => controlNext.Add(device);
 
-    public WatchWindow(Watched screen)
+    public WatchWindow(Watched screen, Node node)
     {
         InitializeComponent();
         this.screen = screen;
+        this.node = node;
         Title = Words.Watching.Screen(Device);
         screen.Pictured += picture => Dispatcher.UIThread.Post(() => Show(picture));
         screen.Ended += why => End(why != null ? GoJson.Say(why) : Words.Watching.Ended(Device));
@@ -55,7 +61,8 @@ sealed partial class WatchWindow : Window
         asking.Tick += (_, _) =>
         {
             asking.Stop();
-            note.Text = Words.Watching.AskingShare(Device);
+            askedToShare = true;
+            ShowNote();
         };
         notShared.Tick += async (_, _) =>
         {
@@ -122,7 +129,8 @@ sealed partial class WatchWindow : Window
         {
             asking.Stop();
             notShared.Stop();
-            note.Text = "";
+            askedToShare = false;
+            ShowNote();
             ShowControl();
         }
         if (bitmap == null && WindowState == WindowState.Normal)
@@ -141,6 +149,9 @@ sealed partial class WatchWindow : Window
         picture.InvalidateVisual();
     }
 
+    // ShowNote says what control is doing, or else that the picture waits to be shared.
+    void ShowNote() => note.Text = controlWord ?? (askedToShare ? Words.Watching.AskingShare(Device) : "");
+
     void ShowBar()
     {
         bar.Opacity = 1;
@@ -148,11 +159,13 @@ sealed partial class WatchWindow : Window
         barTimer.Start();
     }
 
-    // ShowControl shows the bar's state: the name, control on or off, the
-    // keyboard while controlling, and full screen's way in or out.
+    // ShowControl shows the bar's state: the name, control on or off when
+    // something can press on the device, the keyboard while controlling, and
+    // full screen's way in or out.
     void ShowControl()
     {
         deviceName.Text = Device;
+        control.IsVisible = controlling || node.CanPress(Device);
         control.Classes.Set("on", controlling);
         SetWord(control, controlling ? Words.Watching.StopControlling : Words.Watching.TakeControl);
         keyboard.IsVisible = controlling;
@@ -186,11 +199,13 @@ sealed partial class WatchWindow : Window
 
     async Task TakeControl()
     {
-        note.Text = Words.Watching.TakingControl(Device);
+        controlWord = Words.Watching.TakingControl(Device);
+        ShowNote();
         var why = await screen.TakeControl();
         controlling = why == null;
         ShowControl();
-        note.Text = why != null ? GoJson.Say(why) : "";
+        controlWord = why != null ? GoJson.Say(why) : null;
+        ShowNote();
         area.Focus();
     }
 
@@ -231,6 +246,7 @@ sealed partial class WatchWindow : Window
     void OnPointerMoved(object? sender, PointerEventArgs e)
     {
         ShowBar();
+        area.Cursor = Edge(e) is { } edge ? edgeCursors[edge] : null;
         if (controlling && DateTime.Now - lastMove >= moveGap)
         {
             lastMove = DateTime.Now;
@@ -238,19 +254,63 @@ sealed partial class WatchWindow : Window
         }
     }
 
-    // While only watching, dragging the picture moves the window; while
-    // controlling, presses go to the device.
+    // Dragging the window's side resizes it. Otherwise, while controlling,
+    // presses go to the device; while only watching, dragging moves the window.
     void OnPointer(object? sender, PointerEventArgs e)
     {
-        if (controlling)
+        var drag = e is PointerPressedEventArgs pressed && pressed.GetCurrentPoint(this).Properties.IsLeftButtonPressed && WindowState == WindowState.Normal ? pressed : null;
+        if (drag != null && Edge(e) is { } edge)
+        {
+            BeginResizeDrag(edge, drag);
+        }
+        else if (controlling)
         {
             Mouse(e, 0);
         }
-        else if (e is PointerPressedEventArgs pressed && pressed.GetCurrentPoint(this).Properties.IsLeftButtonPressed && WindowState == WindowState.Normal)
+        else if (drag != null)
         {
-            BeginMoveDrag(pressed);
+            BeginMoveDrag(drag);
         }
     }
+
+    // Edge is the side or corner of the window the pointer is at, or null
+    // away from them or in full screen.
+    WindowEdge? Edge(PointerEventArgs e)
+    {
+        if (WindowState != WindowState.Normal)
+        {
+            return null;
+        }
+        var at = e.GetPosition(this);
+        var west = at.X < grip;
+        var east = at.X > Bounds.Width - grip;
+        var north = at.Y < grip;
+        var south = at.Y > Bounds.Height - grip;
+        return (north, south, west, east) switch
+        {
+            (true, _, true, _) => WindowEdge.NorthWest,
+            (true, _, _, true) => WindowEdge.NorthEast,
+            (_, true, true, _) => WindowEdge.SouthWest,
+            (_, true, _, true) => WindowEdge.SouthEast,
+            (true, _, _, _) => WindowEdge.North,
+            (_, true, _, _) => WindowEdge.South,
+            (_, _, true, _) => WindowEdge.West,
+            (_, _, _, true) => WindowEdge.East,
+            _ => null,
+        };
+    }
+
+    static readonly Dictionary<WindowEdge, Avalonia.Input.Cursor> edgeCursors = new()
+    {
+        [WindowEdge.NorthWest] = new(StandardCursorType.TopLeftCorner),
+        [WindowEdge.NorthEast] = new(StandardCursorType.TopRightCorner),
+        [WindowEdge.SouthWest] = new(StandardCursorType.BottomLeftCorner),
+        [WindowEdge.SouthEast] = new(StandardCursorType.BottomRightCorner),
+        [WindowEdge.North] = new(StandardCursorType.TopSide),
+        [WindowEdge.South] = new(StandardCursorType.BottomSide),
+        [WindowEdge.West] = new(StandardCursorType.LeftSide),
+        [WindowEdge.East] = new(StandardCursorType.RightSide),
+    };
 
     // 30% of the screen's width, no taller than 60% of it, in the picture's
     // shape: where the person last left this device's window, else in the

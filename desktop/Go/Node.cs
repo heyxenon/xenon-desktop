@@ -8,11 +8,15 @@ record Peer(string Name, bool Online, string OS, PeerState? State)
 {
     // The device's own label when it has one, else its network name.
     public string Shown => State?.Label is { Length: > 0 } label ? label : Name;
+
+    // ShowsScreen says xenon there can share its screen: an iPhone once its person starts it there.
+    public bool ShowsScreen => State?.Platform is "android" or "ios" or "macos" or "windows" or "linux";
 }
 
 // Model is the ID of the model the device answers with, or "" with none;
-// Presses says it can press on itself now, so it can be controlled.
-record PeerState(string Label, string Kind, string? Model, bool Presses = false);
+// Presses says it can press on itself now, so it can be controlled;
+// BuddyFor are the devices it presses on as their Bluetooth keyboard.
+record PeerState(string Label, string Kind, string? Model, string Platform = "", bool Presses = false, string[]? BuddyFor = null);
 
 // Node is this computer on the network. It runs xenon and answers tool calls
 // for as long as the app runs, with or without a window.
@@ -48,6 +52,12 @@ sealed class Node
     public string? Link { get; private set; }
     public string? Name { get; private set; }
     public Peer[] Peers { get; private set; } = [];
+
+    // CanPress says something can press on device now, so it can be
+    // controlled: device itself, or an online device paired with it as its keyboard.
+    public bool CanPress(string device) =>
+        Peers.Any(peer => peer.Online && peer.Name == device && peer.State?.Presses == true) ||
+        Peers.Any(peer => peer.Online && peer.State?.BuddyFor?.Contains(device) == true);
 
     // Sources are the ways this computer can answer, as Go's "sources" says.
     public Source[] Sources { get; private set; } = [];

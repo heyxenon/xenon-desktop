@@ -37,7 +37,7 @@ sealed partial class App : Application
             node.Start();
             desktop.Exit += (_, _) => node.Stop();
             screens = new Screens(node);
-            screens.Opened += screen => new WatchWindow(screen).Show();
+            screens.Opened += screen => new WatchWindow(screen, node).Show();
             // The tray icon and the node's events keep the Tray alive.
             new Tray(node, screens, Open, () => Ask(), NewChat, () => desktop.Shutdown());
             _ = Instance.Listen(Open);

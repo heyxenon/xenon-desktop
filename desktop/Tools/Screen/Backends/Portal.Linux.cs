@@ -23,7 +23,8 @@ static class Portal
     // Response signal from a request object. That object's path is made from
     // xenon's bus name and the token, so xenon watches it before asking. When
     // the person says no, it throws with refused, which tells them what to do.
-    public static async Task<Dictionary<string, VariantValue>> Request(DBusConnection bus, string refused, Func<string, Task<ObjectPath>> ask)
+    // Cancelled or out of time, it closes the request, and so the desktop's dialog.
+    public static async Task<Dictionary<string, VariantValue>> Request(DBusConnection bus, string refused, Func<string, Task<ObjectPath>> ask, CancellationToken cancel = default)
     {
         var token = $"xenon{Interlocked.Increment(ref requests)}";
         var sender = bus.UniqueName!.TrimStart(':').Replace('.', '_');
@@ -31,7 +32,17 @@ static class Portal
         var answer = new TaskCompletionSource<(uint Response, Dictionary<string, VariantValue> Results)>(TaskCreationOptions.RunContinuationsAsynchronously);
         using var watching = await request.WatchResponseAsync(response => answer.TrySetResult(response), emitOnCapturedContext: false);
         await ask(token);
-        var (code, results) = await answer.Task.WaitAsync(answerLimit);
+        uint code;
+        Dictionary<string, VariantValue> results;
+        try
+        {
+            (code, results) = await answer.Task.WaitAsync(answerLimit, cancel);
+        }
+        catch (Exception gaveUp) when (gaveUp is OperationCanceledException or TimeoutException)
+        {
+            await request.CloseAsync();
+            throw;
+        }
         // 0 is success; 1 is the person saying no, and 2 is any other end.
         if (code != 0)
         {

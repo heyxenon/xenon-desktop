@@ -14,6 +14,7 @@ sealed partial class Screens
     IEncoder? encoder;
     EncoderSettings? encoding;
     EncodeNews? lastNews; // Go's latest "encode"
+    CancellationTokenSource wanting = new(); // cancelled once Go stops asking for frames
     Bind? attached;
 
     // Watchers are the devices watching this screen now.
@@ -145,6 +146,8 @@ sealed partial class Screens
         lastNews = news;
         if (!news.On)
         {
+            wanting.Cancel();
+            wanting = new();
             encoder?.Dispose();
             (encoder, encoding) = (null, null);
             return;
@@ -159,7 +162,7 @@ sealed partial class Screens
         encoder?.Dispose();
         try
         {
-            var started = await Video.Encode(wanted, (frame, micros) => attached?.ShareFrame(frame, micros));
+            var started = await Video.Encode(wanted, (frame, micros) => attached?.ShareFrame(frame, micros), wanting.Token);
             // Go may have said more while Wayland asked the person to share.
             if (!ReferenceEquals(news, lastNews))
             {
@@ -170,6 +173,12 @@ sealed partial class Screens
             encoding = wanted;
             Problem = null;
             Changed?.Invoke();
+            // On Wayland the portal session the person allowed for the picture lets input in too.
+            ShowPresses();
+        }
+        catch (OperationCanceledException)
+        {
+            // Go stopped asking for frames while Wayland asked the person to share.
         }
         catch (Exception failure) when (failure is InvalidOperationException or PlatformNotSupportedException or System.Runtime.InteropServices.COMException)
         {

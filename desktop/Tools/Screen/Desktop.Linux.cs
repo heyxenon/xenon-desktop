@@ -344,7 +344,7 @@ static class Desktop
     {
         if (Portal.OnWayland)
         {
-            return await FromStream(ScreenStream.Area);
+            return await FromStream(() => ScreenStream.Area());
         }
         return X11.ActiveWindow() ?? throw new InvalidOperationException(Elements.NoWindow);
     }
@@ -354,7 +354,7 @@ static class Desktop
     {
         if (Portal.OnWayland)
         {
-            return await FromStream(ScreenStream.Picture);
+            return await FromStream(() => ScreenStream.Picture());
         }
         var box = await Box();
         return await Cursor.OutOfSight(() => X11.Capture(box));

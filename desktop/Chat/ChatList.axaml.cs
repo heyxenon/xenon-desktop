@@ -19,7 +19,7 @@ sealed partial class ChatList : UserControl
     // Picked is raised once the picked chat is open.
     public event Action? Picked;
 
-    // OpenDeleted is raised when the open chat was deleted.
+    // OpenDeleted is raised when the open chat was deleted, here or on another device.
     public event Action? OpenDeleted;
 
     public ChatList(Node node, Func<ChatView?> open)
@@ -44,11 +44,17 @@ sealed partial class ChatList : UserControl
 
     public void List(Chat[] listed)
     {
+        var openId = open()?.Id;
+        var deleted = chats.Any(chat => chat.Id == openId) && !listed.Any(chat => chat.Id == openId);
         chats = listed;
         open()?.KeepTurns(chats);
         none.Text = Words.Chat.None;
         none.IsVisible = chats.Length == 0;
         Refresh();
+        if (deleted)
+        {
+            OpenDeleted?.Invoke();
+        }
     }
 
     // Rebuilding the rows would drop a title being typed, so they wait for it.
@@ -217,10 +223,6 @@ sealed partial class ChatList : UserControl
         try
         {
             await Task.Run(() => xenon.Call<JsonElement>("delete", new { chat = deleted.Id }));
-            if (open()?.Id == deleted.Id)
-            {
-                OpenDeleted?.Invoke();
-            }
         }
         catch (InvalidOperationException failure)
         {
