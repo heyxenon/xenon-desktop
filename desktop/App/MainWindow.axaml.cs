@@ -28,6 +28,7 @@ sealed partial class MainWindow : Window
         node.Started += OnStarted;
         node.Changed += OnChanged;
         node.Chatted += OnChatted;
+        screens.Changed += ShowScreenProblem;
         // Only while xenon is starting; a window opened later shows at once.
         if (node.Xenon == null)
         {
@@ -36,6 +37,7 @@ sealed partial class MainWindow : Window
         OnStarted();
         OnChanged();
         ShowShortcutProblem();
+        ShowScreenProblem();
         version.Text = Words.App.Version(typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "");
     }
 
@@ -117,6 +119,7 @@ sealed partial class MainWindow : Window
         node.Started -= OnStarted;
         node.Changed -= OnChanged;
         node.Chatted -= OnChatted;
+        screens.Changed -= ShowScreenProblem;
         base.OnClosed(e);
     }
 
@@ -124,6 +127,12 @@ sealed partial class MainWindow : Window
     {
         shortcutProblem.Text = GlobalShortcut.Problem;
         shortcutProblem.IsVisible = GlobalShortcut.Problem != null;
+    }
+
+    void ShowScreenProblem()
+    {
+        screenProblem.Text = screens.Problem;
+        screenProblem.IsVisible = screens.Problem != null;
     }
 
     // Keeps the open chat across a new Bind, as after the model changes.

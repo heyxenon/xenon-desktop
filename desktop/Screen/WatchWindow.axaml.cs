@@ -184,14 +184,13 @@ sealed partial class WatchWindow : Window
         await TakeControl();
     }
 
-    // The other device asks its person first, so taking control can wait on them.
     async Task TakeControl()
     {
-        note.Text = Words.Watching.Asking(Device);
-        var refused = await screen.TakeControl();
-        controlling = refused == null;
+        note.Text = Words.Watching.TakingControl(Device);
+        var why = await screen.TakeControl();
+        controlling = why == null;
         ShowControl();
-        note.Text = refused != null ? GoJson.Say(refused) : "";
+        note.Text = why != null ? GoJson.Say(why) : "";
         area.Focus();
     }
 

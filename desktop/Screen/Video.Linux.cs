@@ -25,7 +25,7 @@ static partial class Video
         var (source, screen) = await Source();
         var (width, height) = Fit(screen.Width, screen.Height, settings.Size);
         var pipeline = (Gst.Bin)Gst.Functions.ParseLaunch(
-            $"{source} ! videoconvert ! videoscale ! video/x-raw,format=I420,width={width},height={height},framerate=30/1 ! " +
+            $"{source} ! videorate ! videoconvert ! videoscale ! video/x-raw,format=I420,width={width},height={height},framerate=30/1 ! " +
             $"x264enc name=encoder tune=zerolatency speed-preset=ultrafast key-int-max=60 bitrate={settings.Bitrate / 1000} ! " +
             "video/x-h264,stream-format=byte-stream,alignment=au,profile=constrained-baseline ! appsink name=frames sync=false");
         return new GstEncoder(pipeline, frame);
@@ -44,7 +44,8 @@ static partial class Video
             (await session.ScreenCast.OpenPipeWireRemoteAsync(session.Path, []), session.Stream));
         var fd = (int)connection.DangerousGetHandle();
         connection.SetHandleAsInvalid();
-        return ($"pipewiresrc fd={fd} path={stream} do-timestamp=true", screen);
+        // It sends frames only as the screen changes, so a new watcher would wait without the repeats.
+        return ($"pipewiresrc fd={fd} path={stream} do-timestamp=true keepalive-time=100", screen);
     }
 
     public static partial IDecoder Decode(Action<Decoded> picture)

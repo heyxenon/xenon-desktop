@@ -25,8 +25,6 @@ sealed class Presser
 
     static readonly (int Bit, MouseButton Button)[] buttons = [(1, MouseButton.Button1), (2, MouseButton.Button2), (4, MouseButton.Button3)];
 
-    static readonly JsonSerializerOptions web = new(JsonSerializerDefaults.Web);
-
     readonly Channel<string> waiting = Channel.CreateUnbounded<string>(new() { SingleReader = true });
     readonly HashSet<string> keysDown = [];
     int buttonsDown;
@@ -43,7 +41,7 @@ sealed class Presser
         {
             try
             {
-                await Press(JsonSerializer.Deserialize<Pressed>(input, web)!);
+                await Press(JsonSerializer.Deserialize<Pressed>(input, GoJson.Options)!);
             }
             catch (Exception e) when (e is JsonException or ArgumentException or InvalidOperationException)
             {
