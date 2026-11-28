@@ -40,7 +40,7 @@
     <StackPanel x:Name="ended" Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="False">
       <TextBlock x:Name="endedText" Foreground="{DynamicResource OnPill}" TextWrapping="Wrap" TextAlignment="Center"
                  AutomationProperties.LiveSetting="Polite" />
-      <Button HorizontalAlignment="Center" Content="{x:Static design:Words+Common.Close}" Click="OnClose" />
+      <Button Classes="accent" HorizontalAlignment="Center" Content="{x:Static design:Words+Common.Close}" Click="OnClose" />
     </StackPanel>
     <Border x:Name="bar" Background="{DynamicResource Pill}" CornerRadius="{StaticResource RadiusPanel}" Padding="12,6"
             HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="16">
