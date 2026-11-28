@@ -25,6 +25,7 @@ sealed partial class WatchWindow : Window
     static readonly TimeSpan moveGap = TimeSpan.FromMilliseconds(16);
 
     readonly Watched screen;
+    readonly Node node;
     readonly DispatcherTimer barTimer = new() { Interval = barTime };
     readonly DispatcherTimer asking = new() { Interval = askingAfter };
     readonly DispatcherTimer notShared = new() { Interval = giveUp };
@@ -42,10 +43,11 @@ sealed partial class WatchWindow : Window
     // ControlNext makes the device's screen take control as it opens.
     public static void ControlNext(string device) => controlNext.Add(device);
 
-    public WatchWindow(Watched screen)
+    public WatchWindow(Watched screen, Node node)
     {
         InitializeComponent();
         this.screen = screen;
+        this.node = node;
         Title = Words.Watching.Screen(Device);
         screen.Pictured += picture => Dispatcher.UIThread.Post(() => Show(picture));
         screen.Ended += why => End(why != null ? GoJson.Say(why) : Words.Watching.Ended(Device));
@@ -148,11 +150,13 @@ sealed partial class WatchWindow : Window
         barTimer.Start();
     }
 
-    // ShowControl shows the bar's state: the name, control on or off, the
-    // keyboard while controlling, and full screen's way in or out.
+    // ShowControl shows the bar's state: the name, control on or off when
+    // something can press on the device, the keyboard while controlling, and
+    // full screen's way in or out.
     void ShowControl()
     {
         deviceName.Text = Device;
+        control.IsVisible = controlling || node.CanPress(Device);
         control.Classes.Set("on", controlling);
         SetWord(control, controlling ? Words.Watching.StopControlling : Words.Watching.TakeControl);
         keyboard.IsVisible = controlling;
