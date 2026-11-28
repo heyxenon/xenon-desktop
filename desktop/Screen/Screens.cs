@@ -78,14 +78,15 @@ sealed partial class Screens
         {
             return null;
         }
+        Watched screen;
         lock (watched)
         {
             if (watched.TryGetValue(device, out var open))
             {
                 return open;
             }
+            screen = watched[device] = new Watched(xenon, device, control);
         }
-        var screen = new Watched(xenon, device, control);
         screen.Closed += () =>
         {
             lock (watched)
@@ -93,10 +94,6 @@ sealed partial class Screens
                 watched.Remove(device);
             }
         };
-        lock (watched)
-        {
-            watched[device] = screen;
-        }
         Opened?.Invoke(screen);
         return screen;
     }
@@ -152,7 +149,7 @@ sealed partial class Screens
             (encoder, encoding) = (null, null);
             return;
         }
-        var wanted = new EncoderSettings(news.Bitrate > 0 ? news.Bitrate : 8_000_000, news.Size);
+        var wanted = new EncoderSettings(news.Bitrate, news.Size);
         if (encoder != null && encoding?.Size == wanted.Size)
         {
             encoder.Retune(wanted.Bitrate);
