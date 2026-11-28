@@ -36,16 +36,20 @@ sealed partial class DevicesPage : UserControl
     }
 
     // A device online running xenon can be controlled, which its person may
-    // refuse; the screen then stays open to watch.
+    // refuse; the screen then stays open to watch. The others are only listed.
     ChoiceRow Row(Peer peer)
     {
         var status = peer.Online ? Words.Devices.StatusOnline : Words.Devices.StatusOffline;
-        var row = new ChoiceRow(peer.Shown, status, ChoiceMark.None, Icon(peer.State?.Kind ?? "", peer.OS), peer.Online)
+        var row = new ChoiceRow(peer.Shown, status, ChoiceMark.None, Icon(peer.State?.Kind ?? "", peer.OS), peer.Online);
+        if (peer.Online && peer.State != null)
         {
-            IsEnabled = peer.Online && peer.State != null,
-        };
-        ToolTip.SetTip(row, Words.Control.Take);
-        row.Click += (_, _) => Control(peer.Name);
+            ToolTip.SetTip(row, Words.Control.Take);
+            row.Click += (_, _) => Control(peer.Name);
+        }
+        else
+        {
+            row.IsHitTestVisible = row.Focusable = false;
+        }
         return row;
     }
 
