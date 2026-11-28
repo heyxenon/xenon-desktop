@@ -21,7 +21,6 @@ sealed partial class AddSections : UserControl
         this.cancel = cancel;
         this.picked = picked;
         top.IsVisible = cancel != null;
-        local.Content = new LocalForm(node, picked);
         _ = List();
     }
 
@@ -39,7 +38,7 @@ sealed partial class AddSections : UserControl
             return;
         }
         var signIns = accounts.Select(account => account.Provider).ToHashSet();
-        keyed = node.Providers.Where(provider => provider.Id != LocalForm.Local && !signIns.Contains(provider.Id)).ToArray();
+        keyed = node.Providers.Where(provider => !signIns.Contains(provider.Id)).ToArray();
         providerBox.ItemsSource = keyed.Select(provider => provider.Name).ToArray();
         offered = accounts.FirstOrDefault(account => account.Email == null);
         accountSection.IsVisible = offered != null;

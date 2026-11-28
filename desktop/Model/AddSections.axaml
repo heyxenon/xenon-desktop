@@ -1,6 +1,5 @@
 <!-- The ways to add a model, each its own section: a ChatGPT plan until it's
-     signed in, a cloud service's API key, or a model downloaded to this
-     computer. -->
+     signed in, or a cloud service's API key. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:design="clr-namespace:Xenon.Design"
@@ -67,13 +66,6 @@
         <!-- Why Go refused, such as a key that doesn't work; the model in use stays. -->
         <TextBlock x:Name="refused" Classes="fail" TextWrapping="Wrap" IsVisible="False" />
       </StackPanel>
-    </Border>
-
-    <TemplatedControl Classes="or" />
-
-    <TextBlock Classes="section" Text="{x:Static design:Words+Model.Download}" />
-    <Border Classes="card">
-      <ContentControl x:Name="local" />
     </Border>
   </StackPanel>
 </UserControl>

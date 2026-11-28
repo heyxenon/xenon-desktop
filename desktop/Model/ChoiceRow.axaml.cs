@@ -4,7 +4,7 @@ using Avalonia.Media;
 
 namespace Xenon;
 
-enum ChoiceMark { None, Chosen, Loading }
+enum ChoiceMark { None, Chosen }
 
 sealed partial class ChoiceRow : Button
 {
@@ -23,7 +23,6 @@ sealed partial class ChoiceRow : Button
         badge.Classes.Set("online", online);
         this.icon.Data = icon;
         check.IsVisible = mark == ChoiceMark.Chosen;
-        spinner.IsVisible = mark == ChoiceMark.Loading;
         AutomationProperties.SetName(this, detail == null ? title : $"{title}, {detail}");
     }
 }

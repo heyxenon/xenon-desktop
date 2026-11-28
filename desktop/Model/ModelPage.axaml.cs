@@ -65,24 +65,15 @@ sealed partial class ModelPage : UserControl
     }
 
     // A check on the one answering, only while this computer answers.
-    ChoiceMark Mark(Source source) => source.State switch
-    {
-        "loading" => ChoiceMark.Loading,
-        "ready" when source.InUse && node.Model?.ThinkOn == null => ChoiceMark.Chosen,
-        _ => ChoiceMark.None,
-    };
+    ChoiceMark Mark(Source source) =>
+        source.State == "ready" && source.InUse && node.Model?.ThinkOn == null ? ChoiceMark.Chosen : ChoiceMark.None;
 
-    // Why it failed, that it's loading, the account's email, or the model a
-    // provider answers with.
+    // Why it failed, the account's email, or the model a provider answers with.
     string? Detail(Source source)
     {
         if (source.Failed)
         {
             return source.Why == null ? null : GoJson.Say(source.Why);
-        }
-        if (source.State == "loading")
-        {
-            return Words.Model.Loading;
         }
         if (source.Email != null)
         {
@@ -122,11 +113,10 @@ sealed partial class ModelPage : UserControl
         }
     }
 
-    // A local model by its name; an account or a provider with its model in
-    // use, else its first.
+    // An account or a provider with its model in use, else its first.
     string ModelOf(Source source)
     {
-        if (source.Kind == "local" || source.Model != "")
+        if (source.Model != "")
         {
             return source.Model;
         }

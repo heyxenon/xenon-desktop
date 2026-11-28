@@ -20,6 +20,20 @@ static class GoJson
         }
     }
 
+    // CallAsync runs a call off the calling thread, and answers null, or why Go refused.
+    public static async Task<string?> CallAsync(this Bind bind, string name, object args)
+    {
+        try
+        {
+            await Task.Run(() => bind.Call(name, JsonSerializer.Serialize(args, Options)));
+            return null;
+        }
+        catch (InvalidOperationException failure)
+        {
+            return failure.Message;
+        }
+    }
+
     // Say turns what Go tells the person into words: a word as JSON,
     // {"word","args"}, said through Words.Format, or else plain text from
     // outside xenon, such as a model service's own message, as it is.
