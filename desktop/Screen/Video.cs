@@ -7,8 +7,8 @@ static partial class Video
 {
     // Encode captures the screen and encodes it until disposed, calling frame
     // on a thread of its own with each frame, H.264 in Annex B, and its time
-    // in microseconds.
-    public static partial Task<IEncoder> Encode(EncoderSettings settings, Action<byte[], long> frame);
+    // in microseconds. Cancel stops it waiting for the person to share the screen.
+    public static partial Task<IEncoder> Encode(EncoderSettings settings, Action<byte[], long> frame, CancellationToken cancel);
 
     // Decode turns frames pushed to it into pictures, calling picture on a
     // thread of its own.

@@ -16,13 +16,13 @@ static partial class Video
         Gst.Functions.Init(ref arguments);
     }
 
-    public static partial async Task<IEncoder> Encode(EncoderSettings settings, Action<byte[], long> frame)
+    public static partial async Task<IEncoder> Encode(EncoderSettings settings, Action<byte[], long> frame, CancellationToken cancel)
     {
         if (Gst.ElementFactory.Find("x264enc") == null)
         {
             throw new InvalidOperationException(missing);
         }
-        var (source, screen) = await Source();
+        var (source, screen) = await Source(cancel);
         var (width, height) = Fit(screen.Width, screen.Height, settings.Size);
         var pipeline = (Gst.Bin)Gst.Functions.ParseLaunch(
             $"{source} ! videorate skip-to-first=true ! videoconvert ! videoscale ! video/x-raw,format=I420,width={width},height={height},framerate=30/1 ! " +
@@ -37,15 +37,15 @@ static partial class Video
 
     // Source is the GStreamer element that captures the screen, and the
     // screen's size in its pixels.
-    static async Task<(string Element, Box Screen)> Source()
+    static async Task<(string Element, Box Screen)> Source(CancellationToken cancel)
     {
         if (!Portal.OnWayland)
         {
             return ("ximagesrc use-damage=false show-pointer=true", X11.Screen());
         }
-        var screen = await ScreenStream.Area();
+        var screen = await ScreenStream.Area(cancel);
         var (connection, stream) = await RemoteSession.Use(async session =>
-            (await session.ScreenCast.OpenPipeWireRemoteAsync(session.Path, []), session.Stream));
+            (await session.ScreenCast.OpenPipeWireRemoteAsync(session.Path, []), session.Stream), cancel);
         var fd = (int)connection.DangerousGetHandle();
         connection.SetHandleAsInvalid();
         // It sends frames only as the screen changes, so a new watcher would wait without the repeats.
