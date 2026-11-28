@@ -34,6 +34,8 @@ sealed partial class WatchWindow : Window
     WriteableBitmap? bitmap;
     bool controlling;
     bool over; // the watch ended
+    bool askedToShare; // the picture waits for its person to share it
+    string? controlWord; // taking control, or why it was refused
     DateTime lastMove;
 
     // The devices whose screen opens next with control, as the person asked.
@@ -59,7 +61,8 @@ sealed partial class WatchWindow : Window
         asking.Tick += (_, _) =>
         {
             asking.Stop();
-            note.Text = Words.Watching.AskingShare(Device);
+            askedToShare = true;
+            ShowNote();
         };
         notShared.Tick += async (_, _) =>
         {
@@ -126,7 +129,8 @@ sealed partial class WatchWindow : Window
         {
             asking.Stop();
             notShared.Stop();
-            note.Text = "";
+            askedToShare = false;
+            ShowNote();
             ShowControl();
         }
         if (bitmap == null && WindowState == WindowState.Normal)
@@ -144,6 +148,9 @@ sealed partial class WatchWindow : Window
         }
         picture.InvalidateVisual();
     }
+
+    // ShowNote says what control is doing, or else that the picture waits to be shared.
+    void ShowNote() => note.Text = controlWord ?? (askedToShare ? Words.Watching.AskingShare(Device) : "");
 
     void ShowBar()
     {
@@ -192,11 +199,13 @@ sealed partial class WatchWindow : Window
 
     async Task TakeControl()
     {
-        note.Text = Words.Watching.TakingControl(Device);
+        controlWord = Words.Watching.TakingControl(Device);
+        ShowNote();
         var why = await screen.TakeControl();
         controlling = why == null;
         ShowControl();
-        note.Text = why != null ? GoJson.Say(why) : "";
+        controlWord = why != null ? GoJson.Say(why) : null;
+        ShowNote();
         area.Focus();
     }
 
