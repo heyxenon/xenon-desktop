@@ -73,6 +73,25 @@
         </Border>
       </StackPanel>
 
+      <!-- A device without a browser, such as a watch, joins by the code it shows. -->
+      <StackPanel Spacing="6">
+        <TextBlock Classes="caption" FontWeight="SemiBold" Margin="4,0" Text="{x:Static design:Words+Devices.AddTitle}"
+                   AutomationProperties.HeadingLevel="2" />
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static design:Words+Devices.AddHow}" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <TextBox x:Name="code" MaxLength="6" PlaceholderText="{x:Static design:Words+Devices.AddCode}"
+                       AutomationProperties.Name="{x:Static design:Words+Devices.AddCode}"
+                       TextChanged="OnCodeTyped" KeyDown="OnCodeKey" />
+              <Button x:Name="add" Grid.Column="1" Classes="accent" IsEnabled="False" Click="OnAdd"
+                      Content="{x:Static design:Words+Devices.Add}" />
+            </Grid>
+            <TextBlock x:Name="refused" Classes="fail" TextWrapping="Wrap" IsVisible="False" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
       <StackPanel Spacing="6" HorizontalAlignment="Left">
         <Button x:Name="leave" Classes="danger" Click="OnLeave">
           <StackPanel Orientation="Horizontal" Spacing="8">
