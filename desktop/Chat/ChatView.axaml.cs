@@ -198,9 +198,8 @@ sealed partial class ChatView : UserControl
     // turn that just ended here.
     void NoteLackedAccess(Turn turn)
     {
-        if (!turn.Running && Here(turn.Device) && Tools.LackedAccess)
+        if (!turn.Running && Here(turn.Device) && Tools.TakeLackedAccess())
         {
-            Tools.LackedAccess = false;
             continueIn = turn.Chat;
         }
     }
