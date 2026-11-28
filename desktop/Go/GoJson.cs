@@ -71,12 +71,13 @@ static class GoJson
         return Words.Format(key.GetString() ?? "", holes);
     }
 
-    // Counts stay numbers, so plurals pick the right form.
+    // Counts stay numbers, so plurals pick the right form. A hole may hold
+    // another word, such as why a key couldn't be saved.
     static object? Hole(JsonElement value) => value.ValueKind switch
     {
         JsonValueKind.Number when value.TryGetInt64(out var whole) => whole,
         JsonValueKind.Number => value.GetDouble(),
-        JsonValueKind.String => value.GetString(),
+        JsonValueKind.String => Say(value.GetString()!),
         _ => value.ToString(),
     };
 }
