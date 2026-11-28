@@ -83,7 +83,7 @@ sealed partial class DevicesPage : UserControl
     {
         var alone = node.Peers.Length == 0;
         var owner = (Window)TopLevel.GetTopLevel(this)!;
-        if (await Confirm.Ask(owner, Words.Leave.Ask, alone ? Words.Leave.Alone : Words.Leave.Kept, Words.Common.Leave))
+        if (await Dialog.Ask(owner, Words.Leave.Ask, alone ? Words.Leave.Alone : Words.Leave.Kept, Words.Common.Leave))
         {
             await Leave(owner, anyway: alone);
         }
@@ -108,7 +108,7 @@ sealed partial class DevicesPage : UserControl
         {
             leave.IsEnabled = true;
             leaveText.Text = Words.Leave.Network;
-            if (await Confirm.Ask(owner, Words.Leave.Couldnt, Words.Leave.CouldntWhy(failure.Message), Words.Leave.Anyway))
+            if (await Dialog.Ask(owner, Words.Leave.Couldnt, Words.Leave.CouldntWhy(failure.Message), Words.Leave.Anyway))
             {
                 await Leave(owner, anyway: true);
             }

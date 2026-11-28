@@ -342,7 +342,7 @@ sealed partial class MainWindow : Window
 
     async void Delete(Chat deleted)
     {
-        if (node.Xenon is not { } xenon || !await Confirm.Ask(this, Words.Chat.DeleteAsk, Words.Chat.DeleteEverywhere, Words.Common.Delete))
+        if (node.Xenon is not { } xenon || !await Dialog.Ask(this, Words.Chat.DeleteAsk, Words.Chat.DeleteEverywhere, Words.Common.Delete))
         {
             return;
         }

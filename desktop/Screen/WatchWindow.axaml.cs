@@ -35,9 +35,7 @@ sealed partial class WatchWindow : Window
 
     // The devices whose screen opens next with control, as the person asked.
     static readonly HashSet<string> controlNext = [];
-    // Where the person left each device's window this run, as the ask panel keeps its own.
-    static readonly Dictionary<string, PixelPoint> places = [];
-    bool placing; // moving it ourselves, which isn't the person's place
+    static readonly Places places = new(); // per device
 
     string Device => screen.Device;
 
@@ -273,21 +271,20 @@ sealed partial class WatchWindow : Window
             width = height * shape;
         }
         var gap = (int)(16 * screen.Scaling);
-        var at = places.TryGetValue(Device, out var left)
-            ? left
-            : new PixelPoint(area.Right - (int)width - gap, area.Bottom - (int)height - gap);
-        placing = true;
-        Width = width / screen.Scaling;
-        Height = height / screen.Scaling;
-        Position = new PixelPoint(Math.Clamp(at.X, area.X, area.Right - (int)width), Math.Clamp(at.Y, area.Y, area.Bottom - (int)height));
-        placing = false;
+        var at = places.Of(Device) ?? new PixelPoint(area.Right - (int)width - gap, area.Bottom - (int)height - gap);
+        places.Place(() =>
+        {
+            Width = width / screen.Scaling;
+            Height = height / screen.Scaling;
+            Position = new PixelPoint(Math.Clamp(at.X, area.X, area.Right - (int)width), Math.Clamp(at.Y, area.Y, area.Bottom - (int)height));
+        });
     }
 
     void Remember()
     {
-        if (!placing && IsVisible && WindowState == WindowState.Normal)
+        if (IsVisible && WindowState == WindowState.Normal)
         {
-            places[Device] = Position;
+            places.Remember(Device, Position);
         }
     }
 

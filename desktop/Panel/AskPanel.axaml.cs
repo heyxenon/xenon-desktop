@@ -20,7 +20,7 @@ sealed partial class AskPanel : Window
     readonly Func<string?> currentChat; // the chat the panel sends to, as the main window has it open
     readonly Action<string?> openInChat;
     readonly Action chooseModel;
-    readonly Dictionary<string, PixelPoint> places = []; // where the person left the panel, per screen
+    readonly Places places = new(); // per screen
     readonly DispatcherTimer clock = new() { Interval = TimeSpan.FromSeconds(1) };
 
     string? following; // the chat whose turn the panel shows
@@ -29,7 +29,6 @@ sealed partial class AskPanel : Window
     string written = ""; // the reply as it streams
     int toolCalls;
     CancellationTokenSource? breathing;
-    bool placing; // the panel is being shown and placed
 
     public AskPanel(Node node, Func<string?> currentChat, Action<string?> openInChat, Action chooseModel)
     {
@@ -86,13 +85,14 @@ sealed partial class AskPanel : Window
     // Appear shows the panel where it belongs when it wasn't showing.
     void Appear()
     {
-        placing = true;
-        if (!IsVisible)
+        places.Place(() =>
         {
-            Place();
-        }
-        Show();
-        placing = false;
+            if (!IsVisible)
+            {
+                Place();
+            }
+            Show();
+        });
         // Without a compositor the corners outside the rounding show black.
         if (ActualTransparencyLevel == WindowTransparencyLevel.None)
         {
@@ -112,17 +112,16 @@ sealed partial class AskPanel : Window
         var area = screen.WorkingArea;
         var fromTop = (double)this.FindResource("SpacePanelFromTop")!;
         WindowStartupLocation = WindowStartupLocation.Manual;
-        Position = places.TryGetValue(area.ToString(), out var at)
-            ? at
-            : new PixelPoint(area.X + (area.Width - (int)(Width * screen.Scaling)) / 2, area.Y + (int)(fromTop * screen.Scaling));
+        Position = places.Of(area.ToString())
+            ?? new PixelPoint(area.X + (area.Width - (int)(Width * screen.Scaling)) / 2, area.Y + (int)(fromTop * screen.Scaling));
     }
 
     // Only where the person moved it, not where the window manager first put it.
     void Remember()
     {
-        if (!placing && IsVisible && Screens.ScreenFromWindow(this) is { } screen)
+        if (IsVisible && Screens.ScreenFromWindow(this) is { } screen)
         {
-            places[screen.WorkingArea.ToString()] = Position;
+            places.Remember(screen.WorkingArea.ToString(), Position);
         }
     }
 
