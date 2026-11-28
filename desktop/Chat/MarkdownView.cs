@@ -9,7 +9,7 @@ using MarkdigInline = Markdig.Syntax.Inlines.Inline;
 
 namespace Xenon;
 
-// Models write replies in Markdown; Markdig parses it and this lays it out.
+// Laid out here from Markdig, as Markdown.Avalonia's own styles outrank xenon's look.
 sealed class MarkdownView : ContentControl
 {
     public static readonly StyledProperty<string?> TextProperty = AvaloniaProperty.Register<MarkdownView, string?>(nameof(Text));
