@@ -28,7 +28,7 @@
       <ContentControl x:Name="another" />
 
       <!-- Onboarding only. -->
-      <Grid x:Name="onboarding" ColumnDefinitions="Auto,*,Auto" IsVisible="False">
+      <Grid x:Name="footer" ColumnDefinitions="Auto,*,Auto" IsVisible="False">
         <Button Classes="text" Content="{x:Static design:Words+Start.Later}" Click="OnContinue" />
         <Button x:Name="next" Grid.Column="2" Classes="accent" Content="{x:Static design:Words+Common.Continue}" Click="OnContinue" />
       </Grid>

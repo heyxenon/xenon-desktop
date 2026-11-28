@@ -12,7 +12,7 @@ sealed partial class MainWindow : Window
     readonly Screens screens;
     ChatView? chat;
     readonly ChatList chatList;
-    readonly Onboarding onboarding = new();
+    readonly Joining joining = new();
 
     public MainWindow(Node node, Screens screens)
     {
@@ -24,7 +24,7 @@ sealed partial class MainWindow : Window
         chatList.Picked += () => body.Content = chat;
         chatList.OpenDeleted += NewChat;
         chatsPane.Content = chatList;
-        onboarding.Done += OnOnboarded;
+        joining.Done += OnJoined;
         node.Started += OnStarted;
         node.Changed += OnChanged;
         node.Chatted += OnChatted;
@@ -44,11 +44,11 @@ sealed partial class MainWindow : Window
         var signIn = node.Link != null || node.Error != null;
         if (intro.Content == null && (!Node.Welcomed || signIn))
         {
-            intro.Content = onboarding;
+            intro.Content = joining;
         }
-        if (intro.Content == onboarding)
+        if (intro.Content == joining)
         {
-            onboarding.Update(node);
+            joining.Update(node);
         }
         ShowIntro();
         chat?.ShowModel();
@@ -69,7 +69,7 @@ sealed partial class MainWindow : Window
 
     // On the network: the first run goes on to who answers, then the
     // permissions, and signing in again is done.
-    void OnOnboarded()
+    void OnJoined()
     {
         intro.Content = Node.Welcomed ? null : new ModelPage(node, ShowPermissions);
         ShowIntro();
@@ -77,8 +77,6 @@ sealed partial class MainWindow : Window
 
     void ShowPermissions() => intro.Content = new PermissionsPage(screens, FinishFirstRun);
 
-    // The model chosen in the first run takes effect now, since restarting
-    // xenon earlier would have lost a sign-in under way.
     // FirstRunFinished is raised when the person reaches the chat for the first time.
     public event Action? FirstRunFinished;
 
@@ -143,7 +141,7 @@ sealed partial class MainWindow : Window
         chat.Open(open);
         chatList.PickOpen();
         ShowChat();
-        Dispatcher.UIThread.Post(() => splash.Land(intro.Content == onboarding ? onboarding.Mark : sideMark), DispatcherPriority.Loaded);
+        Dispatcher.UIThread.Post(() => splash.Land(intro.Content == joining ? joining.Mark : sideMark), DispatcherPriority.Loaded);
     }
 
     public void FocusInput() => chat?.FocusBox();

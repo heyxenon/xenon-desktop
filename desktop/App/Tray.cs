@@ -61,7 +61,7 @@ sealed class Tray
         controlled.Header = Words.Control.ControlledBy(node.ControlledBy ?? "");
     }
 
-    // Same order as Onboarding.ShowNetwork, so the tray and the window agree.
+    // Same order as Joining.ShowNetwork, so the tray and the window agree.
     void ShowStatus()
     {
         string? line = null;

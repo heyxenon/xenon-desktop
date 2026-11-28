@@ -2,11 +2,7 @@ using System.Text.Json;
 
 namespace Xenon;
 
-// Name is the model's ID, as Go's "model" setting expects. Key is only a
-// key the person just typed: Go keeps it, and finds it again itself.
-// ThinkOn names another device that answers for this one, which then
-// needs no model of its own. It matches Go's "Who". The choice is saved to
-// model.json so xenon starts with it.
+// Saved to model.json so xenon starts with it; Key is only one just typed, as Go keeps keys.
 record Choice(string? Provider, string? Name, string? Key = null, string? ThinkOn = null)
 {
     // Picked mirrors model.json.

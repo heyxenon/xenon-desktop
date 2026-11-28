@@ -4,8 +4,7 @@ using Avalonia.Interactivity;
 
 namespace Xenon;
 
-// AddSections adds a way to answer and switches to it: an account's plan,
-// a cloud provider's key, or a model that runs here. Go keeps the keys.
+// Adding a way to answer also switches to it; Go keeps the keys.
 sealed partial class AddSections : UserControl
 {
     readonly Node node;
