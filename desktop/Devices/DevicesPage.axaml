@@ -4,24 +4,6 @@
              xmlns:design="clr-namespace:Xenon.Design"
              x:Class="Xenon.DevicesPage"
              AutomationProperties.Name="{x:Static design:Words+Devices.Title}">
-  <UserControl.Styles>
-    <Style Selector="Border.badge">
-      <Setter Property="Width" Value="36" />
-      <Setter Property="Height" Value="36" />
-      <Setter Property="CornerRadius" Value="18" />
-      <Setter Property="BorderThickness" Value="2" />
-      <Setter Property="Background" Value="{DynamicResource Raised}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Quiet}" />
-    </Style>
-    <Style Selector="Border.badge.online">
-      <Setter Property="BorderBrush" Value="{DynamicResource Ok}" />
-    </Style>
-    <Style Selector="Border.badge PathIcon">
-      <Setter Property="Width" Value="18" />
-      <Setter Property="Height" Value="18" />
-    </Style>
-  </UserControl.Styles>
-
   <ScrollViewer>
     <StackPanel MaxWidth="640" Margin="24" Spacing="24">
       <TextBlock Classes="title" Text="{x:Static design:Words+Devices.Title}" />

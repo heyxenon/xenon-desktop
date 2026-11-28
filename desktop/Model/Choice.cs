@@ -9,11 +9,8 @@ namespace Xenon;
 // model.json so xenon starts with it.
 record Choice(string? Provider, string? Name, string? Key = null, string? ThinkOn = null)
 {
-    // Picked mirrors model.json. Name, ProviderName and Email are kept to
-    // show who answers: the model's and provider's names, and the account
-    // signed in, if it is one. ThinkOn is the device that answers instead,
-    // when there is one.
-    record Picked(string? Provider, string? Model, string? Name = null, string? ThinkOn = null, string? ProviderName = null, string? Email = null);
+    // Picked mirrors model.json.
+    record Picked(string? Provider, string? Model, string? ThinkOn = null);
 
     static readonly string file = Path.Combine(Node.Home, "model.json");
 
@@ -27,26 +24,10 @@ record Choice(string? Provider, string? Name, string? Key = null, string? ThinkO
         return new Choice(saved.Provider, saved.Model, ThinkOn: saved.ThinkOn);
     }
 
-    // SavedName is the saved model's name as people see it, or null with none.
-    public static string? SavedName()
-    {
-        if (!File.Exists(file))
-        {
-            return null;
-        }
-        var saved = JsonSerializer.Deserialize<Picked>(File.ReadAllText(file), GoJson.Options)!;
-        var provider = saved.ProviderName ?? saved.Provider ?? "";
-        if (saved.ThinkOn != null)
-        {
-            return Words.Start.UseAiOn(saved.Name ?? saved.ThinkOn);
-        }
-        return saved.Email != null ? Words.Model.SavedAccount(provider, saved.Email) : Words.Model.Saved(provider, saved.Name ?? saved.Model ?? "");
-    }
-
-    // Save keeps the choice Go took, with the names people see for it.
-    public static void Save(Choice choice, string name, string? providerName = null, string? email = null)
+    // Save keeps the choice Go took, without a key, which Go keeps itself.
+    public static void Save(Choice choice)
     {
         Directory.CreateDirectory(Node.Home);
-        File.WriteAllText(file, JsonSerializer.Serialize(new Picked(choice.Provider, choice.Name, name, choice.ThinkOn, providerName, email), GoJson.Options));
+        File.WriteAllText(file, JsonSerializer.Serialize(new Picked(choice.Provider, choice.Name, choice.ThinkOn), GoJson.Options));
     }
 }

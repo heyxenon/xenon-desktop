@@ -1,0 +1,13 @@
+<!-- The network's devices, to think on one that answers. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:design="clr-namespace:Xenon.Design"
+             x:Class="Xenon.AnotherDevice">
+  <StackPanel Spacing="12">
+    <Border x:Name="devicesCard" Classes="card" Padding="6">
+      <StackPanel x:Name="devices" Spacing="2" />
+    </Border>
+    <TextBlock x:Name="alone" Classes="quiet" Text="{x:Static design:Words+Devices.Alone}" />
+    <TextBlock x:Name="failed" Classes="fail" TextWrapping="Wrap" IsVisible="False" />
+  </StackPanel>
+</UserControl>

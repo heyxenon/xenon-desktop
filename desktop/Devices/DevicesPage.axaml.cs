@@ -46,7 +46,7 @@ sealed partial class DevicesPage : UserControl
     }
 
     // Falls back to the device's system when it didn't say its kind.
-    static Geometry? Icon(string kind, string os)
+    public static Geometry? Icon(string kind, string os)
     {
         var key = kind switch
         {

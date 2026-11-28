@@ -1,8 +1,7 @@
-<!-- Who answers: the device that answers for this one, or the ways this
-     computer can answer, the one in use checked, and a way to add more. -->
+<!-- Where this computer's chats are answered: here, with one of its models,
+     or on another device of the network. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="clr-namespace:Xenon"
              xmlns:design="clr-namespace:Xenon.Design"
              x:Class="Xenon.ModelPage"
              AutomationProperties.Name="{x:Static design:Words+Model.Label}">
@@ -10,50 +9,29 @@
     <StackPanel MaxWidth="640" Margin="24" Spacing="24">
       <TextBlock Classes="title" Text="{x:Static design:Words+Model.Label}" />
 
-      <!-- When another device answers, it is all there is to say. -->
-      <StackPanel x:Name="runsOn" Spacing="6" IsVisible="False">
-        <TextBlock Classes="caption" FontWeight="SemiBold" Margin="4,0" Text="{x:Static design:Words+Model.RunsOn}" />
-        <Border Classes="card">
-          <TextBlock x:Name="answers" AutomationProperties.LiveSetting="Polite" />
-        </Border>
-      </StackPanel>
+      <TabStrip x:Name="tabs" SelectionChanged="OnTab">
+        <TabStripItem Content="{x:Static design:Words+Devices.ThisDevice}" />
+        <TabStripItem Content="{x:Static design:Words+Model.AnotherDevice}" />
+      </TabStrip>
 
-      <StackPanel x:Name="own" Spacing="12">
-        <Border x:Name="listCard" Classes="card" Padding="6">
-          <ItemsControl x:Name="list" AutomationProperties.Name="{x:Static design:Words+Model.Label}">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <StackPanel Spacing="2" />
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="local:Source">
-                <Button Classes="row" Click="OnUse" AutomationProperties.Name="{Binding Name}">
-                  <Button.ContextMenu>
-                    <ContextMenu>
-                      <MenuItem Header="{x:Static design:Words+Common.Remove}" Click="OnRemove" />
-                    </ContextMenu>
-                  </Button.ContextMenu>
-                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                    <StackPanel VerticalAlignment="Center" Spacing="2">
-                      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                      <TextBlock Classes="caption" Text="{Binding Email}" IsVisible="{Binding Email, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                      <TextBlock Classes="fail" FontSize="{StaticResource TextSizeCaption}" TextWrapping="Wrap" Text="{Binding Why}" IsVisible="{Binding Failed}" />
-                    </StackPanel>
-                    <Panel Grid.Column="1" VerticalAlignment="Center">
-                      <PathIcon Data="{StaticResource IconCheck}" Width="14" Height="14" Foreground="{DynamicResource Ok}" IsVisible="{Binding Checked}" />
-                      <ProgressBar IsIndeterminate="True" Width="32" MinWidth="0" IsVisible="{Binding Loading}"
-                                   AutomationProperties.Name="{x:Static design:Words+Model.Loading}" />
-                    </Panel>
-                  </Grid>
-                </Button>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+      <!-- This computer's models; Remove is in a row's menu. -->
+      <StackPanel x:Name="here" Spacing="12">
+        <Border x:Name="sourcesCard" Classes="card" Padding="6">
+          <StackPanel x:Name="sources" Spacing="2" />
         </Border>
         <TextBlock x:Name="failed" Classes="fail" TextWrapping="Wrap" IsVisible="False" />
-        <Button Content="{x:Static design:Words+Model.Add}" Click="OnAdd" />
+        <Button x:Name="addModel" Classes="text" Foreground="{DynamicResource Link}"
+                Content="{x:Static design:Words+Model.AddModel}" Click="OnAddModel" />
+        <ContentControl x:Name="adding" />
       </StackPanel>
+
+      <ContentControl x:Name="another" />
+
+      <!-- Onboarding only. -->
+      <Grid x:Name="onboarding" ColumnDefinitions="Auto,*,Auto" IsVisible="False">
+        <Button Classes="text" Content="{x:Static design:Words+Start.Later}" Click="OnContinue" />
+        <Button x:Name="next" Grid.Column="2" Classes="accent" Content="{x:Static design:Words+Common.Continue}" Click="OnContinue" />
+      </Grid>
     </StackPanel>
   </ScrollViewer>
 </UserControl>
