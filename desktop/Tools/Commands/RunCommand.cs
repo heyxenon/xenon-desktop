@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace Xenon;
 
 // PowerShell on Windows and a bash login shell on Linux, in xenon's
-// files folder, stopped after two minutes.
+// files folder, stopped after two minutes or when Go cancels the call.
 static class RunCommand
 {
     static readonly TimeSpan limit = TimeSpan.FromMinutes(2);
@@ -16,7 +16,7 @@ static class RunCommand
     static readonly TimeSpan grace = TimeSpan.FromSeconds(1);
     const int keptCharacters = 8_000;
 
-    public static async Task<object> Run(JsonElement args)
+    public static async Task<object> Run(JsonElement args, CancellationToken stop)
     {
         var command = args.GetProperty("command").GetString()!;
         using var shell = Process.Start(Shell(command))!;
@@ -27,11 +27,12 @@ static class RunCommand
         var printed = new StringBuilder();
         var reading = Task.WhenAll(Collect(shell.StandardOutput, printed), Collect(shell.StandardError, printed));
 
-        var finished = await ExitsInTime(shell);
+        var finished = await ExitsInTime(shell, stop);
         if (!finished)
         {
             shell.Kill(entireProcessTree: true);
         }
+        stop.ThrowIfCancellationRequested();
         await Task.WhenAny(reading, Task.Delay(grace));
 
         var output = Tail(Snapshot(printed));
@@ -42,10 +43,12 @@ static class RunCommand
         return new { exitCode = shell.ExitCode, output };
     }
 
-    // ExitsInTime waits for the shell to exit, and says whether it did within the limit.
-    static async Task<bool> ExitsInTime(Process shell)
+    // ExitsInTime waits for the shell to exit, and says whether it did within
+    // the limit and before stop.
+    static async Task<bool> ExitsInTime(Process shell, CancellationToken stop)
     {
-        using var timeout = new CancellationTokenSource(limit);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        timeout.CancelAfter(limit);
         try
         {
             await shell.WaitForExitAsync(timeout.Token);
