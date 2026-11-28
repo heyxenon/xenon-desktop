@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:Xenon"
              xmlns:design="clr-namespace:Xenon.Design"
-             x:Class="Xenon.Onboarding">
+             x:Class="Xenon.Joining">
   <ScrollViewer>
     <StackPanel Width="400" Margin="24,48" Spacing="24" HorizontalAlignment="Center">
       <StackPanel Spacing="16">

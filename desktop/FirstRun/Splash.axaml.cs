@@ -9,13 +9,10 @@ using Avalonia.Styling;
 
 namespace Xenon;
 
-// Splash plays xenon's launch: the two waves draw from opposite ends and
-// cross, a glow flashes where they meet, and the mark flies to the first
-// screen's mark once that screen is ready. It never holds the app back.
+// Splash plays xenon's launch, which never holds the app back.
 sealed partial class Splash : UserControl
 {
-    // A wave's length in strokes, since a dash is measured in stroke widths:
-    // 282 units of the mark's 240 box, at 18 units a stroke.
+    // A dash is measured in stroke widths: 282 of the mark's 240 units, at 18 a stroke.
     const double wave = 282.1 / 18;
 
     public Splash() => InitializeComponent();
@@ -38,8 +35,7 @@ sealed partial class Splash : UserControl
         return Run(stroke, Time("MotionMarkDraw"), Curve("CurveMarkDraw"), Shape.StrokeDashOffsetProperty, wave, 0.0);
     }
 
-    // The glow grows in from 300 ms to 420 ms, then spreads and fades out by
-    // 800 ms; delays on the animations keep it on the waves' clock.
+    // Delays keep the glow on the waves' clock.
     Task Glow()
     {
         var flash = Time("MotionMarkFlash");
@@ -52,8 +48,7 @@ sealed partial class Splash : UserControl
             Grow(fade, Curve("CurveMarkFade"), 1.1, 1.6, flash + rise));
     }
 
-    // The glow is a dot at the waves' crossing, (120, 120) in the mark's box,
-    // grown about its centre.
+    // The glow grows about the waves' crossing, (120, 120) in the mark's box.
     Task Grow(TimeSpan duration, Easing easing, double from, double to, TimeSpan delay)
     {
         const double dot = 36, centre = 120;
@@ -64,8 +59,7 @@ sealed partial class Splash : UserControl
             Run(glow, duration, easing, Canvas.TopProperty, centre - dot * from / 2, centre - dot * to / 2, delay));
     }
 
-    // Land flies the mark onto target, the first screen's mark, while the
-    // backdrop fades; with no target showing, or less motion, it only fades.
+    // With no target showing, or less motion, the splash only fades.
     public async void Land(Control? target)
     {
         if (!IsVisible)

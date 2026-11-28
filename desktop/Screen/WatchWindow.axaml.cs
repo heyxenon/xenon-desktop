@@ -35,9 +35,7 @@ sealed partial class WatchWindow : Window
 
     // The devices whose screen opens next with control, as the person asked.
     static readonly HashSet<string> controlNext = [];
-    // Where the person left each device's window this run, as the ask panel keeps its own.
-    static readonly Dictionary<string, PixelPoint> places = [];
-    bool placing; // moving it ourselves, which isn't the person's place
+    static readonly Places places = new(); // per device
 
     string Device => screen.Device;
 
@@ -75,9 +73,9 @@ sealed partial class WatchWindow : Window
         deviceName.PointerPressed += (_, e) => BeginMoveDrag(e); // the name always moves the window
         Opened += (_, _) => Place(16.0 / 9);
         PositionChanged += (_, _) => Remember();
-        AddHandler(KeyDownEvent, OnKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        AddHandler(KeyUpEvent, OnKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        AddHandler(TextInputEvent, OnText, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, OnKey, RoutingStrategies.Tunnel);
+        AddHandler(TextInputEvent, OnText, RoutingStrategies.Tunnel);
         if (screen.Problem is { } problem)
         {
             End(problem);
@@ -273,21 +271,20 @@ sealed partial class WatchWindow : Window
             width = height * shape;
         }
         var gap = (int)(16 * screen.Scaling);
-        var at = places.TryGetValue(Device, out var left)
-            ? left
-            : new PixelPoint(area.Right - (int)width - gap, area.Bottom - (int)height - gap);
-        placing = true;
-        Width = width / screen.Scaling;
-        Height = height / screen.Scaling;
-        Position = new PixelPoint(Math.Clamp(at.X, area.X, area.Right - (int)width), Math.Clamp(at.Y, area.Y, area.Bottom - (int)height));
-        placing = false;
+        var at = places.Of(Device) ?? new PixelPoint(area.Right - (int)width - gap, area.Bottom - (int)height - gap);
+        places.Place(() =>
+        {
+            Width = width / screen.Scaling;
+            Height = height / screen.Scaling;
+            Position = new PixelPoint(Math.Clamp(at.X, area.X, area.Right - (int)width), Math.Clamp(at.Y, area.Y, area.Bottom - (int)height));
+        });
     }
 
     void Remember()
     {
-        if (!placing && IsVisible && WindowState == WindowState.Normal)
+        if (IsVisible && WindowState == WindowState.Normal)
         {
-            places[Device] = Position;
+            places.Remember(Device, Position);
         }
     }
 
@@ -314,7 +311,7 @@ sealed partial class WatchWindow : Window
     // key goes to the device, shortcuts included.
     void OnKey(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Avalonia.Input.Key.Escape && e.RoutedEvent == KeyDownEvent)
+        if (e.Key == Key.Escape && e.RoutedEvent == KeyDownEvent)
         {
             e.Handled = true;
             if (WindowState == WindowState.FullScreen)
@@ -327,7 +324,7 @@ sealed partial class WatchWindow : Window
             }
             return;
         }
-        if (e.Key == Avalonia.Input.Key.F11 && e.RoutedEvent == KeyDownEvent)
+        if (e.Key == Key.F11 && e.RoutedEvent == KeyDownEvent)
         {
             FullScreen(WindowState != WindowState.FullScreen);
             return;
@@ -351,22 +348,22 @@ sealed partial class WatchWindow : Window
     }
 
     // KeyName is a key's name for Go's control.Input, or null for one sent as text.
-    static string? KeyName(Avalonia.Input.Key key, bool shortcut) => key switch
+    static string? KeyName(Key key, bool shortcut) => key switch
     {
-        Avalonia.Input.Key.Enter => "enter",
-        Avalonia.Input.Key.Back => "backspace",
-        Avalonia.Input.Key.Tab => "tab",
-        Avalonia.Input.Key.Up => "up",
-        Avalonia.Input.Key.Down => "down",
-        Avalonia.Input.Key.Left => "left",
-        Avalonia.Input.Key.Right => "right",
-        Avalonia.Input.Key.LeftShift or Avalonia.Input.Key.RightShift => "shift",
-        Avalonia.Input.Key.LeftCtrl or Avalonia.Input.Key.RightCtrl => "ctrl",
-        Avalonia.Input.Key.LeftAlt or Avalonia.Input.Key.RightAlt => "alt",
-        Avalonia.Input.Key.LWin or Avalonia.Input.Key.RWin => "cmd",
-        >= Avalonia.Input.Key.F1 and <= Avalonia.Input.Key.F12 => $"f{key - Avalonia.Input.Key.F1 + 1}",
-        >= Avalonia.Input.Key.A and <= Avalonia.Input.Key.Z when shortcut => ((char)('a' + (key - Avalonia.Input.Key.A))).ToString(),
-        >= Avalonia.Input.Key.D0 and <= Avalonia.Input.Key.D9 when shortcut => ((char)('0' + (key - Avalonia.Input.Key.D0))).ToString(),
+        Key.Enter => "enter",
+        Key.Back => "backspace",
+        Key.Tab => "tab",
+        Key.Up => "up",
+        Key.Down => "down",
+        Key.Left => "left",
+        Key.Right => "right",
+        Key.LeftShift or Key.RightShift => "shift",
+        Key.LeftCtrl or Key.RightCtrl => "ctrl",
+        Key.LeftAlt or Key.RightAlt => "alt",
+        Key.LWin or Key.RWin => "cmd",
+        >= Key.F1 and <= Key.F12 => $"f{key - Key.F1 + 1}",
+        >= Key.A and <= Key.Z when shortcut => ((char)('a' + (key - Key.A))).ToString(),
+        >= Key.D0 and <= Key.D9 when shortcut => ((char)('0' + (key - Key.D0))).ToString(),
         _ => null,
     };
 }

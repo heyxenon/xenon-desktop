@@ -1,10 +1,8 @@
 using System.Text.Json;
 using Avalonia;
-using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Styling;
 using Avalonia.Threading;
 #if WINDOWS
 using Windows.Win32;
@@ -20,7 +18,7 @@ sealed partial class AskPanel : Window
     readonly Func<string?> currentChat; // the chat the panel sends to, as the main window has it open
     readonly Action<string?> openInChat;
     readonly Action chooseModel;
-    readonly Dictionary<string, PixelPoint> places = []; // where the person left the panel, per screen
+    readonly Places places = new(); // per screen
     readonly DispatcherTimer clock = new() { Interval = TimeSpan.FromSeconds(1) };
 
     string? following; // the chat whose turn the panel shows
@@ -28,8 +26,6 @@ sealed partial class AskPanel : Window
     bool kept; // an answer shows until the panel is closed
     string written = ""; // the reply as it streams
     int toolCalls;
-    CancellationTokenSource? breathing;
-    bool placing; // the panel is being shown and placed
 
     public AskPanel(Node node, Func<string?> currentChat, Action<string?> openInChat, Action chooseModel)
     {
@@ -86,13 +82,14 @@ sealed partial class AskPanel : Window
     // Appear shows the panel where it belongs when it wasn't showing.
     void Appear()
     {
-        placing = true;
-        if (!IsVisible)
+        places.Place(() =>
         {
-            Place();
-        }
-        Show();
-        placing = false;
+            if (!IsVisible)
+            {
+                Place();
+            }
+            Show();
+        });
         // Without a compositor the corners outside the rounding show black.
         if (ActualTransparencyLevel == WindowTransparencyLevel.None)
         {
@@ -112,17 +109,16 @@ sealed partial class AskPanel : Window
         var area = screen.WorkingArea;
         var fromTop = (double)this.FindResource("SpacePanelFromTop")!;
         WindowStartupLocation = WindowStartupLocation.Manual;
-        Position = places.TryGetValue(area.ToString(), out var at)
-            ? at
-            : new PixelPoint(area.X + (area.Width - (int)(Width * screen.Scaling)) / 2, area.Y + (int)(fromTop * screen.Scaling));
+        Position = places.Of(area.ToString())
+            ?? new PixelPoint(area.X + (area.Width - (int)(Width * screen.Scaling)) / 2, area.Y + (int)(fromTop * screen.Scaling));
     }
 
     // Only where the person moved it, not where the window manager first put it.
     void Remember()
     {
-        if (!placing && IsVisible && Screens.ScreenFromWindow(this) is { } screen)
+        if (IsVisible && Screens.ScreenFromWindow(this) is { } screen)
         {
-            places[screen.WorkingArea.ToString()] = Position;
+            places.Remember(screen.WorkingArea.ToString(), Position);
         }
     }
 
@@ -137,12 +133,12 @@ sealed partial class AskPanel : Window
 
     void OnKey(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Avalonia.Input.Key.Enter && e.KeyModifiers == KeyModifiers.None)
+        if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None)
         {
             e.Handled = true;
             Send();
         }
-        else if (e.Key == Avalonia.Input.Key.Escape)
+        else if (e.Key == Key.Escape)
         {
             e.Handled = true;
             if (since != null)
@@ -272,33 +268,12 @@ sealed partial class AskPanel : Window
         }
     }
 
-    // The orb breathes in the work colour while a turn runs.
+    // With less motion, the glow holds still.
     void Breathe(bool working)
     {
-        breathing?.Cancel();
         mark.Opacity = working ? 1 : 0.5;
-        glow.Opacity = 0;
-        if (!working)
-        {
-            return;
-        }
-        if (Motion.Reduced)
-        {
-            glow.Opacity = 0.5;
-            return;
-        }
-        breathing = new CancellationTokenSource();
-        _ = new Animation
-        {
-            Duration = (TimeSpan)this.FindResource("MotionBreathe")!,
-            IterationCount = IterationCount.Infinite,
-            PlaybackDirection = PlaybackDirection.Alternate,
-            Children =
-            {
-                new KeyFrame { Cue = new Cue(0), Setters = { new Setter(OpacityProperty, 0.15) } },
-                new KeyFrame { Cue = new Cue(1), Setters = { new Setter(OpacityProperty, 0.8) } },
-            },
-        }.RunAsync(glow, breathing.Token);
+        glow.Opacity = working && Motion.Reduced ? 0.5 : 0;
+        glow.Classes.Set("breathing", working && !Motion.Reduced);
     }
 
     void OnStop(object? sender, RoutedEventArgs e) => Stop();

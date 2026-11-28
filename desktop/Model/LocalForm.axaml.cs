@@ -38,7 +38,7 @@ sealed partial class LocalForm : UserControl
     // Search finds models on Hugging Face as the person presses Enter.
     async void OnSearch(object? sender, KeyEventArgs e)
     {
-        if (e.Key != Avalonia.Input.Key.Enter || Written || string.IsNullOrWhiteSpace(query.Text))
+        if (e.Key != Key.Enter || Written || string.IsNullOrWhiteSpace(query.Text))
         {
             return;
         }

@@ -57,7 +57,6 @@ sealed partial class ChatView : UserControl
     // Counts a turn running on any device.
     public bool IsAnswering(string chat) => turns.GetValueOrDefault(chat)?.Running == true;
 
-    // Counts a turn running on any device.
     bool Running => Id != null && turns.GetValueOrDefault(Id)?.Running == true;
 
     // Catches up on turns that began before this view existed.
@@ -199,9 +198,8 @@ sealed partial class ChatView : UserControl
     // turn that just ended here.
     void NoteLackedAccess(Turn turn)
     {
-        if (!turn.Running && Here(turn.Device) && Tools.LackedAccess)
+        if (!turn.Running && Here(turn.Device) && Tools.TakeLackedAccess())
         {
-            Tools.LackedAccess = false;
             continueIn = turn.Chat;
         }
     }
@@ -361,7 +359,6 @@ sealed partial class ChatView : UserControl
         troubleWhy.IsVisible = !string.IsNullOrEmpty(shown?.Why);
     }
 
-    // A button that hides hands the focus to the box, so it isn't lost.
     // With no model, nothing can answer, so the chat says so and offers the
     // model page in place of sending.
     void ShowAnswers()
@@ -380,6 +377,7 @@ sealed partial class ChatView : UserControl
     // ShowModel brings the chat up to date after who answers changed.
     public void ShowModel() => Show();
 
+    // A button that hides hands the focus to the box, so it isn't lost.
     void ShowButtons(bool running)
     {
         var focusWasOnButton = stop.IsFocused || send.IsFocused;

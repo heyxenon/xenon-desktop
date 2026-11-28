@@ -4,8 +4,8 @@ using Avalonia.Threading;
 
 namespace Xenon;
 
-// Onboarding signs this computer in to join the network.
-sealed partial class Onboarding : UserControl
+// Joining signs this computer in to join the network.
+sealed partial class Joining : UserControl
 {
     Node? node;
     Uri? link;
@@ -13,7 +13,7 @@ sealed partial class Onboarding : UserControl
     // Done is raised once the device is on the network.
     public event Action? Done;
 
-    public Onboarding()
+    public Joining()
     {
         InitializeComponent();
     }

@@ -41,8 +41,11 @@ static class Tools
 
     public static IEnumerable<string> Names => all.Keys;
 
-    // Set when a tool lacks access, so the chat offers Continue after the turn.
-    public static bool LackedAccess { get; set; }
+    // Set on a tool's thread when it lacks access, so the chat offers Continue after the turn.
+    static int lackedAccess;
+
+    // TakeLackedAccess says whether a tool lacked access since it was last asked.
+    public static bool TakeLackedAccess() => Interlocked.Exchange(ref lackedAccess, 0) == 1;
 
     // Answer runs the call from a "tool" event and returns what Call("result") takes.
     public static async Task<string> Answer(JsonElement call)
@@ -82,7 +85,7 @@ static class Tools
         {
             if (!await access.Granted())
             {
-                LackedAccess = true;
+                Interlocked.Exchange(ref lackedAccess, 1);
                 throw new UnauthorizedAccessException(await access.Ask());
             }
         }

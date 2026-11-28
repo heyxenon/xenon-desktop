@@ -18,9 +18,16 @@
       <Setter Property="Margin" Value="4,0" />
     </Style>
     <!-- A line with "or" in its middle, between two ways. -->
-    <Style Selector="Grid.or Rectangle">
-      <Setter Property="Height" Value="1" />
-      <Setter Property="Fill" Value="{DynamicResource Rule}" />
+    <Style Selector="TemplatedControl.or">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="8">
+            <Rectangle Height="1" Fill="{DynamicResource Rule}" />
+            <TextBlock Grid.Column="1" Classes="caption" Text="{x:Static design:Words+Common.Or}" />
+            <Rectangle Grid.Column="2" Height="1" Fill="{DynamicResource Rule}" />
+          </Grid>
+        </ControlTemplate>
+      </Setter>
     </Style>
   </UserControl.Styles>
 
@@ -43,11 +50,7 @@
           <TextBlock x:Name="signInFailed" Classes="fail" TextWrapping="Wrap" IsVisible="False" />
         </StackPanel>
       </Border>
-      <Grid Classes="or" ColumnDefinitions="*,Auto,*" ColumnSpacing="8">
-        <Rectangle />
-        <TextBlock Grid.Column="1" Classes="caption" Text="{x:Static design:Words+Common.Or}" />
-        <Rectangle Grid.Column="2" />
-      </Grid>
+      <TemplatedControl Classes="or" />
     </StackPanel>
 
     <TextBlock Classes="section" Text="{x:Static design:Words+Model.Key}" />
@@ -66,11 +69,7 @@
       </StackPanel>
     </Border>
 
-    <Grid Classes="or" ColumnDefinitions="*,Auto,*" ColumnSpacing="8">
-      <Rectangle />
-      <TextBlock Grid.Column="1" Classes="caption" Text="{x:Static design:Words+Common.Or}" />
-      <Rectangle Grid.Column="2" />
-    </Grid>
+    <TemplatedControl Classes="or" />
 
     <TextBlock Classes="section" Text="{x:Static design:Words+Model.Download}" />
     <Border Classes="card">

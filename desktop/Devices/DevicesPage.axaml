@@ -1,6 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="clr-namespace:Xenon"
              xmlns:design="clr-namespace:Xenon.Design"
              x:Class="Xenon.DevicesPage"
              AutomationProperties.Name="{x:Static design:Words+Devices.Title}">
@@ -27,31 +26,14 @@
         </Border>
       </StackPanel>
 
-      <!-- This device first, then the others. -->
       <StackPanel Spacing="6">
-        <Border Classes="card">
-          <ItemsControl x:Name="devices" AutomationProperties.Name="{x:Static design:Words+Devices.Title}">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <StackPanel Spacing="12" />
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="local:DeviceRow">
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" AutomationProperties.Name="{Binding Spoken}">
-                  <Border Classes="badge" Classes.online="{Binding Online}">
-                    <PathIcon Data="{Binding Icon}" />
-                  </Border>
-                  <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
-                    <TextBlock Classes="caption" Text="{Binding Status}" />
-                  </StackPanel>
-                  <Button Grid.Column="2" VerticalAlignment="Center" IsVisible="{Binding Controllable}" Click="OnControl"
-                          Content="{x:Static design:Words+Control.Take}" />
-                </Grid>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+        <TextBlock Classes="caption" FontWeight="SemiBold" Margin="4,0" Text="{x:Static design:Words+Devices.Others}"
+                   AutomationProperties.HeadingLevel="2" />
+        <Border Classes="card" Padding="6">
+          <StackPanel Spacing="2">
+            <StackPanel x:Name="devices" Spacing="2" />
+            <TextBlock x:Name="alone" Classes="quiet" Margin="10,6" Text="{x:Static design:Words+Devices.Alone}" />
+          </StackPanel>
         </Border>
       </StackPanel>
 

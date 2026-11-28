@@ -3,23 +3,20 @@ using Avalonia.Interactivity;
 
 namespace Xenon;
 
-// ModelPage shows where this computer's chats are answered: on this
-// computer, with one of its models, or on another device. The tab shown
-// first is where they're answered now. In onboarding it ends with Later, or
-// Continue once something answers.
+// In onboarding it ends with Later, or Continue once something answers.
 sealed partial class ModelPage : UserControl
 {
     readonly Node node;
-    readonly Action? onContinue;
+    readonly Action? onboarding;
 
-    public ModelPage(Node node, Action? onContinue = null)
+    public ModelPage(Node node, Action? onboarding = null)
     {
         InitializeComponent();
         this.node = node;
-        this.onContinue = onContinue;
-        onboarding.IsVisible = onContinue != null;
+        this.onboarding = onboarding;
+        footer.IsVisible = onboarding != null;
         another.Content = new AnotherDevice(node);
-        // Hooked up after loading, as the tab strip reports its first selection before the panels exist.
+        // The first tab is where the chats are answered now.
         tabs.SelectedIndex = node.Model?.ThinkOn == null ? 0 : 1;
         tabs.SelectionChanged += (_, _) => ShowTab();
         ShowTab();
@@ -159,5 +156,5 @@ sealed partial class ModelPage : UserControl
         failed.IsVisible = true;
     }
 
-    void OnContinue(object? sender, RoutedEventArgs e) => onContinue?.Invoke();
+    void OnContinue(object? sender, RoutedEventArgs e) => onboarding?.Invoke();
 }
