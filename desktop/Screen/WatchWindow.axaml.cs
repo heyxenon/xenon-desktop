@@ -101,6 +101,7 @@ sealed partial class WatchWindow : Window
         controlling = false;
         picture.Opacity = 0.4;
         bar.IsVisible = false;
+        note.Text = "";
         endedText.Text = why;
         ended.IsVisible = true;
     }
