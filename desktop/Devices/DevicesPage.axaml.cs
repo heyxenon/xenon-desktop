@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 
@@ -9,8 +8,6 @@ namespace Xenon;
 
 sealed partial class DevicesPage : UserControl
 {
-    const int CodeLength = 6;
-
     readonly Node node;
     readonly Screens screens;
 
@@ -122,50 +119,12 @@ sealed partial class DevicesPage : UserControl
         }
     }
 
-    // Only digits go in, as the code is six of them.
-    void OnCodeTyped(object? sender, TextChangedEventArgs e)
+    void OnAddDevice(object? sender, RoutedEventArgs e)
     {
-        var digits = new string((code.Text ?? "").Where(char.IsAsciiDigit).ToArray());
-        if (digits != code.Text)
+        if (node.Xenon is { } xenon && TopLevel.GetTopLevel(this) is Window owner)
         {
-            code.Text = digits;
-            code.CaretIndex = digits.Length;
+            AddDevice.Ask(owner, xenon);
         }
-        add.IsEnabled = digits.Length == CodeLength;
-    }
-
-    void OnCodeKey(object? sender, KeyEventArgs e)
-    {
-        if (e.Key == Avalonia.Input.Key.Enter && add.IsEnabled)
-        {
-            e.Handled = true;
-            OnAdd(sender, e);
-        }
-    }
-
-    // The device added shows up in the list once it joins.
-    async void OnAdd(object? sender, RoutedEventArgs e)
-    {
-        if (node.Xenon is not { } xenon)
-        {
-            return;
-        }
-        var typed = code.Text ?? "";
-        add.IsEnabled = false;
-        add.Content = Words.Devices.Adding;
-        refused.IsVisible = false;
-        try
-        {
-            await Task.Run(() => xenon.Call<JsonElement>("devices.add", new { code = typed }));
-            code.Text = "";
-        }
-        catch (InvalidOperationException failure)
-        {
-            refused.Text = failure.Message;
-            refused.IsVisible = true;
-            add.IsEnabled = true;
-        }
-        add.Content = Words.Devices.Add;
     }
 
     void OnStopShowing(object? sender, RoutedEventArgs e) => _ = screens.StopShowing();
