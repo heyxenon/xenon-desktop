@@ -4,30 +4,29 @@ namespace Xenon;
 
 // Screens shares this computer's screen with the person's other devices and
 // shows theirs: it captures and encodes while Go asks for frames, decodes the
-// screens this computer watches, presses here for the device that controls
-// it, and passes the person's answers back to Go. The UI shows what it raises.
+// screens this computer watches, and presses here for the device that
+// controls it. The UI shows what it raises.
 sealed partial class Screens
 {
-    static readonly JsonSerializerOptions web = new(JsonSerializerDefaults.Web);
-
     readonly Node node;
     readonly Presser presser = new();
     readonly Dictionary<string, Watched> watched = []; // locked: frames come on Go's thread
     IEncoder? encoder;
     EncoderSettings? encoding;
+    EncodeNews? lastNews; // Go's latest "encode"
     Bind? attached;
 
     // Watchers are the devices watching this screen now.
     public string[] Watchers { get; private set; } = [];
 
-    // Changed comes when the watchers change.
+    // Problem says why this screen can't be shared, e.g. a missing encoder.
+    public string? Problem { get; private set; }
+
+    // Changed comes when the watchers or the problem change.
     public event Action? Changed;
 
     // Opened comes with each screen this computer starts watching.
     public event Action<Watched>? Opened;
-
-    // Failed says why this screen can't be shared, e.g. a missing encoder.
-    public event Action<string>? Failed;
 
     public Screens(Node node)
     {
@@ -79,14 +78,15 @@ sealed partial class Screens
         {
             return null;
         }
+        Watched screen;
         lock (watched)
         {
             if (watched.TryGetValue(device, out var open))
             {
                 return open;
             }
+            screen = watched[device] = new Watched(xenon, device, control);
         }
-        var screen = new Watched(xenon, device, control);
         screen.Closed += () =>
         {
             lock (watched)
@@ -94,10 +94,6 @@ sealed partial class Screens
                 watched.Remove(device);
             }
         };
-        lock (watched)
-        {
-            watched[device] = screen;
-        }
         Opened?.Invoke(screen);
         return screen;
     }
@@ -117,7 +113,7 @@ sealed partial class Screens
         switch (topic)
         {
             case "encode":
-                _ = Encode(body.Deserialize<EncodeNews>(web)!);
+                _ = Encode(body.Deserialize<EncodeNews>(Bind.Web)!);
                 break;
             case "keyframe":
                 encoder?.KeyFrame();
@@ -146,13 +142,14 @@ sealed partial class Screens
     // A new bitrate retunes the encoder; a new size starts it again at that size.
     async Task Encode(EncodeNews news)
     {
+        lastNews = news;
         if (!news.On)
         {
             encoder?.Dispose();
             (encoder, encoding) = (null, null);
             return;
         }
-        var wanted = new EncoderSettings(news.Bitrate > 0 ? news.Bitrate : 8_000_000, news.Size);
+        var wanted = new EncoderSettings(news.Bitrate, news.Size);
         if (encoder != null && encoding?.Size == wanted.Size)
         {
             encoder.Retune(wanted.Bitrate);
@@ -162,33 +159,28 @@ sealed partial class Screens
         encoder?.Dispose();
         try
         {
-            encoder = await Video.Encode(wanted, (frame, micros) => attached?.ShareFrame(frame, micros));
+            var started = await Video.Encode(wanted, (frame, micros) => attached?.ShareFrame(frame, micros));
+            // Go may have said more while Wayland asked the person to share.
+            if (!ReferenceEquals(news, lastNews))
+            {
+                started.Dispose();
+                return;
+            }
+            encoder = started;
             encoding = wanted;
+            Problem = null;
+            Changed?.Invoke();
         }
         catch (Exception failure) when (failure is InvalidOperationException or PlatformNotSupportedException or System.Runtime.InteropServices.COMException)
         {
             (encoder, encoding) = (null, null);
-            Failed?.Invoke(failure.Message);
+            Problem = failure.Message;
+            Changed?.Invoke();
             // Without a picture to send, the watchers would wait for nothing.
             await StopShowing();
         }
     }
 
     // Call answers null, or why Go refused.
-    async Task<string?> Call(string name, object args)
-    {
-        if (attached is not { } xenon)
-        {
-            return null;
-        }
-        try
-        {
-            await Task.Run(() => xenon.Call(name, JsonSerializer.Serialize(args, web)));
-            return null;
-        }
-        catch (InvalidOperationException failure)
-        {
-            return failure.Message;
-        }
-    }
+    Task<string?> Call(string name, object args) => attached?.CallAsync(name, args) ?? Task.FromResult<string?>(null);
 }

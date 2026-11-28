@@ -15,7 +15,6 @@ static class ModelPicker
 
     static readonly string file = Path.Combine(Node.Home, "model.json");
     static readonly ICredentialStore keys = CredentialManager.Create("xenon");
-    static readonly JsonSerializerOptions web = new(JsonSerializerDefaults.Web);
 
     // Saved returns the saved model and its key, or null.
     public static Choice? Saved()
@@ -24,14 +23,14 @@ static class ModelPicker
         {
             return null;
         }
-        var picked = JsonSerializer.Deserialize<Picked>(File.ReadAllText(file), web)!;
+        var picked = JsonSerializer.Deserialize<Picked>(File.ReadAllText(file), Bind.Web)!;
         var key = keys.Get(picked.Provider, "key")?.Password;
         return key == null ? null : new Choice(picked.Provider, picked.Model, key);
     }
 
     public static Control View(Bind xenon, Action picked)
     {
-        var providers = JsonSerializer.Deserialize<Provider[]>(xenon.Call("models", "{}"), web)!;
+        var providers = JsonSerializer.Deserialize<Provider[]>(xenon.Call("models", "{}"), Bind.Web)!;
         var provider = new ComboBox { PlaceholderText = "Provider", ItemsSource = providers.Select(p => p.Name).ToArray() };
         var model = new ComboBox { PlaceholderText = "Model" };
         var key = new TextBox { PlaceholderText = "API key", PasswordChar = '•' };
@@ -51,7 +50,7 @@ static class ModelPicker
             var name = p.Models[model.SelectedIndex].Id;
             keys.AddOrUpdate(p.Id, "key", key.Text!);
             Directory.CreateDirectory(Node.Home);
-            File.WriteAllText(file, JsonSerializer.Serialize(new Picked(p.Id, name), web));
+            File.WriteAllText(file, JsonSerializer.Serialize(new Picked(p.Id, name), Bind.Web));
             picked();
         };
         return new StackPanel

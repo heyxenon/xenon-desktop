@@ -40,7 +40,7 @@ sealed class App : Application
             node.Start();
             desktop.Exit += (_, _) => node.Stop();
             screens = new Screens(node);
-            ScreenWindows.Attach(screens);
+            screens.Opened += screen => new WatchWindow(screen).Show();
             ShowTray(desktop);
             _ = Instance.Listen(Open);
             _ = StartGlobalShortcut();
