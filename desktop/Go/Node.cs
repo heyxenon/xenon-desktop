@@ -56,6 +56,9 @@ sealed class Node
     // Sources are the ways this computer can answer, as Go's "sources" says.
     public Source[] Sources { get; private set; } = [];
 
+    // Adding is how much of a model file Go has copied, from 0 to 1.
+    public double Adding { get; private set; }
+
     // A computer with its own battery counts as a laptop.
     public static string Kind => DeviceState.HasBattery() ? "laptop" : "desktop";
 
@@ -145,6 +148,18 @@ sealed class Node
         Changed?.Invoke();
     }
 
+    // AddFile copies the GGUF model file picked, and its mmproj file if picked
+    // too, into this computer's models, and returns the model's name for
+    // "model". Go's reason comes back as the exception's message when it
+    // refuses them.
+    public async Task<string> AddFile(string[] paths)
+    {
+        Adding = 0;
+        var files = paths.Select(path => new { name = Path.GetFileName(path), path }).ToArray();
+        var added = await Task.Run(() => Xenon!.Call<JsonElement>("source.addFile", new { files }));
+        return added.GetProperty("model").GetString()!;
+    }
+
     // Restart starts xenon again, to sign in again.
     public void Restart()
     {
@@ -173,6 +188,10 @@ sealed class Node
                 break;
             case "sources":
                 Sources = json.Deserialize<Source[]>(GoJson.Options) ?? [];
+                break;
+            case "adding": // {"copied","total"} in bytes
+                var copy = json.RootElement;
+                Adding = Math.Min(1, copy.GetProperty("copied").GetDouble() / Math.Max(copy.GetProperty("total").GetDouble(), 1));
                 break;
             case "status":
                 Status = json.RootElement.TryGetProperty("word", out _) ? GoJson.Say(json.RootElement) : null;

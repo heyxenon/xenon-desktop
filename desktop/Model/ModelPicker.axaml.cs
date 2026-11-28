@@ -2,6 +2,7 @@ using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 
 namespace Xenon;
 
@@ -251,8 +252,45 @@ sealed partial class ModelPicker : UserControl
 
     void OnCancel(object? sender, RoutedEventArgs e) => onCancel?.Invoke();
 
+    // A model file picked here goes into Go's models, then answers like one
+    // found on Hugging Face.
+    async void OnAddFile(object? sender, RoutedEventArgs e)
+    {
+        var picked = await TopLevel.GetTopLevel(this)!.StorageProvider.OpenFilePickerAsync(
+            new FilePickerOpenOptions { Title = Words.Model.AddFile, AllowMultiple = true });
+        var paths = picked.Select(file => file.TryGetLocalPath()).OfType<string>().ToArray();
+        if (paths.Length == 0)
+        {
+            return;
+        }
+        addFile.IsEnabled = false;
+        refused.IsVisible = false;
+        copying.IsVisible = true;
+        node.Changed += ShowCopied;
+        try
+        {
+            source.Text = await node.AddFile(paths);
+        }
+        catch (InvalidOperationException failure)
+        {
+            Refuse(GoJson.Say(failure.Message));
+            return;
+        }
+        finally
+        {
+            node.Changed -= ShowCopied;
+            copying.IsVisible = false;
+            addFile.IsEnabled = true;
+        }
+        await UseChosen();
+    }
+
+    void ShowCopied() => copied.Value = node.Adding;
+
+    async void OnSave(object? sender, RoutedEventArgs e) => await UseChosen();
+
     // Saved only once Go takes the model, so a model it refuses isn't kept.
-    async void OnSave(object? sender, RoutedEventArgs e)
+    async Task UseChosen()
     {
         var provider = ChosenProvider!;
         var (id, name) = local

@@ -34,7 +34,7 @@
                  AutomationProperties.Name="{x:Static design:Words+Model.Key}" TextChanged="OnModelOrKeyChanged" />
       </StackPanel>
 
-      <!-- A model that runs here: one found on Hugging Face and its size, or a link to one. -->
+      <!-- A model that runs here: one found on Hugging Face and its size, a link to one, or a file. -->
       <StackPanel x:Name="localPart" Spacing="8" IsVisible="False">
         <TextBox x:Name="search" PlaceholderText="{x:Static design:Words+Model.SearchHf}"
                  AutomationProperties.Name="{x:Static design:Words+Model.SearchHf}" KeyDown="OnSearch" />
@@ -44,6 +44,12 @@
                   AutomationProperties.Name="{x:Static design:Words+Model.Quant}" SelectionChanged="OnQuant" />
         <TextBox x:Name="source" PlaceholderText="{x:Static design:Words+Model.Source}"
                  AutomationProperties.Name="{x:Static design:Words+Model.Source}" TextChanged="OnModelOrKeyChanged" />
+        <!-- Or a GGUF model file on this computer, and its mmproj file if it has one. -->
+        <Button x:Name="addFile" Content="{x:Static design:Words+Model.AddFile}" Click="OnAddFile" />
+        <StackPanel x:Name="copying" Spacing="4" IsVisible="False">
+          <TextBlock Classes="caption" Text="{x:Static design:Words+Model.Copying}" />
+          <ProgressBar x:Name="copied" Maximum="1" />
+        </StackPanel>
       </StackPanel>
 
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
