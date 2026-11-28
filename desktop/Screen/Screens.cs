@@ -170,6 +170,8 @@ sealed partial class Screens
             encoding = wanted;
             Problem = null;
             Changed?.Invoke();
+            // On Wayland the portal session the person allowed for the picture lets input in too.
+            ShowPresses();
         }
         catch (Exception failure) when (failure is InvalidOperationException or PlatformNotSupportedException or System.Runtime.InteropServices.COMException)
         {
