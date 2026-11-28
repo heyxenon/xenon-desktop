@@ -35,7 +35,7 @@ sealed partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             // A device that chose a model before the first run existed has been through it.
-            if (!Node.Welcomed && ModelPicker.Saved() != null)
+            if (!Node.Welcomed && Choice.Saved() != null)
             {
                 Node.SetWelcomed();
             }

@@ -6,10 +6,6 @@ using Avalonia.Threading;
 
 namespace Xenon;
 
-// Account is a sign-in with a subscription, as Go's "account" calls answer
-// it; Problem is a word, said through GoJson.Say.
-record Account(string Provider, string Name, string? Email, JsonElement? Problem);
-
 sealed partial class Onboarding : UserControl
 {
     Node? node;
@@ -156,8 +152,8 @@ sealed partial class Onboarding : UserControl
         ShowAnswer(accountWaiting);
         try
         {
-            await ModelPicker.UseAccount(node, account, Front);
-            Decide(ModelPicker.SavedName()!);
+            await AddSections.UseAccount(node, account, Front);
+            Decide(Choice.SavedName()!);
         }
         catch (InvalidOperationException failure)
         {
@@ -193,7 +189,7 @@ sealed partial class Onboarding : UserControl
     {
         if (node is { Xenon: not null })
         {
-            picker.Content = new ModelPicker(node, Decide, () => ShowAnswer(choices));
+            picker.Content = new AddSections(node, Decide, () => ShowAnswer(choices));
             ShowAnswer(picker);
         }
     }
@@ -222,8 +218,8 @@ sealed partial class Onboarding : UserControl
         {
             return;
         }
-        var own = ModelPicker.Saved();
-        var choice = new ModelPicker.Choice(own?.Provider, own?.Name, ThinkOn: peer.Name);
+        var own = Choice.Saved();
+        var choice = new Choice(own?.Provider, own?.Name, ThinkOn: peer.Name);
         try
         {
             await node.UseModel(choice);
@@ -234,7 +230,7 @@ sealed partial class Onboarding : UserControl
             thinkOnFailed.IsVisible = true;
             return;
         }
-        ModelPicker.Save(choice, peer.Shown);
+        Choice.Save(choice, peer.Shown);
         Decide(Words.Start.UseAiOn(peer.Shown));
     }
 

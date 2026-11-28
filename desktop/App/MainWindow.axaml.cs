@@ -147,7 +147,7 @@ sealed partial class MainWindow : Window
     // Focuses the model picker's first box, or else the chat's message box.
     public void FocusInput()
     {
-        if (body.Content is ModelPicker picker)
+        if (body.Content is AddSections picker)
         {
             picker.FocusFirst();
         }
@@ -403,5 +403,5 @@ sealed partial class MainWindow : Window
         }
     }
 
-    void ShowAddModel() => ShowPage(new ModelPicker(node, _ => ShowModelPage(), ShowModelPage));
+    void ShowAddModel() => ShowPage(new AddSections(node, _ => ShowModelPage(), ShowModelPage));
 }

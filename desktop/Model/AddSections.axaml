@@ -3,7 +3,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:design="clr-namespace:Xenon.Design"
-             x:Class="Xenon.ModelPicker"
+             x:Class="Xenon.AddSections"
              AutomationProperties.Name="{x:Static design:Words+Model.Add}">
   <UserControl.Styles>
     <Style Selector="ComboBox, TextBox">

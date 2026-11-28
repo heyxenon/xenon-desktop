@@ -31,7 +31,7 @@ sealed class Node
 
     public Bind? Xenon { get; private set; }
     // Model is the model Go started with.
-    public ModelPicker.Choice? Model { get; private set; }
+    public Choice? Model { get; private set; }
 
     // Status is what Go says about who answers, such as "Nothing answers
     // yet.", or null when all is well.
@@ -79,7 +79,7 @@ sealed class Node
     public void Start()
     {
         Error = null;
-        var model = ModelPicker.Saved();
+        var model = Choice.Saved();
         Task.Run(() =>
         {
             Bind joining;
@@ -105,7 +105,7 @@ sealed class Node
         });
     }
 
-    void OnStarted(Bind started, ModelPicker.Choice? model)
+    void OnStarted(Bind started, Choice? model)
     {
         Xenon = started;
         Model = model;
@@ -116,7 +116,7 @@ sealed class Node
     // UseModel switches who answers without restarting xenon; a running turn
     // finishes on the model it started with. Go's reason comes back as the
     // exception's message when it refuses the model.
-    public async Task UseModel(ModelPicker.Choice? model)
+    public async Task UseModel(Choice? model)
     {
         if (Xenon is not { } xenon)
         {
@@ -218,7 +218,7 @@ sealed class Node
         Xenon?.Call("result", answer);
     }
 
-    static string Settings(ModelPicker.Choice? model) => JsonSerializer.Serialize(new Dictionary<string, object?>
+    static string Settings(Choice? model) => JsonSerializer.Serialize(new Dictionary<string, object?>
     {
         ["dir"] = Network,
         ["hostname"] = Environment.MachineName.ToLowerInvariant(),

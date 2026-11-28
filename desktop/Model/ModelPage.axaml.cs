@@ -3,21 +3,11 @@ using Avalonia.Interactivity;
 
 namespace Xenon;
 
-// Source is one way this computer can answer, as Go's "sources" lists it:
-// Kind is "local", "account" or "cloud", and State "ready", "loading" or
-// "failed", with Why when it failed.
-record Source(string Id, string Kind, string Provider, string Name, string? Email, string Model, string State, string? Why, bool InUse)
-{
-    public bool Checked => InUse && State == "ready";
-    public bool Loading => InUse && State == "loading";
-    public bool Failed => State == "failed";
-}
-
 sealed partial class ModelPage : UserControl
 {
     readonly Node node;
     readonly Action onAdd;
-    ModelPicker.Provider[]? providers; // Go's "models", for a source with no model in use
+    Provider[]? providers; // Go's "models", for a source with no model in use
 
     public ModelPage(Node node, Action onAdd)
     {
@@ -59,9 +49,9 @@ sealed partial class ModelPage : UserControl
         try
         {
             var (id, name) = source.Kind == "local" ? (source.Model, source.Name) : await FirstModel(xenon, source);
-            var choice = new ModelPicker.Choice(source.Provider, id);
+            var choice = new Choice(source.Provider, id);
             await node.UseModel(choice);
-            ModelPicker.Save(choice, name, source.Kind == "local" ? null : source.Name, source.Email);
+            Choice.Save(choice, name, source.Kind == "local" ? null : source.Name, source.Email);
         }
         catch (InvalidOperationException failure)
         {
@@ -71,7 +61,7 @@ sealed partial class ModelPage : UserControl
 
     async Task<(string Id, string Name)> FirstModel(Bind xenon, Source source)
     {
-        providers ??= await Task.Run(() => xenon.Call<ModelPicker.Provider[]>("models", new { }));
+        providers ??= await Task.Run(() => xenon.Call<Provider[]>("models", new { }));
         var models = providers.First(provider => provider.Id == source.Provider).Models;
         var model = models.FirstOrDefault(model => model.Id == source.Model) ?? models[0];
         return (model.Id, model.Name);
