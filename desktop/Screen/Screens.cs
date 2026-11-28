@@ -15,6 +15,7 @@ sealed partial class Screens
     readonly Dictionary<string, Watched> watched = []; // locked: frames come on Go's thread
     IEncoder? encoder;
     EncoderSettings? encoding;
+    EncodeNews? lastNews; // Go's latest "encode"
     Bind? attached;
 
     // Watchers are the devices watching this screen now.
@@ -146,6 +147,7 @@ sealed partial class Screens
     // A new bitrate retunes the encoder; a new size starts it again at that size.
     async Task Encode(EncodeNews news)
     {
+        lastNews = news;
         if (!news.On)
         {
             encoder?.Dispose();
@@ -162,7 +164,14 @@ sealed partial class Screens
         encoder?.Dispose();
         try
         {
-            encoder = await Video.Encode(wanted, (frame, micros) => attached?.ShareFrame(frame, micros));
+            var started = await Video.Encode(wanted, (frame, micros) => attached?.ShareFrame(frame, micros));
+            // Go may have said more while Wayland asked the person to share.
+            if (!ReferenceEquals(news, lastNews))
+            {
+                started.Dispose();
+                return;
+            }
+            encoder = started;
             encoding = wanted;
         }
         catch (Exception failure) when (failure is InvalidOperationException or PlatformNotSupportedException or System.Runtime.InteropServices.COMException)
