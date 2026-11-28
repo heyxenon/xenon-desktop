@@ -8,8 +8,6 @@ namespace Xenon;
 // and control of it, with each press sent in order.
 sealed class Watched
 {
-    static readonly JsonSerializerOptions web = new(JsonSerializerDefaults.Web);
-
     readonly Bind xenon;
     readonly IDecoder? decoder;
     readonly Channel<object> presses = Channel.CreateUnbounded<object>(new() { SingleReader = true });
@@ -56,11 +54,10 @@ sealed class Watched
 
     public void OnReleased() => Dispatcher.UIThread.Post(() => Released?.Invoke());
 
-    // TakeControl asks Go to control the device, whose person may say no;
-    // it answers null, or why not.
-    public Task<string?> TakeControl() => Call("control", new { target = Device });
+    // TakeControl asks Go to control the device; it answers null, or why not.
+    public Task<string?> TakeControl() => xenon.CallAsync("control", new { target = Device });
 
-    public Task<string?> Release() => Call("release", new { target = Device });
+    public Task<string?> Release() => xenon.CallAsync("release", new { target = Device });
 
     // Press sends one control.Input, e.g. new { mouse = new { x, y, buttons, wheel } }.
     public void Press(object input) => presses.Writer.TryWrite(input);
@@ -76,33 +73,16 @@ sealed class Watched
         decoder?.Dispose();
         Closed?.Invoke();
         await Release();
-        await Call("unwatch", new { device = Device });
+        await xenon.CallAsync("unwatch", new { device = Device });
     }
 
     async Task SendPresses()
     {
         await foreach (var input in presses.Reader.ReadAllAsync())
         {
-            var press = JsonSerializer.SerializeToElement(input, web);
-            var withTarget = new Dictionary<string, object> { ["target"] = Device };
-            foreach (var field in press.EnumerateObject())
-            {
-                withTarget[field.Name] = field.Value;
-            }
-            await Call("press", withTarget);
-        }
-    }
-
-    async Task<string?> Call(string name, object args)
-    {
-        try
-        {
-            await Task.Run(() => xenon.Call(name, JsonSerializer.Serialize(args, web)));
-            return null;
-        }
-        catch (InvalidOperationException failure)
-        {
-            return failure.Message;
+            var press = JsonSerializer.SerializeToNode(input, Bind.Web)!.AsObject();
+            press["target"] = Device;
+            await xenon.CallAsync("press", press);
         }
     }
 }

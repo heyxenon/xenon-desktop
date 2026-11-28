@@ -8,8 +8,6 @@ namespace Xenon;
 // it, and passes the person's answers back to Go. The UI shows what it raises.
 sealed partial class Screens
 {
-    static readonly JsonSerializerOptions web = new(JsonSerializerDefaults.Web);
-
     readonly Node node;
     readonly Presser presser = new();
     readonly Dictionary<string, Watched> watched = []; // locked: frames come on Go's thread
@@ -118,7 +116,7 @@ sealed partial class Screens
         switch (topic)
         {
             case "encode":
-                _ = Encode(body.Deserialize<EncodeNews>(web)!);
+                _ = Encode(body.Deserialize<EncodeNews>(Bind.Web)!);
                 break;
             case "keyframe":
                 encoder?.KeyFrame();
@@ -184,20 +182,5 @@ sealed partial class Screens
     }
 
     // Call answers null, or why Go refused.
-    async Task<string?> Call(string name, object args)
-    {
-        if (attached is not { } xenon)
-        {
-            return null;
-        }
-        try
-        {
-            await Task.Run(() => xenon.Call(name, JsonSerializer.Serialize(args, web)));
-            return null;
-        }
-        catch (InvalidOperationException failure)
-        {
-            return failure.Message;
-        }
-    }
+    Task<string?> Call(string name, object args) => attached?.CallAsync(name, args) ?? Task.FromResult<string?>(null);
 }
