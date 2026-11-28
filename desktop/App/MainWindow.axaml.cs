@@ -48,7 +48,7 @@ sealed partial class MainWindow : Window
         }
         if (intro.Content == onboarding)
         {
-            onboarding.Update(node, Node.Welcomed);
+            onboarding.Update(node);
         }
         ShowIntro();
         chat?.ShowModel();
@@ -67,13 +67,15 @@ sealed partial class MainWindow : Window
         }
     }
 
-    // On the network with who answers decided: the first run goes on to the
+    // On the network: the first run goes on to who answers, then the
     // permissions, and signing in again is done.
     void OnOnboarded()
     {
-        intro.Content = Node.Welcomed ? null : new PermissionsPage(screens, FinishFirstRun);
+        intro.Content = Node.Welcomed ? null : new ModelPage(node, ShowPermissions);
         ShowIntro();
     }
+
+    void ShowPermissions() => intro.Content = new PermissionsPage(screens, FinishFirstRun);
 
     // The model chosen in the first run takes effect now, since restarting
     // xenon earlier would have lost a sign-in under way.
@@ -144,18 +146,7 @@ sealed partial class MainWindow : Window
         Dispatcher.UIThread.Post(() => splash.Land(intro.Content == onboarding ? onboarding.Mark : sideMark), DispatcherPriority.Loaded);
     }
 
-    // Focuses the model picker's first box, or else the chat's message box.
-    public void FocusInput()
-    {
-        if (body.Content is ModelPicker picker)
-        {
-            picker.FocusFirst();
-        }
-        else
-        {
-            chat?.FocusBox();
-        }
-    }
+    public void FocusInput() => chat?.FocusBox();
 
     void ShowChat()
     {
@@ -393,15 +384,11 @@ sealed partial class MainWindow : Window
 
     void OnChangeModel(object? sender, RoutedEventArgs e) => ShowModelPage();
 
-    // ShowModelPage shows who answers and the ways this computer can, from
-    // which Add adds another.
     public void ShowModelPage()
     {
         if (node.Xenon != null)
         {
-            ShowPage(new ModelPage(node, ShowAddModel));
+            ShowPage(new ModelPage(node));
         }
     }
-
-    void ShowAddModel() => ShowPage(new ModelPicker(node, _ => ShowModelPage(), ShowModelPage));
 }

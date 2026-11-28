@@ -1,0 +1,23 @@
+<!-- A row to choose: a device's badge when it is one, a name with a line
+     under it, and on the right a check on the chosen one or a spinner while
+     it loads. -->
+<Button xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:design="clr-namespace:Xenon.Design"
+        x:Class="Xenon.ChoiceRow"
+        Classes="row">
+  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+    <Border x:Name="badge" Classes="badge" IsVisible="False">
+      <PathIcon x:Name="icon" />
+    </Border>
+    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+      <TextBlock x:Name="title" TextTrimming="CharacterEllipsis" />
+      <TextBlock x:Name="detail" Classes="caption" TextWrapping="Wrap" IsVisible="False" />
+    </StackPanel>
+    <Panel Grid.Column="2" VerticalAlignment="Center">
+      <PathIcon x:Name="check" Data="{StaticResource IconCheck}" Width="14" Height="14" Foreground="{DynamicResource Link}" IsVisible="False" />
+      <ProgressBar x:Name="spinner" IsIndeterminate="True" Width="32" MinWidth="0" IsVisible="False"
+                   AutomationProperties.Name="{x:Static design:Words+Model.Loading}" />
+    </Panel>
+  </Grid>
+</Button>

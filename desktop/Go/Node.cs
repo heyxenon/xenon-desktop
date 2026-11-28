@@ -8,10 +8,6 @@ record Peer(string Name, bool Online, string OS, PeerState? State)
 {
     // The device's own label when it has one, else its network name.
     public string Shown => State?.Label is { Length: > 0 } label ? label : Name;
-
-    public string UseAiOn => Words.Start.UseAiOn(Shown);
-
-    public string AnswersWith => Words.Devices.AnswersWith(State?.Model ?? "");
 }
 
 // Model is the ID of the model the device answers with, or "" with none;
@@ -31,7 +27,7 @@ sealed class Node
 
     public Bind? Xenon { get; private set; }
     // Model is the model Go started with.
-    public ModelPicker.Choice? Model { get; private set; }
+    public Choice? Model { get; private set; }
 
     // Status is what Go says about who answers, such as "Nothing answers
     // yet.", or null when all is well.
@@ -56,6 +52,9 @@ sealed class Node
     // Sources are the ways this computer can answer, as Go's "sources" says.
     public Source[] Sources { get; private set; } = [];
 
+    // Providers are Go's "models", read once.
+    public Provider[] Providers { get; private set; } = [];
+
     // A computer with its own battery counts as a laptop.
     public static string Kind => DeviceState.HasBattery() ? "laptop" : "desktop";
 
@@ -79,7 +78,7 @@ sealed class Node
     public void Start()
     {
         Error = null;
-        var model = ModelPicker.Saved();
+        var model = Choice.Saved();
         Task.Run(() =>
         {
             Bind joining;
@@ -105,7 +104,7 @@ sealed class Node
         });
     }
 
-    void OnStarted(Bind started, ModelPicker.Choice? model)
+    void OnStarted(Bind started, Choice? model)
     {
         Xenon = started;
         Model = model;
@@ -115,17 +114,39 @@ sealed class Node
 
     // UseModel switches who answers without restarting xenon; a running turn
     // finishes on the model it started with. Go's reason comes back as the
-    // exception's message when it refuses the model.
-    public async Task UseModel(ModelPicker.Choice? model)
+    // exception's message when it refuses the model, which then isn't saved.
+    public async Task UseModel(Choice model)
     {
         if (Xenon is not { } xenon)
         {
             return;
         }
-        await Task.Run(() => xenon.Call<JsonElement>("model", (object?)model ?? new { }));
+        await Task.Run(() => xenon.Call<JsonElement>("model", model));
+        Choice.Save(model);
         Model = model;
         Changed?.Invoke();
     }
+
+    public async Task ListProviders()
+    {
+        if (Xenon is not { } xenon || Providers.Length > 0)
+        {
+            return;
+        }
+        try
+        {
+            Providers = await Task.Run(() => xenon.Call<Provider[]>("models", new { }));
+        }
+        catch (InvalidOperationException)
+        {
+            return; // names show as IDs
+        }
+        Changed?.Invoke();
+    }
+
+    // ModelName is a model's name as its provider lists it, or its ID when unknown.
+    public string ModelName(string id) =>
+        Providers.SelectMany(provider => provider.Models).FirstOrDefault(model => model.Id == id)?.Name ?? id;
 
     // ListSources asks Go for the sources, which its "sources" event then keeps current.
     public async Task ListSources()
@@ -218,7 +239,7 @@ sealed class Node
         Xenon?.Call("result", answer);
     }
 
-    static string Settings(ModelPicker.Choice? model) => JsonSerializer.Serialize(new Dictionary<string, object?>
+    static string Settings(Choice? model) => JsonSerializer.Serialize(new Dictionary<string, object?>
     {
         ["dir"] = Network,
         ["hostname"] = Environment.MachineName.ToLowerInvariant(),

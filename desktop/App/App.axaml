@@ -148,6 +148,23 @@
       <Setter Property="Foreground" Value="{DynamicResource Fail}" />
     </Style>
 
+    <!-- A device's icon in a ring, green while it's online. -->
+    <Style Selector="Border.badge">
+      <Setter Property="Width" Value="36" />
+      <Setter Property="Height" Value="36" />
+      <Setter Property="CornerRadius" Value="18" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="Background" Value="{DynamicResource Raised}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Quiet}" />
+    </Style>
+    <Style Selector="Border.badge.online">
+      <Setter Property="BorderBrush" Value="{DynamicResource Ok}" />
+    </Style>
+    <Style Selector="Border.badge PathIcon">
+      <Setter Property="Width" Value="18" />
+      <Setter Property="Height" Value="18" />
+    </Style>
+
     <Style Selector="Border.card">
       <Setter Property="Background" Value="{DynamicResource Card}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Rule}" />

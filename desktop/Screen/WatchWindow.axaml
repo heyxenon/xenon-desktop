@@ -1,10 +1,12 @@
-<!-- Another device's screen, edge to edge, with a bar of icons that fades:
-     whose screen it is, control, keyboard, full screen and close. -->
+<!-- Another device's screen, floating over the others, edge to edge, with a
+     bar of icons that fades: whose screen it is, control, keyboard, full
+     screen and close. -->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:design="clr-namespace:Xenon.Design"
         x:Class="Xenon.WatchWindow"
-        Width="960" Height="600" Background="{DynamicResource Video}" Topmost="True">
+        Width="480" Height="270" Background="{DynamicResource Video}" Topmost="True"
+        WindowDecorations="None" WindowStartupLocation="Manual">
   <Window.Styles>
     <Style Selector="Border#bar">
       <Setter Property="Transitions">

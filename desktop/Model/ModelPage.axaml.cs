@@ -3,65 +3,121 @@ using Avalonia.Interactivity;
 
 namespace Xenon;
 
-// Source is one way this computer can answer, as Go's "sources" lists it:
-// Kind is "local", "account" or "cloud", and State "ready", "loading" or
-// "failed", with Why when it failed.
-record Source(string Id, string Kind, string Provider, string Name, string? Email, string Model, string State, string? Why, bool InUse)
-{
-    public bool Checked => InUse && State == "ready";
-    public bool Loading => InUse && State == "loading";
-    public bool Failed => State == "failed";
-}
-
+// ModelPage shows where this computer's chats are answered: on this
+// computer, with one of its models, or on another device. The tab shown
+// first is where they're answered now. In onboarding it ends with Later, or
+// Continue once something answers.
 sealed partial class ModelPage : UserControl
 {
     readonly Node node;
-    readonly Action onAdd;
-    ModelPicker.Provider[]? providers; // Go's "models", for a source with no model in use
+    readonly Action? onContinue;
 
-    public ModelPage(Node node, Action onAdd)
+    public ModelPage(Node node, Action? onContinue = null)
     {
         InitializeComponent();
         this.node = node;
-        this.onAdd = onAdd;
+        this.onContinue = onContinue;
+        onboarding.IsVisible = onContinue != null;
+        another.Content = new AnotherDevice(node);
+        // Hooked up after loading, as the tab strip reports its first selection before the panels exist.
+        tabs.SelectedIndex = node.Model?.ThinkOn == null ? 0 : 1;
+        tabs.SelectionChanged += (_, _) => ShowTab();
+        ShowTab();
         Show();
         node.Changed += Show;
         DetachedFromVisualTree += (_, _) => node.Changed -= Show;
+        _ = node.ListProviders(); // for the models' names
         _ = node.ListSources();
     }
 
-    // Show shows the device that answers for this one, if one does, and
-    // nothing else; else the sources.
-    void Show()
+    void ShowTab()
     {
-        var on = node.Model?.ThinkOn;
-        runsOn.IsVisible = on != null;
-        own.IsVisible = on == null;
-        if (on != null)
-        {
-            answers.Text = Words.Model.Answers(node.Peers.FirstOrDefault(peer => peer.Name == on)?.Shown ?? on);
-            return;
-        }
-        list.ItemsSource = node.Sources;
-        listCard.IsVisible = node.Sources.Length > 0;
+        here.IsVisible = tabs.SelectedIndex == 0;
+        another.IsVisible = !here.IsVisible;
     }
 
-    void OnAdd(object? sender, RoutedEventArgs e) => onAdd();
-
-    // Clicking a source answers with it: its model in use, or else its first.
-    async void OnUse(object? sender, RoutedEventArgs e)
+    void Show()
     {
-        if ((sender as Control)?.DataContext is not Source source || source.InUse || node.Xenon is not { } xenon)
+        sources.Children.Clear();
+        foreach (var source in node.Sources)
+        {
+            sources.Children.Add(Row(source));
+        }
+        sourcesCard.IsVisible = node.Sources.Length > 0;
+        // The ways to add a model show from the start while there's none.
+        if (node.Sources.Length == 0 && adding.Content == null)
+        {
+            adding.Content = new AddSections(node, cancel: null, picked: CloseAdding);
+        }
+        addModel.IsVisible = node.Sources.Length > 0 && adding.Content == null;
+        next.IsEnabled = node.HasModel;
+    }
+
+    ChoiceRow Row(Source source)
+    {
+        var row = new ChoiceRow(source.Name, Detail(source), Mark(source), failed: source.Failed);
+        row.Click += (_, _) => Use(source);
+        // Go refuses to remove the one in use.
+        if (!source.InUse)
+        {
+            var remove = new MenuItem { Header = Words.Common.Remove };
+            remove.Click += (_, _) => Remove(source);
+            row.ContextMenu = new ContextMenu { Items = { remove } };
+        }
+        return row;
+    }
+
+    // A check on the one answering, only while this computer answers.
+    ChoiceMark Mark(Source source) => source.State switch
+    {
+        "loading" => ChoiceMark.Loading,
+        "ready" when source.InUse && node.Model?.ThinkOn == null => ChoiceMark.Chosen,
+        _ => ChoiceMark.None,
+    };
+
+    // Why it failed, that it's loading, the account's email, or the model a
+    // provider answers with.
+    string? Detail(Source source)
+    {
+        if (source.Failed)
+        {
+            return source.Why == null ? null : GoJson.Say(source.Why);
+        }
+        if (source.State == "loading")
+        {
+            return Words.Model.Loading;
+        }
+        if (source.Email != null)
+        {
+            return source.Email;
+        }
+        return source.Kind == "cloud" && source.Model != "" ? node.ModelName(source.Model) : null;
+    }
+
+    void OnAddModel(object? sender, RoutedEventArgs e)
+    {
+        adding.Content = new AddSections(node, cancel: CloseAdding, picked: CloseAdding);
+        Show();
+    }
+
+    void CloseAdding()
+    {
+        adding.Content = null;
+        Show();
+    }
+
+    // The one in use only brings the chats back here.
+    async void Use(Source source)
+    {
+        if (source.InUse && node.Model?.ThinkOn == null)
         {
             return;
         }
         failed.IsVisible = false;
+        await node.ListProviders();
         try
         {
-            var (id, name) = source.Kind == "local" ? (source.Model, source.Name) : await FirstModel(xenon, source);
-            var choice = new ModelPicker.Choice(source.Provider, id);
-            await node.UseModel(choice);
-            ModelPicker.Save(choice, name, source.Kind == "local" ? null : source.Name, source.Email);
+            await node.UseModel(source.InUse ? node.Model! with { ThinkOn = null } : new Choice(source.Provider, ModelOf(source)));
         }
         catch (InvalidOperationException failure)
         {
@@ -69,17 +125,20 @@ sealed partial class ModelPage : UserControl
         }
     }
 
-    async Task<(string Id, string Name)> FirstModel(Bind xenon, Source source)
+    // A local model by its name; an account or a provider with its model in
+    // use, else its first.
+    string ModelOf(Source source)
     {
-        providers ??= await Task.Run(() => xenon.Call<ModelPicker.Provider[]>("models", new { }));
-        var models = providers.First(provider => provider.Id == source.Provider).Models;
-        var model = models.FirstOrDefault(model => model.Id == source.Model) ?? models[0];
-        return (model.Id, model.Name);
+        if (source.Kind == "local" || source.Model != "")
+        {
+            return source.Model;
+        }
+        return node.Providers.First(provider => provider.Id == source.Provider).Models[0].Id;
     }
 
-    async void OnRemove(object? sender, RoutedEventArgs e)
+    async void Remove(Source source)
     {
-        if ((sender as Control)?.DataContext is not Source source || node.Xenon is not { } xenon)
+        if (node.Xenon is not { } xenon)
         {
             return;
         }
@@ -99,4 +158,6 @@ sealed partial class ModelPage : UserControl
         failed.Text = GoJson.Say(why);
         failed.IsVisible = true;
     }
+
+    void OnContinue(object? sender, RoutedEventArgs e) => onContinue?.Invoke();
 }

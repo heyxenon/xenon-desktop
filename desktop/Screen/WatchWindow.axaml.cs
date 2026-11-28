@@ -10,7 +10,8 @@ using Avalonia.Threading;
 
 namespace Xenon;
 
-// WatchWindow shows one device's screen as its pictures come, and while the
+// WatchWindow shows one device's screen as its pictures come, floating at
+// 30% of the screen's width where the person last left it, and while the
 // person controls it, sends the pointer and keys there.
 sealed partial class WatchWindow : Window
 {
@@ -34,6 +35,9 @@ sealed partial class WatchWindow : Window
 
     // The devices whose screen opens next with control, as the person asked.
     static readonly HashSet<string> controlNext = [];
+    // Where the person left each device's window this run, as the ask panel keeps its own.
+    static readonly Dictionary<string, PixelPoint> places = [];
+    bool placing; // moving it ourselves, which isn't the person's place
 
     string Device => screen.Device;
 
@@ -68,6 +72,9 @@ sealed partial class WatchWindow : Window
         area.PointerReleased += OnPointer;
         area.PointerWheelChanged += OnWheel;
         area.DoubleTapped += (_, _) => FullScreen(WindowState != WindowState.FullScreen);
+        deviceName.PointerPressed += (_, e) => BeginMoveDrag(e); // the name always moves the window
+        Opened += (_, _) => Place(16.0 / 9);
+        PositionChanged += (_, _) => Remember();
         AddHandler(KeyDownEvent, OnKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, OnKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         AddHandler(TextInputEvent, OnText, Avalonia.Interactivity.RoutingStrategies.Tunnel);
@@ -94,6 +101,7 @@ sealed partial class WatchWindow : Window
         controlling = false;
         picture.Opacity = 0.4;
         bar.IsVisible = false;
+        note.Text = "";
         endedText.Text = why;
         ended.IsVisible = true;
     }
@@ -118,6 +126,10 @@ sealed partial class WatchWindow : Window
             notShared.Stop();
             note.Text = "";
             ShowControl();
+        }
+        if (bitmap == null && WindowState == WindowState.Normal)
+        {
+            Place((double)width / height); // the first picture gives the window its shape
         }
         if (bitmap?.PixelSize != new PixelSize(width, height))
         {
@@ -229,11 +241,53 @@ sealed partial class WatchWindow : Window
         }
     }
 
+    // While only watching, dragging the picture moves the window; while
+    // controlling, presses go to the device.
     void OnPointer(object? sender, PointerEventArgs e)
     {
         if (controlling)
         {
             Mouse(e, 0);
+        }
+        else if (e is PointerPressedEventArgs pressed && pressed.GetCurrentPoint(this).Properties.IsLeftButtonPressed && WindowState == WindowState.Normal)
+        {
+            BeginMoveDrag(pressed);
+        }
+    }
+
+    // 30% of the screen's width, no taller than 60% of it, in the picture's
+    // shape: where the person last left this device's window, else in the
+    // bottom-right corner, and kept on screen.
+    void Place(double shape)
+    {
+        if ((Screens.ScreenFromWindow(this) ?? Screens.Primary) is not { } screen)
+        {
+            return;
+        }
+        var area = screen.WorkingArea;
+        var width = area.Width * 0.3;
+        var height = width / shape;
+        if (height > area.Height * 0.6)
+        {
+            height = area.Height * 0.6;
+            width = height * shape;
+        }
+        var gap = (int)(16 * screen.Scaling);
+        var at = places.TryGetValue(Device, out var left)
+            ? left
+            : new PixelPoint(area.Right - (int)width - gap, area.Bottom - (int)height - gap);
+        placing = true;
+        Width = width / screen.Scaling;
+        Height = height / screen.Scaling;
+        Position = new PixelPoint(Math.Clamp(at.X, area.X, area.Right - (int)width), Math.Clamp(at.Y, area.Y, area.Bottom - (int)height));
+        placing = false;
+    }
+
+    void Remember()
+    {
+        if (!placing && IsVisible && WindowState == WindowState.Normal)
+        {
+            places[Device] = Position;
         }
     }
 
