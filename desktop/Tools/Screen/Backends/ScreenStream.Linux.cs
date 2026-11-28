@@ -29,12 +29,12 @@ static class ScreenStream
     // The portal's own figure for the stream's size can't be used: GNOME 42 at
     // 150% gives 1712×963 for a stream whose frames, and pointer, are in
     // 2560×1440. So the size comes from a frame, taking one if none has been.
-    public static async Task<Box> Area()
+    public static async Task<Box> Area(CancellationToken cancel = default)
     {
         if (frameSize == null)
         {
             // Take one frame to learn the stream's size.
-            using var frame = await Picture();
+            using var frame = await Picture(cancel);
         }
         var (width, height) = frameSize!.Value;
         return new Box(0, 0, width, height);
@@ -42,10 +42,10 @@ static class ScreenStream
 
     // Picture takes one frame. The portal opens a PipeWire connection that can
     // see the stream; GStreamer's pipewiresrc takes it over and closes it.
-    public static async Task<SKBitmap> Picture()
+    public static async Task<SKBitmap> Picture(CancellationToken cancel = default)
     {
         var (connection, stream) = await RemoteSession.Use(async session =>
-            (await session.ScreenCast.OpenPipeWireRemoteAsync(session.Path, []), session.Stream));
+            (await session.ScreenCast.OpenPipeWireRemoteAsync(session.Path, []), session.Stream), cancel);
         var fd = (int)connection.DangerousGetHandle();
         connection.SetHandleAsInvalid();
         // Waiting for the frame blocks, so it runs off the caller's thread.
