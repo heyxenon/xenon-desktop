@@ -254,10 +254,10 @@ static class Input
     public static Task Hold(string key, bool down) => Backend.Key(modifiers.GetValueOrDefault(key) ?? KeyNamed(key), down);
 
     public static Task SelectAll() => Chord([control, KeyNamed("a")]);
-}
 
-// Key is a key as SharpHook names it and as its X keysym, which the portal takes.
-record Key(KeyCode Code, int Keysym);
+    // Key is a key as SharpHook names it and as its X keysym, which the portal takes.
+    public record Key(KeyCode Code, int Keysym);
+}
 
 // IInputBackend is one way to make input: SharpHook or the portal.
 interface IInputBackend
@@ -276,7 +276,7 @@ interface IInputBackend
     // Wheel turns the wheel; positive notches turn it up, or left when sideways.
     Task Wheel(int notches, bool sideways);
 
-    Task Key(Key key, bool down);
+    Task Key(Input.Key key, bool down);
 
     Task Type(string text);
 }

@@ -133,12 +133,12 @@ sealed partial class AskPanel : Window
 
     void OnKey(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Avalonia.Input.Key.Enter && e.KeyModifiers == KeyModifiers.None)
+        if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None)
         {
             e.Handled = true;
             Send();
         }
-        else if (e.Key == Avalonia.Input.Key.Escape)
+        else if (e.Key == Key.Escape)
         {
             e.Handled = true;
             if (since != null)

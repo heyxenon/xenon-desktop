@@ -17,12 +17,12 @@ sealed partial class ChatView
     // Avalonia's Key is spelled out because the screen tools have a Key too.
     void OnKey(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Avalonia.Input.Key.Enter && e.Source == input && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        if (e.Key == Key.Enter && e.Source == input && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
         {
             e.Handled = true;
             SendBox();
         }
-        else if (e.Key == Avalonia.Input.Key.Escape && Running)
+        else if (e.Key == Key.Escape && Running)
         {
             e.Handled = true;
             Stop();

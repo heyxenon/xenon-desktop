@@ -48,7 +48,7 @@ sealed class PortalInput : IInputBackend
         return RemoteSession.Use(session => session.RemoteDesktop.NotifyPointerAxisDiscreteAsync(session.Path, [], axis, -notches));
     }
 
-    public Task Key(Key key, bool down) => Keysym(key.Keysym, down);
+    public Task Key(Input.Key key, bool down) => Keysym(key.Keysym, down);
 
     // Type presses each character's keysym. Latin-1 characters are their own
     // keysym; any other character's is 0x01000000 plus its code point.

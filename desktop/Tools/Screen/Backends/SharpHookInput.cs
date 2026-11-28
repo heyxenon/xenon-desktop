@@ -35,7 +35,7 @@ sealed class SharpHookInput : IInputBackend
         return Check(simulator.SimulateMouseWheel((short)(notches * notch), axis));
     }
 
-    public Task Key(Key key, bool down)
+    public Task Key(Input.Key key, bool down)
     {
         if (down)
         {
