@@ -80,8 +80,7 @@ sealed class MainWindow : Window
     // FocusInput puts the keyboard focus in the chat's message box, when the chat is showing.
     public void FocusInput() => chat?.FocusInput();
 
-    // A peer, with a way to see its screen while it's online; one that
-    // doesn't share says so when it's tried.
+    // A peer, with a way to see its screen while it's online.
     Control PeerRow(Node.Peer peer)
     {
         var name = new TextBlock { Text = peer.Online ? $"{peer.Name} · online" : $"{peer.Name} · offline", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };

@@ -4,8 +4,8 @@ namespace Xenon;
 
 // Screens shares this computer's screen with the person's other devices and
 // shows theirs: it captures and encodes while Go asks for frames, decodes the
-// screens this computer watches, presses here for the device that controls
-// it, and passes the person's answers back to Go. The UI shows what it raises.
+// screens this computer watches, and presses here for the device that
+// controls it. The UI shows what it raises.
 sealed partial class Screens
 {
     readonly Node node;
