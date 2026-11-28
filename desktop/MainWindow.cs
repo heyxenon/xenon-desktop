@@ -80,8 +80,7 @@ sealed class MainWindow : Window
     // FocusInput puts the keyboard focus in the chat's message box, when the chat is showing.
     public void FocusInput() => chat?.FocusInput();
 
-    // A peer, with a way to see its screen while it's online; one that
-    // doesn't share says so when it's tried.
+    // A peer, with a way to see its screen while it's online.
     Control PeerRow(Node.Peer peer)
     {
         var name = new TextBlock { Text = peer.Online ? $"{peer.Name} · online" : $"{peer.Name} · offline", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
@@ -115,7 +114,8 @@ sealed class MainWindow : Window
     }
 
     // Render shows the node's state above the chat, why the xenon shortcut
-    // doesn't work when it doesn't, and that xenon is acting where its cursor can't show.
+    // doesn't work or this screen can't be shared when it can't, and that
+    // xenon is acting where its cursor can't show.
     public void Render()
     {
         status.Children.Clear();
@@ -146,6 +146,10 @@ sealed class MainWindow : Window
         if (GlobalShortcut.Problem != null)
         {
             status.Children.Add(new TextBlock { Text = GlobalShortcut.Problem, TextWrapping = TextWrapping.Wrap });
+        }
+        if (screens.Problem != null)
+        {
+            status.Children.Add(new TextBlock { Text = screens.Problem, TextWrapping = TextWrapping.Wrap });
         }
         if (Xenon.Cursor.Acting)
         {

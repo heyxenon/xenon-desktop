@@ -9,8 +9,6 @@ sealed class Node
 {
     public record Peer(string Name, bool Online);
 
-    static readonly JsonSerializerOptions web = new(JsonSerializerDefaults.Web);
-
     public static readonly string Home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create), "Xenon");
 
     // Network is the folder Go keeps the network in; its files, the ones
@@ -97,7 +95,7 @@ sealed class Node
                 Peers = json.Deserialize<Peer[]>() ?? [];
                 break;
             case "state":
-                var own = json.Deserialize<Own>(web);
+                var own = json.Deserialize<Own>(Bind.Web);
                 ControlledBy = own?.ControlledBy is { Length: > 0 } by ? by : null;
                 break;
             case "encode":
@@ -145,7 +143,7 @@ sealed class Node
         ["zone"] = Zone(),
         ["model"] = model,
         ["tools"] = Tools.Names,
-    }, web);
+    }, Bind.Web);
 
     // Zone returns the local time zone's IANA name, which is what Go expects.
     static string Zone()

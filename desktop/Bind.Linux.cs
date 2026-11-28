@@ -6,15 +6,13 @@ namespace Xenon;
 // Bind runs xenon's Go side, shared/libxenon/cmd/xenon-stdio, as a process of
 // its own and talks to it in JSON lines over its stdin and stdout. Linux can't
 // load the Go code as a library the way Windows does; that command's doc says why.
-sealed class Bind
+sealed partial class Bind
 {
     // Message is one line from Go: a reply, with its request's id; an event,
     // with its topic; an input to press; or a frame of a watched screen, with its device.
     record Message(long Id, string? Topic, string? Body, string? Error, string? Press, string? Frame, byte[]? Data);
 
     const string stopped = "xenon's background process stopped";
-
-    static readonly JsonSerializerOptions web = new(JsonSerializerDefaults.Web);
 
     readonly Process process;
     readonly Action<string, string> onEvent;
@@ -189,7 +187,7 @@ sealed class Bind
     {
         try
         {
-            return JsonSerializer.Deserialize<Message>(line, web);
+            return JsonSerializer.Deserialize<Message>(line, Web);
         }
         catch (JsonException)
         {

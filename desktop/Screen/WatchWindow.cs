@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
+using Keys = Avalonia.Input.Key;
 
 namespace Xenon;
 
@@ -49,7 +50,7 @@ sealed class WatchWindow : Window
         asking.Tick += (_, _) =>
         {
             asking.Stop();
-            status.Text = $"{screen.Device} is asking the person there to share.";
+            status.Text = $"Waiting for {screen.Device}, where Wayland asks before sharing the screen.";
         };
         notShared.Tick += async (_, _) =>
         {
@@ -123,11 +124,11 @@ sealed class WatchWindow : Window
             await screen.Release();
             return;
         }
-        status.Text = $"Asking {screen.Device}…";
-        var refused = await screen.TakeControl();
-        controlling = refused == null;
+        status.Text = $"Taking control of {screen.Device}…";
+        var why = await screen.TakeControl();
+        controlling = why == null;
         ShowControl();
-        status.Text = refused ?? (controlling ? $"Controlling {screen.Device}" : Title);
+        status.Text = why ?? (controlling ? $"Controlling {screen.Device}" : Title);
         picture.Focus();
     }
 
@@ -168,23 +169,23 @@ sealed class WatchWindow : Window
     }
 
     // KeyName is a key's name for Go's control.Input, or null for one sent as text.
-    static string? KeyName(Avalonia.Input.Key key, bool shortcut) => key switch
+    static string? KeyName(Keys key, bool shortcut) => key switch
     {
-        Avalonia.Input.Key.Enter => "enter",
-        Avalonia.Input.Key.Escape => "escape",
-        Avalonia.Input.Key.Back => "backspace",
-        Avalonia.Input.Key.Tab => "tab",
-        Avalonia.Input.Key.Up => "up",
-        Avalonia.Input.Key.Down => "down",
-        Avalonia.Input.Key.Left => "left",
-        Avalonia.Input.Key.Right => "right",
-        Avalonia.Input.Key.LeftShift or Avalonia.Input.Key.RightShift => "shift",
-        Avalonia.Input.Key.LeftCtrl or Avalonia.Input.Key.RightCtrl => "ctrl",
-        Avalonia.Input.Key.LeftAlt or Avalonia.Input.Key.RightAlt => "alt",
-        Avalonia.Input.Key.LWin or Avalonia.Input.Key.RWin => "cmd",
-        >= Avalonia.Input.Key.F1 and <= Avalonia.Input.Key.F12 => $"f{key - Avalonia.Input.Key.F1 + 1}",
-        >= Avalonia.Input.Key.A and <= Avalonia.Input.Key.Z when shortcut => ((char)('a' + (key - Avalonia.Input.Key.A))).ToString(),
-        >= Avalonia.Input.Key.D0 and <= Avalonia.Input.Key.D9 when shortcut => ((char)('0' + (key - Avalonia.Input.Key.D0))).ToString(),
+        Keys.Enter => "enter",
+        Keys.Escape => "escape",
+        Keys.Back => "backspace",
+        Keys.Tab => "tab",
+        Keys.Up => "up",
+        Keys.Down => "down",
+        Keys.Left => "left",
+        Keys.Right => "right",
+        Keys.LeftShift or Keys.RightShift => "shift",
+        Keys.LeftCtrl or Keys.RightCtrl => "ctrl",
+        Keys.LeftAlt or Keys.RightAlt => "alt",
+        Keys.LWin or Keys.RWin => "cmd",
+        >= Keys.F1 and <= Keys.F12 => $"f{key - Keys.F1 + 1}",
+        >= Keys.A and <= Keys.Z when shortcut => ((char)('a' + (key - Keys.A))).ToString(),
+        >= Keys.D0 and <= Keys.D9 when shortcut => ((char)('0' + (key - Keys.D0))).ToString(),
         _ => null,
     };
 }
