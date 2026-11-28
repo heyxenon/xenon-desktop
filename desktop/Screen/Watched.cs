@@ -65,7 +65,8 @@ sealed class Watched
     // Press sends one control.Input, e.g. new { mouse = new { x, y, buttons, wheel } }.
     public void Press(object input) => presses.Writer.TryWrite(input);
 
-    // Close stops watching and frees the decoder; closing again does nothing.
+    // Close lets go of the device, stops watching and frees the decoder;
+    // closing again does nothing.
     public async Task Close()
     {
         if (!presses.Writer.TryComplete())
@@ -74,6 +75,7 @@ sealed class Watched
         }
         decoder?.Dispose();
         Closed?.Invoke();
+        await Release();
         await Call("unwatch", new { device = Device });
     }
 
