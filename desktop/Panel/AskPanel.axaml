@@ -23,6 +23,19 @@
       <Setter Property="Width" Value="14" />
       <Setter Property="Height" Value="14" />
     </Style>
+    <!-- The orb breathes in the work colour while a turn runs. -->
+    <Style Selector="Ellipse.breathing">
+      <Style.Animations>
+        <Animation Duration="{StaticResource MotionBreathe}" IterationCount="Infinite" PlaybackDirection="Alternate">
+          <KeyFrame Cue="0%">
+            <Setter Property="Opacity" Value="0.15" />
+          </KeyFrame>
+          <KeyFrame Cue="100%">
+            <Setter Property="Opacity" Value="0.8" />
+          </KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
   </Window.Styles>
 
   <Border x:Name="frame" Background="{DynamicResource Container}" CornerRadius="{StaticResource RadiusPanel}" Padding="12"

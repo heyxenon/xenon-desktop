@@ -1,10 +1,8 @@
 using System.Text.Json;
 using Avalonia;
-using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Styling;
 using Avalonia.Threading;
 #if WINDOWS
 using Windows.Win32;
@@ -28,7 +26,6 @@ sealed partial class AskPanel : Window
     bool kept; // an answer shows until the panel is closed
     string written = ""; // the reply as it streams
     int toolCalls;
-    CancellationTokenSource? breathing;
 
     public AskPanel(Node node, Func<string?> currentChat, Action<string?> openInChat, Action chooseModel)
     {
@@ -271,33 +268,12 @@ sealed partial class AskPanel : Window
         }
     }
 
-    // The orb breathes in the work colour while a turn runs.
+    // With less motion, the glow holds still.
     void Breathe(bool working)
     {
-        breathing?.Cancel();
         mark.Opacity = working ? 1 : 0.5;
-        glow.Opacity = 0;
-        if (!working)
-        {
-            return;
-        }
-        if (Motion.Reduced)
-        {
-            glow.Opacity = 0.5;
-            return;
-        }
-        breathing = new CancellationTokenSource();
-        _ = new Animation
-        {
-            Duration = (TimeSpan)this.FindResource("MotionBreathe")!,
-            IterationCount = IterationCount.Infinite,
-            PlaybackDirection = PlaybackDirection.Alternate,
-            Children =
-            {
-                new KeyFrame { Cue = new Cue(0), Setters = { new Setter(OpacityProperty, 0.15) } },
-                new KeyFrame { Cue = new Cue(1), Setters = { new Setter(OpacityProperty, 0.8) } },
-            },
-        }.RunAsync(glow, breathing.Token);
+        glow.Opacity = working && Motion.Reduced ? 0.5 : 0;
+        glow.Classes.Set("breathing", working && !Motion.Reduced);
     }
 
     void OnStop(object? sender, RoutedEventArgs e) => Stop();
