@@ -19,14 +19,14 @@ sealed partial class Screens
     // Watchers are the devices watching this screen now.
     public string[] Watchers { get; private set; } = [];
 
-    // Changed comes when the watchers change.
+    // Problem says why this screen can't be shared, e.g. a missing encoder.
+    public string? Problem { get; private set; }
+
+    // Changed comes when the watchers or the problem change.
     public event Action? Changed;
 
     // Opened comes with each screen this computer starts watching.
     public event Action<Watched>? Opened;
-
-    // Failed says why this screen can't be shared, e.g. a missing encoder.
-    public event Action<string>? Failed;
 
     public Screens(Node node)
     {
@@ -171,11 +171,14 @@ sealed partial class Screens
             }
             encoder = started;
             encoding = wanted;
+            Problem = null;
+            Changed?.Invoke();
         }
         catch (Exception failure) when (failure is InvalidOperationException or PlatformNotSupportedException or System.Runtime.InteropServices.COMException)
         {
             (encoder, encoding) = (null, null);
-            Failed?.Invoke(failure.Message);
+            Problem = failure.Message;
+            Changed?.Invoke();
             // Without a picture to send, the watchers would wait for nothing.
             await StopShowing();
         }

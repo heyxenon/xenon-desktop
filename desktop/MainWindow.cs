@@ -115,7 +115,8 @@ sealed class MainWindow : Window
     }
 
     // Render shows the node's state above the chat, why the xenon shortcut
-    // doesn't work when it doesn't, and that xenon is acting where its cursor can't show.
+    // doesn't work or this screen can't be shared when it can't, and that
+    // xenon is acting where its cursor can't show.
     public void Render()
     {
         status.Children.Clear();
@@ -146,6 +147,10 @@ sealed class MainWindow : Window
         if (GlobalShortcut.Problem != null)
         {
             status.Children.Add(new TextBlock { Text = GlobalShortcut.Problem, TextWrapping = TextWrapping.Wrap });
+        }
+        if (screens.Problem != null)
+        {
+            status.Children.Add(new TextBlock { Text = screens.Problem, TextWrapping = TextWrapping.Wrap });
         }
         if (Xenon.Cursor.Acting)
         {
