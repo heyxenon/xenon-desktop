@@ -144,7 +144,7 @@ sealed partial class MainWindow : Window
         }
         var open = chat?.Id;
         chat = new ChatView(xenon, node);
-        chat.ChatStarted += chatList.PickOpen;
+        chat.ChatStarted += chatList.Repick;
         chat.ChooseModel += ShowModelPage;
         _ = chatList.Load(xenon);
         chat.Open(open);
