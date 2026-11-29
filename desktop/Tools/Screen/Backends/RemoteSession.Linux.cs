@@ -23,14 +23,16 @@ static class RemoteSession
     public record Session(DBusConnection Bus, RemoteDesktop RemoteDesktop, ScreenCast ScreenCast, ObjectPath Path, uint Stream);
 
     static Task<Session>? starting;
+    static CancellationTokenSource stopStarting = new();
+    static int waiting; // callers waiting for starting
     static readonly Lock startingLock = new();
 
     // Use makes one call on the session. A call that fails because the session
     // has ended, as when the person stops it from the desktop, closes it, so
-    // the next call starts a new one.
-    public static async Task<T> Use<T>(Func<Session, Task<T>> call)
+    // the next call starts a new one. Cancel stops waiting for the session.
+    public static async Task<T> Use<T>(Func<Session, Task<T>> call, CancellationToken cancel = default)
     {
-        var session = await Started();
+        var session = await Started(cancel);
         try
         {
             return await call(session);
@@ -54,34 +56,57 @@ static class RemoteSession
         return true;
     });
 
-    // Started returns the session, starting one if there is none or the last start failed.
-    public static Task<Session> Started()
+    // Allowed says the person allowed a session: one runs, or a kept token
+    // starts the next without asking.
+    public static bool Allowed => starting is { IsCompletedSuccessfully: true } || File.Exists(tokenFile);
+
+    // Started returns the session, starting one if there is none or the last
+    // start failed. Once every caller waiting for a start has cancelled, the
+    // start stops, and the desktop's dialog with it.
+    public static async Task<Session> Started(CancellationToken cancel = default)
     {
+        Task<Session> start;
         lock (startingLock)
         {
             if (starting == null || starting.IsFaulted || starting.IsCanceled)
             {
-                starting = Start();
+                stopStarting = new CancellationTokenSource();
+                starting = Start(stopStarting.Token);
             }
-            return starting;
+            start = starting;
+            waiting++;
+        }
+        try
+        {
+            return await start.WaitAsync(cancel);
+        }
+        finally
+        {
+            lock (startingLock)
+            {
+                if (--waiting == 0 && !start.IsCompleted)
+                {
+                    stopStarting.Cancel();
+                }
+            }
         }
     }
 
     // Request makes a portal request that, refused, says what xenon needs.
-    static Task<Dictionary<string, VariantValue>> Request(DBusConnection bus, Func<string, Task<ObjectPath>> ask) =>
-        Portal.Request(bus, Access.RemoteDesktop.Missing, ask);
+    static Task<Dictionary<string, VariantValue>> Request(DBusConnection bus, Func<string, Task<ObjectPath>> ask, CancellationToken cancel) =>
+        Portal.Request(bus, Access.RemoteDesktop.Missing, ask, cancel);
 
     // Start starts a session on a connection of xenon's own, which it keeps,
     // since the portal ends the session when that connection closes. A start
     // that fails, or that the person refuses or never answers, closes it, so
     // no half-made session stays open.
-    static async Task<Session> Start()
+    static async Task<Session> Start(CancellationToken cancel)
     {
         var bus = new DBusConnection(DBusAddress.Session!);
         try
         {
             await bus.ConnectAsync();
-            return await StartOn(bus);
+            return await StartOn(bus, cancel);
         }
         catch
         {
@@ -93,7 +118,7 @@ static class RemoteSession
     // StartOn asks for the keyboard and pointer, and for one screen, since
     // absolute pointer positions are given within a shared screen, and
     // pictures come from it.
-    static async Task<Session> StartOn(DBusConnection bus)
+    static async Task<Session> StartOn(DBusConnection bus, CancellationToken cancel)
     {
         var portal = new DBusService(bus, Portal.Name);
         var remoteDesktop = portal.CreateRemoteDesktop(Portal.Path);
@@ -103,19 +128,19 @@ static class RemoteSession
         {
             ["handle_token"] = token,
             ["session_handle_token"] = token,
-        }));
+        }), cancel);
         var path = new ObjectPath(created["session_handle"].GetString());
 
-        await Request(bus, token => remoteDesktop.SelectDevicesAsync(path, DeviceOptions(token)));
+        await Request(bus, token => remoteDesktop.SelectDevicesAsync(path, DeviceOptions(token)), cancel);
         await Request(bus, token => screenCast.SelectSourcesAsync(path, new()
         {
             ["handle_token"] = token,
             ["types"] = monitor,
-        }));
+        }), cancel);
         var started = await Request(bus, token => remoteDesktop.StartAsync(path, "", new()
         {
             ["handle_token"] = token,
-        }));
+        }), cancel);
 
         if ((started["devices"].GetUInt32() & (keyboard | pointer)) != (keyboard | pointer))
         {

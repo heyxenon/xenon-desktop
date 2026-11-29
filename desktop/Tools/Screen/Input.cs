@@ -240,6 +240,16 @@ static class Input
     // Type enters text as characters, whatever the keyboard layout.
     public static Task Type(string text) => Backend.Type(text);
 
+    // Presses from a device that controls this one come one at a time: the
+    // pointer, a button, the wheel, or a key by control.Input's names.
+    public static Task PointTo((int X, int Y) at) => Backend.Move(at);
+
+    public static Task Hold(MouseButton button, bool down) => Backend.Button(button, down);
+
+    public static Task Roll(int notches) => Backend.Wheel(notches, sideways: false);
+
+    public static Task Hold(string key, bool down) => Backend.Key(modifiers.GetValueOrDefault(key) ?? KeyNamed(key), down);
+
     public static Task SelectAll() => Chord([control, KeyNamed("a")]);
 }
 

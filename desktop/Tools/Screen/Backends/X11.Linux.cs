@@ -56,6 +56,16 @@ static partial class X11
     static readonly Lock turn = new();
     static nint display;
 
+    // Screen is the whole X screen, the root window's size.
+    public static Box Screen()
+    {
+        lock (turn)
+        {
+            var (width, height) = RootSize(XDefaultRootWindow(Display()));
+            return new Box(0, 0, (int)width, (int)height);
+        }
+    }
+
     // ActiveWindow is where the window manager's active window is, or null when there is none.
     public static Box? ActiveWindow()
     {
@@ -86,7 +96,7 @@ static partial class X11
         lock (turn)
         {
             var root = XDefaultRootWindow(Display());
-            XGetGeometry(display, root, out _, out _, out _, out var screenWidth, out var screenHeight, out _, out _);
+            var (screenWidth, screenHeight) = RootSize(root);
             var left = Math.Max(box.X, 0);
             var top = Math.Max(box.Y, 0);
             var width = Math.Min(box.X + box.Width, (int)screenWidth) - left;
@@ -277,7 +287,7 @@ static partial class X11
         lock (turn)
         {
             var root = XDefaultRootWindow(Display());
-            XGetGeometry(display, root, out _, out _, out _, out var width, out var height, out _, out _);
+            var (width, height) = RootSize(root);
             var attributes = new XSetWindowAttributes();
             window = XCreateWindow(display, root, 0, 0, width, height, 0, copyFromParent, inputOutput, copyFromParent, 0, ref attributes);
             XShapeCombineRectangles(display, window, shapeBounding, 0, 0, 0, 0, shapeSet, unsorted);
@@ -332,6 +342,13 @@ static partial class X11
                 XFlush(display);
             }
         }
+    }
+
+    // RootSize is the root window's size, the whole X screen. The caller holds turn.
+    static (uint Width, uint Height) RootSize(nuint root)
+    {
+        XGetGeometry(display, root, out _, out _, out _, out var width, out var height, out _, out _);
+        return (width, height);
     }
 
     // ActiveWindowId reads the root window's _NET_ACTIVE_WINDOW, or 0 when it isn't set.

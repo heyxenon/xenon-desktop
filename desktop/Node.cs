@@ -9,8 +9,6 @@ sealed class Node
 {
     public record Peer(string Name, bool Online);
 
-    static readonly JsonSerializerOptions web = new(JsonSerializerDefaults.Web);
-
     public static readonly string Home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create), "Xenon");
 
     // Network is the folder Go keeps the network in; its files, the ones
@@ -30,6 +28,16 @@ sealed class Node
     public event Action? Started;
     public event Action? Changed;
     public event Action<string, JsonElement>? Chatted;
+
+    // Screened comes with the events about sharing, watching and control,
+    // on the UI thread.
+    public event Action<string, JsonElement>? Screened;
+
+    // ControlledBy is the device pressing on this computer now, if any.
+    public string? ControlledBy { get; private set; }
+
+    // Own is the part of this device's state the app shows.
+    record Own(string? ControlledBy);
 
     public void Start()
     {
@@ -86,6 +94,18 @@ sealed class Node
             case "peers":
                 Peers = json.Deserialize<Peer[]>() ?? [];
                 break;
+            case "state":
+                var own = json.Deserialize<Own>(Bind.Web);
+                ControlledBy = own?.ControlledBy is { Length: > 0 } by ? by : null;
+                break;
+            case "encode":
+            case "keyframe":
+            case "watchers":
+            case "unwatched":
+            case "watchOpened":
+            case "released":
+                Screened?.Invoke(topic, json.RootElement.Clone());
+                return;
             case "removed":
                 Restart(); // signs in again
                 return;
@@ -123,7 +143,7 @@ sealed class Node
         ["zone"] = Zone(),
         ["model"] = model,
         ["tools"] = Tools.Names,
-    }, web);
+    }, Bind.Web);
 
     // Zone returns the local time zone's IANA name, which is what Go expects.
     static string Zone()
