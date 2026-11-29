@@ -44,7 +44,7 @@ sealed partial class DevicesPage : UserControl
         if (peer.Online && peer.ShowsScreen)
         {
             var control = node.CanPress(peer.Name);
-            ToolTip.SetTip(row, control ? Words.Control.Take : Words.Control.Watch);
+            row.ShowAction(control ? Words.Control.Take : Words.Control.Watch);
             row.Click += (_, _) => Open(peer.Name, control);
         }
         else

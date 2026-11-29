@@ -25,4 +25,13 @@ sealed partial class ChoiceRow : Button
         check.IsVisible = mark == ChoiceMark.Chosen;
         AutomationProperties.SetName(this, detail == null ? title : $"{title}, {detail}");
     }
+
+    // ShowAction names what clicking the row does, at its end, as rows don't
+    // light up under the pointer.
+    public void ShowAction(string name)
+    {
+        action.Text = name;
+        action.IsVisible = true;
+        AutomationProperties.SetHelpText(this, name);
+    }
 }
