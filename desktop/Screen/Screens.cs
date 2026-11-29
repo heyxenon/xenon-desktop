@@ -149,7 +149,7 @@ sealed partial class Screens
                 Open(body.GetProperty("device").GetString()!, body.TryGetProperty("control", out var control) && control.GetBoolean());
                 break;
             case "released":
-                Find(body.GetProperty("target").GetString()!)?.OnReleased();
+                Find(body.GetProperty("target").GetString()!)?.OnReleased(body.TryGetProperty("why", out var why) ? why.GetString() : null);
                 break;
         }
     }

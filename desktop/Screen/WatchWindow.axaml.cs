@@ -91,7 +91,12 @@ sealed partial class WatchWindow : Window
         {
             End(problem);
         }
-        else if (screen.Control || controlNext.Remove(Device))
+        else if (screen.Control)
+        {
+            controlling = true; // Go takes it for the tool, and says "released" if it can't
+            ShowControl();
+        }
+        else if (controlNext.Remove(Device))
         {
             _ = TakeControl();
         }
@@ -115,10 +120,12 @@ sealed partial class WatchWindow : Window
         ended.IsVisible = true;
     }
 
-    // Released is Go saying control ended, from either side.
-    void Released()
+    // Released is Go saying control ended, from either side, or never started.
+    void Released(string? why)
     {
         controlling = false;
+        controlWord = why != null ? GoJson.Say(why) : null;
+        ShowNote();
         ShowControl();
     }
 
