@@ -141,6 +141,7 @@ sealed partial class WatchWindow : Window
         {
             bitmap = new WriteableBitmap(new PixelSize(width, height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Opaque);
             picture.Source = bitmap;
+            ShowNote();
         }
         using (var buffer = bitmap.Lock())
         {
@@ -149,8 +150,19 @@ sealed partial class WatchWindow : Window
         picture.InvalidateVisual();
     }
 
-    // ShowNote says what control is doing, or else that the picture waits to be shared.
-    void ShowNote() => note.Text = controlWord ?? (askedToShare ? Words.Watching.AskingShare(Device) : "");
+    // ShowNote says what control is doing, or else why there's no picture.
+    void ShowNote() => note.Text = controlWord ?? NoPictureNote();
+
+    // NoPictureNote says the picture waits to be shared or, while controlling,
+    // that the area stands for the screen; "" until a moment has passed.
+    string NoPictureNote()
+    {
+        if (bitmap != null || !askedToShare)
+        {
+            return "";
+        }
+        return controlling ? Words.Control.NoPicture(Device) : Words.Watching.AskingShare(Device);
+    }
 
     void ShowBar()
     {
@@ -203,6 +215,10 @@ sealed partial class WatchWindow : Window
         ShowNote();
         var why = await screen.TakeControl();
         controlling = why == null;
+        if (controlling)
+        {
+            notShared.Stop(); // a device that doesn't share is still controlled, through the area
+        }
         ShowControl();
         controlWord = why != null ? GoJson.Say(why) : null;
         ShowNote();
@@ -229,12 +245,14 @@ sealed partial class WatchWindow : Window
     }
 
     // Where the pointer is across the picture, 0..1, leaving out the bars
-    // that fit it into the window; null outside it.
+    // that fit it into the window; null outside it. Without a picture, the
+    // whole area stands for the screen, edge to edge.
     Point? OnPicture(PointerEventArgs e)
     {
         if (bitmap == null)
         {
-            return null;
+            var spot = e.GetPosition(area);
+            return new Point(spot.X / area.Bounds.Width, spot.Y / area.Bounds.Height);
         }
         var bounds = picture.Bounds;
         var scale = Math.Min(bounds.Width / bitmap.Size.Width, bounds.Height / bitmap.Size.Height);
