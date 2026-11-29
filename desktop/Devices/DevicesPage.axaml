@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:design="clr-namespace:Xenon.Design"
+             x:Class="Xenon.DevicesPage"
+             AutomationProperties.Name="{x:Static design:Words+Devices.Title}">
+  <ScrollViewer>
+    <StackPanel MaxWidth="640" Margin="24" Spacing="24">
+      <TextBlock Classes="title" Text="{x:Static design:Words+Devices.Title}" />
+
+      <StackPanel Spacing="6">
+        <Border Classes="card">
+          <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+              <Border Classes="badge online">
+                <PathIcon x:Name="thisIcon" />
+              </Border>
+              <TextBlock x:Name="thisDevice" Grid.Column="1" FontWeight="SemiBold" VerticalAlignment="Center"
+                         TextTrimming="CharacterEllipsis" AutomationProperties.HeadingLevel="2" />
+            </Grid>
+            <StackPanel x:Name="showing" Orientation="Horizontal" Spacing="8" IsVisible="False">
+              <TextBlock x:Name="showingText" Classes="caption" VerticalAlignment="Center" TextWrapping="Wrap"
+                         AutomationProperties.LiveSetting="Polite" />
+              <Button Classes="danger" Content="{x:Static design:Words+Share.StopShowing}" Click="OnStopShowing" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+      <StackPanel Spacing="6">
+        <TextBlock Classes="caption" FontWeight="SemiBold" Margin="4,0" Text="{x:Static design:Words+Devices.Others}"
+                   AutomationProperties.HeadingLevel="2" />
+        <Border Classes="card" Padding="6">
+          <StackPanel Spacing="2">
+            <StackPanel x:Name="devices" Spacing="2" />
+            <TextBlock x:Name="alone" Classes="quiet" Margin="10,6" Text="{x:Static design:Words+Devices.Alone}" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+      <StackPanel Spacing="6" HorizontalAlignment="Left">
+        <Button x:Name="leave" Classes="danger" Click="OnLeave">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <PathIcon Data="{StaticResource IconLeave}" Width="16" Height="16" />
+            <TextBlock x:Name="leaveText" Text="{x:Static design:Words+Leave.Network}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

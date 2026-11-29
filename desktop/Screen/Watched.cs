@@ -80,7 +80,7 @@ sealed class Watched
     {
         await foreach (var input in presses.Reader.ReadAllAsync())
         {
-            var press = JsonSerializer.SerializeToNode(input, Bind.Web)!.AsObject();
+            var press = JsonSerializer.SerializeToNode(input, GoJson.Options)!.AsObject();
             press["target"] = Device;
             await xenon.CallAsync("press", press);
         }

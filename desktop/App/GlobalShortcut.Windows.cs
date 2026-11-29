@@ -27,7 +27,7 @@ static partial class GlobalShortcut
         var modifiers = HOT_KEY_MODIFIERS.MOD_ALT | HOT_KEY_MODIFIERS.MOD_SHIFT | HOT_KEY_MODIFIERS.MOD_NOREPEAT;
         if (!PInvoke.RegisterHotKey(HWND.Null, 1, modifiers, (uint)VIRTUAL_KEY.VK_SPACE))
         {
-            answered.SetResult(taken);
+            answered.SetResult(Words.Shortcut.Taken);
             return;
         }
         answered.SetResult(null);

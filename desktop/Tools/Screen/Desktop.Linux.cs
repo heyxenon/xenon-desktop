@@ -58,6 +58,9 @@ static class Desktop
     // Readable is the desktop's accessibility switch; apps show their elements only while it's on.
     public static Task<bool> Readable() => Launcher().CreateStatus("/org/a11y/bus").GetIsEnabledAsync();
 
+    // Sets the same switch as the desktop's accessibility settings.
+    public static Task TurnOnReading() => Launcher().CreateStatus("/org/a11y/bus").SetIsEnabledAsync(true);
+
     static DBusService Launcher() => new(DBusConnection.Session, "org.a11y.Bus");
 
     // Connection returns the connection, connecting again when there is none.

@@ -15,6 +15,8 @@ sealed class SharpHookInput : IInputBackend
     // Allowed is true: nothing asks the person.
     public Task<bool> Allowed() => Task.FromResult(true);
 
+    public bool AllowedNow => true;
+
     public Task Move((int X, int Y) at) => Check(simulator.SimulateMouseMovement((short)at.X, (short)at.Y));
 
     public Task Button(MouseButton button, bool down)
@@ -33,7 +35,7 @@ sealed class SharpHookInput : IInputBackend
         return Check(simulator.SimulateMouseWheel((short)(notches * notch), axis));
     }
 
-    public Task Key(Key key, bool down)
+    public Task Key(Input.Key key, bool down)
     {
         if (down)
         {

@@ -76,6 +76,9 @@ static class Input
     // portal asks the person, the first time.
     public static Task<bool> Allowed() => Backend.Allowed();
 
+    // Unlike Allowed, never asks the person.
+    public static bool AllowedNow => Backend.AllowedNow;
+
     public static async Task Click((int X, int Y) at)
     {
         await Move(at);
@@ -251,16 +254,19 @@ static class Input
     public static Task Hold(string key, bool down) => Backend.Key(modifiers.GetValueOrDefault(key) ?? KeyNamed(key), down);
 
     public static Task SelectAll() => Chord([control, KeyNamed("a")]);
-}
 
-// Key is a key as SharpHook names it and as its X keysym, which the portal takes.
-record Key(KeyCode Code, int Keysym);
+    // Key is a key as SharpHook names it and as its X keysym, which the portal takes.
+    public record Key(KeyCode Code, int Keysym);
+}
 
 // IInputBackend is one way to make input: SharpHook or the portal.
 interface IInputBackend
 {
     // Allowed says whether the person lets xenon make input this way.
     Task<bool> Allowed();
+
+    // Never asks the person.
+    bool AllowedNow { get; }
 
     // Move puts the pointer at a point on the screen, in screen pixels.
     Task Move((int X, int Y) at);
@@ -270,7 +276,7 @@ interface IInputBackend
     // Wheel turns the wheel; positive notches turn it up, or left when sideways.
     Task Wheel(int notches, bool sideways);
 
-    Task Key(Key key, bool down);
+    Task Key(Input.Key key, bool down);
 
     Task Type(string text);
 }

@@ -1,0 +1,13 @@
+<!-- Paths from shared/assets/logo/mark.svg. -->
+<Viewbox xmlns="https://github.com/avaloniaui"
+         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+         xmlns:design="clr-namespace:Xenon.Design"
+         x:Class="Xenon.Mark"
+         AutomationProperties.Name="{x:Static design:Words+App.Name}">
+  <Canvas Width="240" Height="240">
+    <Path Stroke="{DynamicResource MarkBlue}" StrokeThickness="18" StrokeLineCap="Round"
+          Data="M24 120h14c40 0 46-100 82 0s42 0 82 0h14" />
+    <Path Stroke="{DynamicResource MarkInk}" StrokeThickness="18" StrokeLineCap="Round"
+          Data="M24 120h14c40 0 46 100 82 0s42 0 82 0h14" />
+  </Canvas>
+</Viewbox>

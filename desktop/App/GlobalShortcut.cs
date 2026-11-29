@@ -5,8 +5,6 @@ namespace Xenon;
 // GlobalShortcut.Windows.cs and GlobalShortcut.Linux.cs.
 static partial class GlobalShortcut
 {
-    const string taken = "Another app already uses Alt+Shift+Space, so the xenon shortcut doesn't work.";
-
     // Problem says why the keys don't reach xenon. It's null while they do,
     // and until Start knows.
     public static string? Problem { get; private set; }

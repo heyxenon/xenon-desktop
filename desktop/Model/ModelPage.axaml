@@ -1,0 +1,37 @@
+<!-- Where this computer's chats are answered: here, with one of its models,
+     or on another device of the network. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:design="clr-namespace:Xenon.Design"
+             x:Class="Xenon.ModelPage"
+             AutomationProperties.Name="{x:Static design:Words+Model.Label}">
+  <ScrollViewer>
+    <StackPanel MaxWidth="640" Margin="24" Spacing="24">
+      <TextBlock Classes="title" Text="{x:Static design:Words+Model.Label}" />
+
+      <TabStrip x:Name="tabs" HorizontalAlignment="Center">
+        <TabStripItem Content="{x:Static design:Words+Devices.ThisDevice}" />
+        <TabStripItem Content="{x:Static design:Words+Model.AnotherDevice}" />
+      </TabStrip>
+
+      <!-- This computer's models; Remove is in a row's menu. -->
+      <StackPanel x:Name="here" Spacing="12">
+        <Border x:Name="sourcesCard" Classes="card" Padding="6">
+          <StackPanel x:Name="sources" Spacing="2" />
+        </Border>
+        <TextBlock x:Name="failed" Classes="fail" TextWrapping="Wrap" IsVisible="False" />
+        <Button x:Name="addModel" Classes="text" Foreground="{DynamicResource Link}"
+                Content="{x:Static design:Words+Model.AddModel}" Click="OnAddModel" />
+        <ContentControl x:Name="adding" />
+      </StackPanel>
+
+      <ContentControl x:Name="another" />
+
+      <!-- Onboarding only. -->
+      <Grid x:Name="footer" ColumnDefinitions="Auto,*,Auto" IsVisible="False">
+        <Button Classes="text" Content="{x:Static design:Words+Start.Later}" Click="OnContinue" />
+        <Button x:Name="next" Grid.Column="2" Classes="accent" Content="{x:Static design:Words+Common.Continue}" Click="OnContinue" />
+      </Grid>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

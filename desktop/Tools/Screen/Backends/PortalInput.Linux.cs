@@ -30,6 +30,9 @@ sealed class PortalInput : IInputBackend
         }
     }
 
+    // True once a session runs, or a kept token will start one without asking.
+    public bool AllowedNow => RemoteSession.Allowed;
+
     // Move places the pointer in the shared screen's own pixels, as
     // ScreenStream.Area measures them.
     public Task Move((int X, int Y) at) => RemoteSession.Use(session =>
@@ -45,7 +48,7 @@ sealed class PortalInput : IInputBackend
         return RemoteSession.Use(session => session.RemoteDesktop.NotifyPointerAxisDiscreteAsync(session.Path, [], axis, -notches));
     }
 
-    public Task Key(Key key, bool down) => Keysym(key.Keysym, down);
+    public Task Key(Input.Key key, bool down) => Keysym(key.Keysym, down);
 
     // Type presses each character's keysym. Latin-1 characters are their own
     // keysym; any other character's is 0x01000000 plus its code point.

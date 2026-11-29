@@ -1,13 +1,13 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Themes.Fluent;
+using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 
 namespace Xenon;
 
-// One app for Windows and Linux, with the UI built in code. It keeps running
-// in the tray after its window closes, until Quit.
+// One app for Windows and Linux; it keeps running in the tray after its window
+// closes, until Quit.
 static class Program
 {
     [STAThread]
@@ -21,27 +21,25 @@ static class Program
     }
 }
 
-sealed class App : Application
+sealed partial class App : Application
 {
     readonly Node node = new();
     MainWindow? window;
     Screens? screens;
+    AskPanel? panel;
 
-    public override void Initialize() => Styles.Add(new FluentTheme());
+    public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            if (!Directory.Exists(Node.Home))
-            {
-                Startup.Enable();
-            }
             node.Start();
             desktop.Exit += (_, _) => node.Stop();
             screens = new Screens(node);
-            screens.Opened += screen => new WatchWindow(screen).Show();
-            ShowTray(desktop);
+            screens.Opened += screen => new WatchWindow(screen, node).Show();
+            // The tray icon and the node's events keep the Tray alive.
+            new Tray(node, screens, Open, () => Ask(), NewChat, () => desktop.Shutdown());
             _ = Instance.Listen(Open);
             _ = StartGlobalShortcut();
             if (desktop.Args?.Contains(Startup.Background) != true)
@@ -61,6 +59,12 @@ sealed class App : Application
             // Closing it only hides it, but a window closed from outside
             // xenon can't be shown again, so the next open makes a new one.
             window.Closed += (_, _) => window = null;
+            // The panel gives way to the window, and stands in for it while a
+            // turn runs with the window in the back.
+            window.Activated += (_, _) => panel?.PutAway();
+            window.Deactivated += (_, _) => ShowRunning();
+            // After the window has put the focus in its chat, so the panel keeps it.
+            window.FirstRunFinished += () => Dispatcher.UIThread.Post(() => Ask(Words.Start.ShortcutHint("Alt+Shift+Space")), DispatcherPriority.Background);
         }
         if (window.WindowState == WindowState.Minimized)
         {
@@ -76,23 +80,38 @@ sealed class App : Application
     // window says why they don't, if they don't.
     async Task StartGlobalShortcut()
     {
-        await GlobalShortcut.Start(() => Dispatcher.UIThread.Post(Open));
-        window?.Render();
+        await GlobalShortcut.Start(() => Dispatcher.UIThread.Post(() => Ask()));
+        window?.ShowShortcutProblem();
     }
 
-    void ShowTray(IClassicDesktopStyleApplicationLifetime desktop)
+    // Ask opens the quick-ask panel, the xenon shortcut's answer.
+    void Ask(string? hint = null) => Panel().Open(hint);
+
+    void ShowRunning()
     {
-        var open = new NativeMenuItem("Open xenon");
-        open.Click += (_, _) => Open();
-        var quit = new NativeMenuItem("Quit xenon");
-        quit.Click += (_, _) => desktop.Shutdown();
-        var tray = new TrayIcon
+        if (window is { Answering: true, OpenChatId: { } chat })
         {
-            Icon = new WindowIcon(typeof(App).Assembly.GetManifestResourceStream("tray-icon.png")!),
-            ToolTipText = "xenon",
-            Menu = [open, quit],
-        };
-        tray.Clicked += (_, _) => Open();
-        TrayIcon.SetIcons(this, [tray]);
+            Panel().ShowRunning(chat);
+        }
+    }
+
+    AskPanel Panel() => panel ??= new AskPanel(node, () => window?.OpenChatId, OpenInChat, ChooseModel);
+
+    void OpenInChat(string? chat)
+    {
+        Open();
+        window!.OpenChat(chat);
+    }
+
+    void ChooseModel()
+    {
+        Open();
+        window!.ShowModelPage();
+    }
+
+    void NewChat()
+    {
+        Open();
+        window!.NewChat();
     }
 }

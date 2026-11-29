@@ -41,7 +41,7 @@ sealed class Presser
         {
             try
             {
-                await Press(JsonSerializer.Deserialize<Pressed>(input, Bind.Web)!);
+                await Press(JsonSerializer.Deserialize<Pressed>(input, GoJson.Options)!);
             }
             catch (Exception e) when (e is JsonException or ArgumentException or InvalidOperationException)
             {

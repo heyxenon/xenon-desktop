@@ -1,0 +1,281 @@
+using System.Text.Json;
+using Avalonia.Threading;
+
+namespace Xenon;
+
+// State is null while the device is offline.
+record Peer(string Name, bool Online, string OS, PeerState? State)
+{
+    // The device's own label when it has one, else its network name.
+    public string Shown => State?.Label is { Length: > 0 } label ? label : Name;
+
+    // ShowsScreen says xenon there can share its screen: an iPhone once its person starts it there.
+    public bool ShowsScreen => State?.Platform is "android" or "ios" or "macos" or "windows" or "linux";
+}
+
+// Model is the ID of the model the device answers with, or "" with none;
+// Presses says it can press on itself now, so it can be controlled;
+// BuddyFor are the devices it presses on as their Bluetooth keyboard.
+record PeerState(string Label, string Kind, string? Model, string Platform = "", bool Presses = false, string[]? BuddyFor = null);
+
+// Node is this computer on the network. It runs xenon and answers tool calls
+// for as long as the app runs, with or without a window.
+sealed class Node
+{
+    public static readonly string Home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create), "Xenon");
+
+    // Network is the folder Go keeps the network in; its files, the ones
+    // people send and share, are in its xenon folder.
+    public static readonly string Network = Path.Combine(Home, "network");
+    public static readonly string Files = Path.Combine(Network, "xenon");
+
+    public Bind? Xenon { get; private set; }
+    // Model is the model Go started with.
+    public Choice? Model { get; private set; }
+
+    // Status is what Go says about who answers, such as "Nothing answers
+    // yet.", or null when all is well.
+    public string? Status { get; private set; }
+    public bool HasModel => Model != null;
+
+    static readonly string welcomedFile = Path.Combine(Home, "welcomed");
+
+    // Welcomed says whether this device has been through the first run.
+    public static bool Welcomed => File.Exists(welcomedFile);
+
+    public static void SetWelcomed()
+    {
+        Directory.CreateDirectory(Home);
+        File.WriteAllText(welcomedFile, "");
+    }
+    public string? Error { get; private set; }
+    public string? Link { get; private set; }
+
+    // The tool calls under way, by id, so Go can cancel one. Only the UI thread uses it.
+    readonly Dictionary<string, CancellationTokenSource> runningTools = [];
+    public string? Name { get; private set; }
+    public Peer[] Peers { get; private set; } = [];
+
+    // CanPress says something can press on device now, so it can be
+    // controlled: device itself, or an online device paired with it as its keyboard.
+    public bool CanPress(string device) =>
+        Peers.Any(peer => peer.Online && peer.Name == device && peer.State?.Presses == true) ||
+        Peers.Any(peer => peer.Online && peer.State?.BuddyFor?.Contains(device) == true);
+
+    // Sources are the ways this computer can answer, as Go's "sources" says.
+    public Source[] Sources { get; private set; } = [];
+
+    // Providers are Go's "models", read once.
+    public Provider[] Providers { get; private set; } = [];
+
+    // A computer with its own battery counts as a laptop.
+    public static string Kind => DeviceState.HasBattery() ? "laptop" : "desktop";
+
+    // Started comes with each new Bind, Changed with each state change, and
+    // Chatted with each chat event, all on the UI thread.
+    public event Action? Started;
+    public event Action? Changed;
+    public event Action<string, JsonElement>? Chatted;
+
+    // Screened comes with the events about sharing, watching and control,
+    // on the UI thread.
+    public event Action<string, JsonElement>? Screened;
+
+    // ControlledBy is the device pressing on this computer now, if any.
+    public string? ControlledBy { get; private set; }
+
+    // Own is the part of this device's state the app shows.
+    record Own(string? ControlledBy);
+
+    // Start starts Go off the UI thread, so the window can draw meanwhile.
+    public void Start()
+    {
+        Error = null;
+        var model = Choice.Saved();
+        Task.Run(() =>
+        {
+            Bind joining;
+            try
+            {
+                joining = new Bind(Settings(model), (topic, body) => Dispatcher.UIThread.Post(() => OnEvent(topic, body)));
+            }
+            catch (InvalidOperationException e)
+            {
+                Dispatcher.UIThread.Post(() => Fail(GoJson.Say(e.Message)));
+                return;
+            }
+            // Ahead of the events Go sent while starting, which need the Bind.
+            Dispatcher.UIThread.Post(() => OnStarted(joining, model), DispatcherPriority.Send);
+            try
+            {
+                joining.Start();
+            }
+            catch (InvalidOperationException e)
+            {
+                Dispatcher.UIThread.Post(() => Fail(GoJson.Say(e.Message)));
+            }
+        });
+    }
+
+    void OnStarted(Bind started, Choice? model)
+    {
+        Xenon = started;
+        Model = model;
+        Started?.Invoke();
+        Changed?.Invoke();
+    }
+
+    // UseModel switches who answers without restarting xenon; a running turn
+    // finishes on the model it started with. Go's reason comes back as the
+    // exception's message when it refuses the model, which then isn't saved.
+    public async Task UseModel(Choice model)
+    {
+        if (Xenon is not { } xenon)
+        {
+            return;
+        }
+        await Task.Run(() => xenon.Call<JsonElement>("model", model));
+        Choice.Save(model);
+        Model = model;
+        Changed?.Invoke();
+    }
+
+    public async Task ListProviders()
+    {
+        if (Xenon is not { } xenon || Providers.Length > 0)
+        {
+            return;
+        }
+        try
+        {
+            Providers = await Task.Run(() => xenon.Call<Provider[]>("models", new { }));
+        }
+        catch (InvalidOperationException)
+        {
+            return; // names show as IDs
+        }
+        Changed?.Invoke();
+    }
+
+    // ModelName is a model's name as its provider lists it, or its ID when unknown.
+    public string ModelName(string id) =>
+        Providers.SelectMany(provider => provider.Models).FirstOrDefault(model => model.Id == id)?.Name ?? id;
+
+    // ListSources asks Go for the sources, which its "sources" event then keeps current.
+    public async Task ListSources()
+    {
+        if (Xenon is not { } xenon)
+        {
+            return;
+        }
+        try
+        {
+            Sources = await Task.Run(() => xenon.Call<Source[]>("sources", new { }));
+        }
+        catch (InvalidOperationException)
+        {
+            return; // the page shows what it had
+        }
+        Changed?.Invoke();
+    }
+
+    // Restart starts xenon again, to sign in again.
+    public void Restart()
+    {
+        Name = null;
+        Link = null;
+        Xenon?.Stop();
+        Start();
+    }
+
+    public void Stop() => Xenon?.Stop();
+
+    void OnEvent(string topic, string body)
+    {
+        using var json = JsonDocument.Parse(body);
+        switch (topic)
+        {
+            case "link":
+                Link = json.RootElement.GetProperty("link").GetString();
+                break;
+            case "up":
+                Link = null;
+                Name = json.RootElement.GetProperty("Name").GetString();
+                break;
+            case "peers":
+                Peers = json.Deserialize<Peer[]>(GoJson.Options) ?? [];
+                break;
+            case "sources":
+                Sources = json.Deserialize<Source[]>(GoJson.Options) ?? [];
+                break;
+            case "status":
+                Status = json.RootElement.TryGetProperty("word", out _) ? GoJson.Say(json.RootElement) : null;
+                break;
+            case "state":
+                var own = json.Deserialize<Own>(GoJson.Options);
+                ControlledBy = own?.ControlledBy is { Length: > 0 } by ? by : null;
+                break;
+            case "encode":
+            case "keyframe":
+            case "watchers":
+            case "unwatched":
+            case "watchOpened":
+            case "released":
+                Screened?.Invoke(topic, json.RootElement.Clone());
+                return;
+            case "removed":
+                Restart(); // signs in again
+                return;
+            case "chats":
+            case "history":
+            case "step":
+            case "turn":
+            case "queue":
+                Chatted?.Invoke(topic, json.RootElement);
+                return;
+            case "tool":
+                _ = Answer(json.RootElement.Clone());
+                return;
+            case "cancel_tool":
+                // Nothing waits for the call's result any more, as when its turn was stopped.
+                runningTools.GetValueOrDefault(json.RootElement.GetProperty("id").GetString()!)?.Cancel();
+                return;
+        }
+        Changed?.Invoke();
+    }
+
+    void Fail(string message)
+    {
+        Error = message;
+        Changed?.Invoke();
+    }
+
+    async Task Answer(JsonElement call)
+    {
+        var id = call.GetProperty("id").GetString()!;
+        using var stop = new CancellationTokenSource();
+        runningTools[id] = stop;
+        var answer = await Tools.Answer(call, stop.Token);
+        runningTools.Remove(id);
+        Xenon?.Call("result", answer);
+    }
+
+    static string Settings(Choice? model) => JsonSerializer.Serialize(new Dictionary<string, object?>
+    {
+        ["dir"] = Network,
+        ["hostname"] = Environment.MachineName.ToLowerInvariant(),
+        ["label"] = Environment.MachineName,
+        ["kind"] = Kind,
+        ["platform"] = OperatingSystem.IsWindows() ? "windows" : "linux",
+        ["zone"] = Zone(),
+        ["model"] = model,
+        ["tools"] = Tools.Names,
+    }, GoJson.Options);
+
+    // Zone returns the local time zone's IANA name, which is what Go expects.
+    static string Zone()
+    {
+        var zone = TimeZoneInfo.Local;
+        return zone.HasIanaId ? zone.Id : TimeZoneInfo.TryConvertWindowsIdToIanaId(zone.Id, out var iana) ? iana : "UTC";
+    }
+}
