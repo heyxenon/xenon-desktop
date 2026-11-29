@@ -78,8 +78,12 @@ sealed partial class WatchWindow : Window
         area.PointerWheelChanged += OnWheel;
         area.DoubleTapped += (_, _) => FullScreen(WindowState != WindowState.FullScreen);
         deviceName.PointerPressed += (_, e) => BeginMoveDrag(e); // the name always moves the window
-        Opened += (_, _) => Place(16.0 / 9);
-        PositionChanged += (_, _) => Remember();
+        Opened += (_, _) =>
+        {
+            Place(16.0 / 9);
+            // Only from now, so where Windows first put it isn't taken for where the person left it.
+            PositionChanged += (_, _) => Remember();
+        };
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, OnKey, RoutingStrategies.Tunnel);
         AddHandler(TextInputEvent, OnText, RoutingStrategies.Tunnel);
