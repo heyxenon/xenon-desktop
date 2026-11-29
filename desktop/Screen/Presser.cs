@@ -31,7 +31,9 @@ sealed class Presser
     (double X, double Y) last = (0.5, 0.5); // where the pointer was put last
     int wheelLeft;
 
-    public Presser() => _ = Run();
+    // Off the UI thread: typing on X11 remaps a key and waits, and xenon's
+    // own window, when it has the focus, must read the key meanwhile.
+    public Presser() => _ = Task.Run(Run);
 
     public void Press(string input) => waiting.Writer.TryWrite(input);
 
