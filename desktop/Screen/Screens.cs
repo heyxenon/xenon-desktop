@@ -92,14 +92,13 @@ sealed partial class Screens
             }
             screen = watched[device] = new Watched(xenon, device, control);
         }
-        screen.Closed += () =>
+        // Go lets go of a watch it ended itself, and may be watching the device anew.
+        screen.Closed += async () =>
         {
-            lock (watched)
+            if (Forget(screen))
             {
-                if (watched.GetValueOrDefault(device) == screen)
-                {
-                    watched.Remove(device);
-                }
+                await screen.Release();
+                await Call("unwatch", new { device });
             }
         };
         Opened?.Invoke(screen);
@@ -114,16 +113,23 @@ sealed partial class Screens
         }
     }
 
+    // Forget says whether screen was its device's watch, which it no longer is.
+    bool Forget(Watched screen)
+    {
+        lock (watched)
+        {
+            return watched.GetValueOrDefault(screen.Device) == screen && watched.Remove(screen.Device);
+        }
+    }
+
     // End ends device's watch with why, or null. Its window stays to say so,
     // and watching the device again opens a new one.
     void End(string device, string? why)
     {
-        Watched? screen;
-        lock (watched)
+        if (Find(device) is { } screen && Forget(screen))
         {
-            watched.Remove(device, out screen);
+            screen.End(why);
         }
-        screen?.End(why);
     }
 
     void OnFrame(string device, byte[] frame) => Find(device)?.Push(frame);

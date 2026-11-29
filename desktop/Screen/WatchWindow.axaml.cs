@@ -64,10 +64,10 @@ sealed partial class WatchWindow : Window
             askedToShare = true;
             ShowNote();
         };
-        notShared.Tick += async (_, _) =>
+        notShared.Tick += (_, _) =>
         {
             End(Words.Watching.DidntArrive(Device));
-            await screen.Close();
+            screen.Close();
         };
         asking.Start();
         notShared.Start();
@@ -230,13 +230,13 @@ sealed partial class WatchWindow : Window
 
     void OnClose(object? sender, RoutedEventArgs e) => Close();
 
-    protected override async void OnClosed(EventArgs e)
+    protected override void OnClosed(EventArgs e)
     {
         base.OnClosed(e);
         barTimer.Stop();
         asking.Stop();
         notShared.Stop();
-        await screen.Close();
+        screen.Close();
     }
 
     // Where the pointer is across the picture, 0..1, leaving out the bars
