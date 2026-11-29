@@ -12,7 +12,7 @@ sealed class Keyboard
     const string path = "/dev/xenon/keyboard";
 
     // Go's report ids and their sizes in bytes, as hid.go makes them.
-    static readonly Dictionary<byte, int> sizes = new() { [1] = 8, [2] = 4, [3] = 2, [4] = 5, [5] = 5 };
+    static readonly Dictionary<byte, int> sizes = new() { [1] = 8, [2] = 4, [3] = 2, [4] = 5, [5] = 6 };
 
     // HID over GATT reads its attributes only over an encrypted link, which
     // makes the device pair the first time it reads one.
