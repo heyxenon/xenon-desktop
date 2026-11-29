@@ -94,20 +94,26 @@ sealed partial class Radio
         {
             return;
         }
+        // The device connects to pair, so the one that bonds now is it, whatever its own name.
+        var before = (await Devices()).Where(device => device.Paired).Select(device => device.Path).ToHashSet();
+        async Task<Device?> Bonded() => (await Devices()).FirstOrDefault(device => device.Paired && !before.Contains(device.Path));
+        Device? bonded = null;
         var agent = await PairingAgent.Start(bus!);
         try
         {
             await Advertise(discoverable: true);
-            if (!await Until(pairing, async () => await Paired(name) != null))
+            if (!await Until(pairing, async () => await Bonded() != null))
             {
                 throw Failure("bluetooth.didnt_pair", new { device = name, computer = alias });
             }
+            bonded = await Bonded();
+            await BlueZ.Rename(bonded!.Path, name);
         }
         finally
         {
             await agent.Stop();
             // It connected to pair; it has its own keyboard back until a press links it.
-            await LetGo(await Paired(name));
+            await LetGo(bonded);
         }
     }
 
@@ -230,7 +236,8 @@ sealed partial class Radio
         }
     }
 
-    // Paired is the paired device whose Bluetooth name has all of name's words.
+    // Paired is the paired device whose Bluetooth name, or the name Pair gave
+    // it, has all of name's words.
     async Task<Device?> Paired(string name) => (await Devices()).FirstOrDefault(device => device.Paired && Named(device.Name, name));
 
     async Task<Device[]> Devices() =>
@@ -239,7 +246,7 @@ sealed partial class Radio
             let properties = o.Value[deviceInterface]
             select new Device(
                 o.Key.ToString(),
-                properties.TryGetValue("Name", out var deviceName) ? deviceName.GetString() : "",
+                properties.TryGetValue("Alias", out var deviceName) ? deviceName.GetString() : "",
                 properties["Paired"].GetBool(),
                 properties["Connected"].GetBool())];
 
@@ -313,6 +320,9 @@ readonly struct BlueZ(DBusConnection bus)
             // It went already.
         }
     }
+
+    // Rename names device on this computer only, as its links find it.
+    public Task Rename(string device, string name) => service.CreateDevice1(device).SetAliasAsync(name);
 
     public Task Remove(string adapter, string device) => service.CreateAdapter1(adapter).RemoveDeviceAsync(device);
 }

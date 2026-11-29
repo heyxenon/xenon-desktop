@@ -14,6 +14,7 @@
   <interface name="org.bluez.Device1">
     <method name="Disconnect"/>
     <property name="Connected" type="b" access="read"/>
+    <property name="Alias" type="s" access="readwrite"/>
   </interface>
   <interface name="org.bluez.GattManager1">
     <method name="RegisterApplication">
