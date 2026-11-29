@@ -25,6 +25,7 @@ sealed class App : Application
 {
     readonly Node node = new();
     MainWindow? window;
+    Screens? screens;
 
     public override void Initialize() => Styles.Add(new FluentTheme());
 
@@ -38,6 +39,8 @@ sealed class App : Application
             }
             node.Start();
             desktop.Exit += (_, _) => node.Stop();
+            screens = new Screens(node);
+            screens.Opened += screen => new WatchWindow(screen).Show();
             ShowTray(desktop);
             _ = Instance.Listen(Open);
             _ = StartGlobalShortcut();
@@ -54,7 +57,7 @@ sealed class App : Application
     {
         if (window == null)
         {
-            window = new MainWindow(node);
+            window = new MainWindow(node, screens!);
             // Closing it only hides it, but a window closed from outside
             // xenon can't be shown again, so the next open makes a new one.
             window.Closed += (_, _) => window = null;
