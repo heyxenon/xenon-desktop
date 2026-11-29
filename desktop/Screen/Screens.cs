@@ -57,6 +57,10 @@ sealed partial class Screens
 
     public Task<string?> StopShowing() => Call("stopShowing", new { });
 
+    // StopShowing with why ends every watch because this screen couldn't be
+    // captured, and each watcher hears why.
+    Task<string?> StopShowing(string why) => Call("stopShowing", new { why });
+
     public Task<string?> StopControl() => Call("stopControl", new { });
 
     // Watch opens a device's screen, which shows once its first frame comes.
@@ -186,7 +190,7 @@ sealed partial class Screens
             Problem = failure.Message;
             Changed?.Invoke();
             // Without a picture to send, the watchers would wait for nothing.
-            await StopShowing();
+            await StopShowing(failure.Message);
         }
     }
 

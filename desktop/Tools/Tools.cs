@@ -8,10 +8,13 @@ static class Tools
 {
     // Needs is what the tool needs granted before it runs. Acts says the tool
     // clicks, types or presses on the screen, which it won't do to a
-    // permission prompt.
-    record Tool(Func<JsonElement, Task<object>> Run, params Access[] Needs)
+    // permission prompt. Run stops when its token is cancelled.
+    record Tool(Func<JsonElement, CancellationToken, Task<object>> Run, params Access[] Needs)
     {
         public bool Acts { get; init; }
+
+        // A quick tool just runs to the end.
+        public Tool(Func<JsonElement, Task<object>> run, params Access[] needs) : this((args, _) => run(args), needs) { }
     }
 
     // The screen tools share the latest screen; Node will own it once it runs xenon without a window.
@@ -47,8 +50,9 @@ static class Tools
     // TakeLackedAccess says whether a tool lacked access since it was last asked.
     public static bool TakeLackedAccess() => Interlocked.Exchange(ref lackedAccess, 0) == 1;
 
-    // Answer runs the call from a "tool" event and returns what Call("result") takes.
-    public static async Task<string> Answer(JsonElement call)
+    // Answer runs the call from a "tool" event and returns what Call("result")
+    // takes; stop is cancelled once Go no longer waits for it.
+    public static async Task<string> Answer(JsonElement call, CancellationToken stop)
     {
         var id = call.GetProperty("id").GetString();
         try
@@ -68,7 +72,7 @@ static class Tools
             {
                 await PermissionPrompt.RefuseIfInFront();
             }
-            var result = await tool.Run(call.GetProperty("arguments"));
+            var result = await tool.Run(call.GetProperty("arguments"), stop);
             return JsonSerializer.Serialize(new { id, result }, json);
         }
         catch (Exception e)

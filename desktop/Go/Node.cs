@@ -50,6 +50,9 @@ sealed class Node
     }
     public string? Error { get; private set; }
     public string? Link { get; private set; }
+
+    // The tool calls under way, by id, so Go can cancel one. Only the UI thread uses it.
+    readonly Dictionary<string, CancellationTokenSource> runningTools = [];
     public string? Name { get; private set; }
     public Peer[] Peers { get; private set; } = [];
 
@@ -233,6 +236,10 @@ sealed class Node
             case "tool":
                 _ = Answer(json.RootElement.Clone());
                 return;
+            case "cancel_tool":
+                // Nothing waits for the call's result any more, as when its turn was stopped.
+                runningTools.GetValueOrDefault(json.RootElement.GetProperty("id").GetString()!)?.Cancel();
+                return;
         }
         Changed?.Invoke();
     }
@@ -245,7 +252,11 @@ sealed class Node
 
     async Task Answer(JsonElement call)
     {
-        var answer = await Tools.Answer(call);
+        var id = call.GetProperty("id").GetString()!;
+        using var stop = new CancellationTokenSource();
+        runningTools[id] = stop;
+        var answer = await Tools.Answer(call, stop.Token);
+        runningTools.Remove(id);
         Xenon?.Call("result", answer);
     }
 
