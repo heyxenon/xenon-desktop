@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Threading;
 
 namespace Xenon;
 
@@ -23,18 +24,18 @@ sealed class Tray
         this.node = node;
         this.screens = screens;
         // Who sees or controls this computer always shows, with the way to end it.
-        stopShowing.Click += (_, _) => _ = screens.StopShowing();
-        stopControl.Click += (_, _) => _ = screens.StopControl();
+        OnClick(stopShowing, () => _ = screens.StopShowing());
+        OnClick(stopControl, () => _ = screens.StopControl());
         var openItem = new NativeMenuItem(Words.App.Open);
-        openItem.Click += (_, _) => open();
+        OnClick(openItem, open);
         var askItem = new NativeMenuItem(Words.Chat.AskLabel);
-        askItem.Click += (_, _) => ask();
+        OnClick(askItem, ask);
         var newChatItem = new NativeMenuItem(Words.Chat.New);
-        newChatItem.Click += (_, _) => newChat();
+        OnClick(newChatItem, newChat);
         var quitItem = new NativeMenuItem(Words.App.Quit);
-        quitItem.Click += (_, _) => quit();
-        status.Click += (_, _) => open();
-        stop.Click += (_, _) => Stop();
+        OnClick(quitItem, quit);
+        OnClick(status, open);
+        OnClick(stop, Stop);
         icon = new TrayIcon
         {
             Icon = new WindowIcon(typeof(Tray).Assembly.GetManifestResourceStream("tray-icon.png")!),
@@ -50,6 +51,10 @@ sealed class Tray
         ShowStop();
         ShowScreen();
     }
+
+    // OnClick runs act once the menu has closed: on Windows, a window
+    // activated while the menu closes loses the focus to the app before it.
+    static void OnClick(NativeMenuItem item, Action act) => item.Click += (_, _) => Dispatcher.UIThread.Post(act);
 
     // ShowScreen names the devices watching this screen, and the one
     // controlling it; clicking either ends it.
