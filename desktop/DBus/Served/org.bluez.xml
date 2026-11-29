@@ -1,0 +1,54 @@
+<!-- The objects xenon serves BlueZ to be a Bluetooth LE keyboard and mouse:
+     its GATT application, its advertisement and its pairing agent. BlueZ
+     reads their properties from GetManagedObjects and the advertisement's
+     GetAll, and hears new values from PropertiesChanged. -->
+<node>
+  <interface name="org.freedesktop.DBus.ObjectManager">
+    <method name="GetManagedObjects">
+      <arg name="objects" type="a{oa{sa{sv}}}" direction="out"/>
+    </method>
+  </interface>
+  <interface name="org.bluez.GattService1"/>
+  <interface name="org.bluez.GattCharacteristic1">
+    <method name="ReadValue">
+      <arg name="options" type="a{sv}" direction="in"/>
+      <arg name="value" type="ay" direction="out"/>
+    </method>
+    <method name="WriteValue">
+      <arg name="value" type="ay" direction="in"/>
+      <arg name="options" type="a{sv}" direction="in"/>
+    </method>
+    <method name="StartNotify"/>
+    <method name="StopNotify"/>
+    <property name="Value" type="ay" access="read"/>
+  </interface>
+  <interface name="org.bluez.GattDescriptor1">
+    <method name="ReadValue">
+      <arg name="options" type="a{sv}" direction="in"/>
+      <arg name="value" type="ay" direction="out"/>
+    </method>
+  </interface>
+  <interface name="org.bluez.LEAdvertisement1">
+    <method name="Release"/>
+    <property name="Type" type="s" access="read"/>
+    <property name="ServiceUUIDs" type="as" access="read"/>
+    <property name="Appearance" type="q" access="read"/>
+    <property name="LocalName" type="s" access="read"/>
+    <property name="Discoverable" type="b" access="read"/>
+  </interface>
+  <interface name="org.bluez.Agent1">
+    <method name="Release"/>
+    <method name="RequestConfirmation">
+      <arg name="device" type="o" direction="in"/>
+      <arg name="passkey" type="u" direction="in"/>
+    </method>
+    <method name="RequestAuthorization">
+      <arg name="device" type="o" direction="in"/>
+    </method>
+    <method name="AuthorizeService">
+      <arg name="device" type="o" direction="in"/>
+      <arg name="uuid" type="s" direction="in"/>
+    </method>
+    <method name="Cancel"/>
+  </interface>
+</node>

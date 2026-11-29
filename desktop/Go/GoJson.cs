@@ -54,6 +54,10 @@ static class GoJson
         }
     }
 
+    // Word is a word as Go hands it on, e.g. {"word":"bluetooth.off"}, for a
+    // device that may show it in another language.
+    public static string Word(string key, object? args = null) => JsonSerializer.Serialize(new { word = key, args }, Options);
+
     public static string Say(JsonElement word)
     {
         if (word.ValueKind != JsonValueKind.Object || !word.TryGetProperty("word", out var key))

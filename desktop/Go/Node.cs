@@ -267,10 +267,16 @@ sealed class Node
         ["label"] = Environment.MachineName,
         ["kind"] = Kind,
         ["platform"] = OperatingSystem.IsWindows() ? "windows" : "linux",
+        // A Linux computer with Bluetooth can be another device's keyboard,
+        // mouse and touchscreen; a Windows one can't, as cmd/xenon-c says.
+        ["buddy"] = HasBluetooth,
+        ["touch"] = HasBluetooth,
         ["zone"] = Zone(),
         ["model"] = model,
         ["tools"] = Tools.Names,
     }, GoJson.Options);
+
+    static bool HasBluetooth => OperatingSystem.IsLinux() && Directory.Exists("/sys/class/bluetooth") && Directory.EnumerateFileSystemEntries("/sys/class/bluetooth").Any();
 
     // Zone returns the local time zone's IANA name, which is what Go expects.
     static string Zone()

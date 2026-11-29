@@ -9,13 +9,18 @@ namespace Xenon;
 sealed class Bind
 {
     // Message is one line from Go: a reply, with its request's id; an event,
-    // with its topic; an input to press; or a frame of a watched screen, with its device.
-    record Message(long Id, string? Topic, string? Body, string? Error, string? Press, string? Frame, byte[]? Data);
+    // with its topic; an input to press; a frame of a watched screen, with its
+    // device; or a Bluetooth op for Radio, with the id its answer carries.
+    record Message(long Id, string? Topic, string? Body, string? Error, string? Press, string? Frame, byte[]? Data, string? Radio);
 
     const string stopped = "xenon's background process stopped";
 
+    // Go can't unlink once it stops, so Stop lets go of Bluetooth itself, for this long at most.
+    static readonly TimeSpan letGoLimit = TimeSpan.FromSeconds(2);
+
     readonly Process process;
     readonly Action<string, string> onEvent;
+    readonly Radio radio = new();
     // The requests waiting for a reply, by id. Its lock also guards ended and running.
     readonly Dictionary<long, TaskCompletionSource<Message>> waiting = [];
     bool ended; // Go's process has ended
@@ -62,6 +67,7 @@ sealed class Bind
             process.StandardInput.Close();
         }
         process.WaitForExit();
+        radio.Close().Wait(letGoLimit);
     }
 
     public string Call(string name, string args) => Request("call", name, args);
@@ -151,12 +157,33 @@ sealed class Bind
             Frame?.Invoke(message.Frame, message.Data!);
             return;
         }
+        if (message.Radio != null)
+        {
+            _ = RunRadio(message.Id, message.Radio);
+            return;
+        }
         TaskCompletionSource<Message>? reply;
         lock (waiting)
         {
             waiting.Remove(message.Id, out reply);
         }
         reply?.SetResult(message);
+    }
+
+    // RunRadio does a Bluetooth op off the reading thread and tells Go when
+    // it's done, or why it failed: Go waits for every op it asks for.
+    async Task RunRadio(long id, string op)
+    {
+        string? error = null;
+        try
+        {
+            await radio.Run(op);
+        }
+        catch (Exception failure)
+        {
+            error = failure.Message;
+        }
+        Write(JsonSerializer.Serialize(new { id, func = "radioDone", error }));
     }
 
     // OnEnded fails the requests still waiting. If Go's process ended while
