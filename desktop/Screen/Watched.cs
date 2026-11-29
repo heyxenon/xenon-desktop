@@ -11,6 +11,7 @@ sealed class Watched
     readonly Bind xenon;
     readonly IDecoder? decoder;
     readonly Channel<object> presses = Channel.CreateUnbounded<object>(new() { SingleReader = true });
+    volatile bool over; // Go ended the watch
 
     public string Device { get; }
 
@@ -50,7 +51,11 @@ sealed class Watched
     // Push takes a frame on Go's thread.
     public void Push(byte[] frame) => decoder?.Push(frame);
 
-    public void End(string? why) => Dispatcher.UIThread.Post(() => Ended?.Invoke(why));
+    public void End(string? why)
+    {
+        over = true;
+        Dispatcher.UIThread.Post(() => Ended?.Invoke(why));
+    }
 
     public void OnReleased() => Dispatcher.UIThread.Post(() => Released?.Invoke());
 
@@ -72,6 +77,11 @@ sealed class Watched
         }
         decoder?.Dispose();
         Closed?.Invoke();
+        // Go let go of an ended watch already, and may be watching the device anew.
+        if (over)
+        {
+            return;
+        }
         await Release();
         await xenon.CallAsync("unwatch", new { device = Device });
     }

@@ -73,7 +73,7 @@ sealed partial class Screens
         // The long side of the largest picture a watch window shows here.
         if (await Call("watch", new { device, size = 2560 }) is { } why)
         {
-            screen.End(why);
+            End(device, why);
         }
     }
 
@@ -96,7 +96,10 @@ sealed partial class Screens
         {
             lock (watched)
             {
-                watched.Remove(device);
+                if (watched.GetValueOrDefault(device) == screen)
+                {
+                    watched.Remove(device);
+                }
             }
         };
         Opened?.Invoke(screen);
@@ -109,6 +112,18 @@ sealed partial class Screens
         {
             return watched.GetValueOrDefault(device);
         }
+    }
+
+    // End ends device's watch with why, or null. Its window stays to say so,
+    // and watching the device again opens a new one.
+    void End(string device, string? why)
+    {
+        Watched? screen;
+        lock (watched)
+        {
+            watched.Remove(device, out screen);
+        }
+        screen?.End(why);
     }
 
     void OnFrame(string device, byte[] frame) => Find(device)?.Push(frame);
@@ -128,7 +143,7 @@ sealed partial class Screens
                 Changed?.Invoke();
                 break;
             case "unwatched":
-                Find(body.GetProperty("device").GetString()!)?.End(body.TryGetProperty("error", out var error) ? error.GetString() : null);
+                End(body.GetProperty("device").GetString()!, body.TryGetProperty("error", out var error) ? error.GetString() : null);
                 break;
             case "watchOpened":
                 Open(body.GetProperty("device").GetString()!, body.TryGetProperty("control", out var control) && control.GetBoolean());
