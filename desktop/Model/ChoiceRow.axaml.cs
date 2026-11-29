@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Media;
@@ -26,12 +27,16 @@ sealed partial class ChoiceRow : Button
         AutomationProperties.SetName(this, detail == null ? title : $"{title}, {detail}");
     }
 
-    // ShowAction names what clicking the row does, at its end, as rows don't
-    // light up under the pointer.
-    public void ShowAction(string name)
+    // AddAction puts a button at the row's end, such as Watch on a device.
+    public void AddAction(string name, Action clicked)
     {
-        action.Text = name;
-        action.IsVisible = true;
-        AutomationProperties.SetHelpText(this, name);
+        var button = new Button { Content = name, Classes = { "text" } };
+        button.Bind(ForegroundProperty, button.GetResourceObservable("Link"));
+        button.Click += (_, e) =>
+        {
+            e.Handled = true; // the button's, not the row's
+            clicked();
+        };
+        actions.Children.Add(button);
     }
 }
