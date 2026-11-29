@@ -19,6 +19,7 @@
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
     <PackageReference Include="Devlooped.CredentialManager" Version="2.7.0" />
     <PackageReference Include="SharpHook" Version="8.0.3" />
+    <PackageReference Include="MessageFormat" Version="8.0.0" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
@@ -46,8 +47,25 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Assets/app-icon-256.png" LogicalName="app-icon-256.png" />
-    <EmbeddedResource Include="Assets/tray-icon.png" LogicalName="tray-icon.png" />
+    <EmbeddedResource Include="../common/logo/tray-icon.png" LogicalName="tray-icon.png" />
+    <AvaloniaResource Include="Design/Fonts/Inter.ttf" />
   </ItemGroup>
+
+  <!-- common/generate writes Design/ from common/ before each build; it isn't
+       checked in. The files are added here because they may not exist yet
+       when the project is read. -->
+  <ItemGroup>
+    <GenerateSource Include="../common/**" />
+  </ItemGroup>
+  <Target Name="Generate" BeforeTargets="BeforeBuild" Inputs="@(GenerateSource)" Outputs="Design/Look.axaml;Design/Icons.axaml;Design/Words.g.cs;Design/Fonts/Inter.ttf;Assets/app-icon.ico;Assets/app-icon-256.png">
+    <Exec Command="go run ." WorkingDirectory="../common/generate" />
+    <ItemGroup>
+      <AvaloniaXaml Remove="Design/Look.axaml;Design/Icons.axaml" />
+      <AvaloniaXaml Include="Design/Look.axaml;Design/Icons.axaml" SubType="Designer" />
+      <Compile Remove="Design/Words.g.cs" />
+      <Compile Include="Design/Words.g.cs" />
+    </ItemGroup>
+  </Target>
 
   <!-- The Go side, built into libs/ by shared/libxenon/build.sh desktop. -->
   <ItemGroup>
