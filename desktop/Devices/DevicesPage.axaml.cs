@@ -23,7 +23,7 @@ sealed partial class DevicesPage : UserControl
 
     public void Update()
     {
-        thisDevice.Text = Words.Devices.This(node.Name ?? "");
+        thisDevice.Text = Words.Devices.This(Node.Label);
         thisIcon.Data = Icon(Node.Kind, "");
         devices.Children.Clear();
         foreach (var peer in node.Peers)

@@ -275,7 +275,7 @@ sealed partial class ChatView : UserControl
             .ToArray();
     }
 
-    string Caption(Queued message) => Here(message.From) ? Words.Chat.Waiting : Words.Chat.WaitingFrom(message.From);
+    string Caption(Queued message) => Here(message.From) ? Words.Chat.Waiting : Words.Chat.WaitingFrom(node.Shown(message.From));
 
     // Minutes and seconds, as a clock shows them.
     public static string Clock(TimeSpan time) => $"{(int)time.TotalMinutes}:{time.Seconds:00}";
@@ -331,7 +331,7 @@ sealed partial class ChatView : UserControl
     void ShowWorking()
     {
         var turn = Id == null ? null : turns.GetValueOrDefault(Id);
-        var doing = turn == null || Here(turn.Device) ? CurrentTool() ?? Words.Chat.Working : Words.Chat.WorkingOn(turn.Device);
+        var doing = turn == null || Here(turn.Device) ? CurrentTool() ?? Words.Chat.Working : Words.Chat.WorkingOn(node.Shown(turn.Device));
         workingText.Text = runningSince is { } since ? Words.Chat.WorkingFor(doing, Clock(DateTime.Now - since)) : doing;
     }
 
