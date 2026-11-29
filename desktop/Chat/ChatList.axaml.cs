@@ -14,7 +14,6 @@ sealed partial class ChatList : UserControl
     readonly Func<ChatView?> open; // a new Bind replaces the chat view
     Chat[] chats = [];
     bool listing; // set while the list is filled, so its selection isn't a pick
-    bool away; // another page shows, so no chat is picked
     string? renaming; // the chat whose title is being edited
 
     // Picked is raised once the picked chat is open.
@@ -73,23 +72,10 @@ sealed partial class ChatList : UserControl
         Repick();
     }
 
-    // PickOpen picks the open chat, as it shows.
-    public void PickOpen()
-    {
-        away = false;
-        Repick();
-    }
-
-    // Unpicks the chat while another page shows, so picking even the open one goes back to it.
-    public void Unpick()
-    {
-        away = true;
-        Pick(null);
-    }
-
-    // A new chat appears in the list once its first message is stored, which
-    // can be before or after send returns.
-    public void Repick() => Pick(away ? null : Rows()?.FirstOrDefault(row => row.Chat.Id == open()?.Id));
+    // Repick picks the open chat while it shows, and none while another page
+    // does, so picking even the open one goes back to it. A new chat appears
+    // in the list once its first message is stored, before or after send returns.
+    public void Repick() => Pick(open() is { } chat && TopLevel.GetTopLevel(chat) != null ? Rows()?.FirstOrDefault(row => row.Chat.Id == chat.Id) : null);
 
     void Pick(ChatRow? row)
     {
