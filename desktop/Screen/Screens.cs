@@ -122,13 +122,15 @@ sealed partial class Screens
         }
     }
 
-    // End ends device's watch with why, or null. Its window stays to say so,
-    // and watching the device again opens a new one.
+    // End ends device's watch with why, or null, and lets go of the device,
+    // as nothing shows to control. Its window stays to say why, and watching
+    // the device again opens a new one.
     void End(string device, string? why)
     {
         if (Find(device) is { } screen && Forget(screen))
         {
             screen.End(why);
+            _ = screen.Release();
         }
     }
 
