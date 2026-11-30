@@ -227,6 +227,7 @@ sealed partial class PluginsPage : UserControl
         "place" => Words.Plugins.OnPlace,
         "bluetooth" => Words.Plugins.OnBluetooth,
         "focus" => Words.Plugins.OnFocus,
+        "signal" => Words.Plugins.OnSignal,
         _ => Words.Plugins.OnRun,
     };
 
