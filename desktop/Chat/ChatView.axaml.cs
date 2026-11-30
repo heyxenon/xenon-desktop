@@ -365,14 +365,35 @@ sealed partial class ChatView : UserControl
     {
         var answers = node.HasModel;
         var status = node.Status;
+        var run = node.Local?.State switch
+        {
+            "stopped" or "failed" => Words.Common.Start,
+            "starting" => Words.Common.Stop,
+            _ => null,
+        };
         emptyText.Text = status ?? (answers ? Words.Chat.Empty : Words.Model.NothingAnswers);
-        chooseModel.IsVisible = status != null || !answers;
+        chooseModel.IsVisible = (status != null || !answers) && node.Local == null;
+        runModel.Content = runModelLine.Content = run;
+        runModel.IsVisible = run != null;
         input.PlaceholderText = answers ? Words.Chat.Ask : Words.Model.ChooseWho;
         statusLine.Text = status;
         statusLine.IsVisible = status != null && !empty.IsVisible;
+        runModelLine.IsVisible = run != null && !empty.IsVisible;
     }
 
     void OnChooseModel(object? sender, RoutedEventArgs e) => ChooseModel?.Invoke();
+
+    async void OnRunModel(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await node.RunModel(node.Local?.State is "stopped" or "failed");
+        }
+        catch (InvalidOperationException)
+        {
+            // The status line keeps saying how the model is.
+        }
+    }
 
     // ShowModel brings the chat up to date after who answers changed.
     public void ShowModel() => Show();

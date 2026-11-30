@@ -1,5 +1,5 @@
 <!-- The ways to add a model, each its own section: a ChatGPT plan until it's
-     signed in, or a cloud service's API key. -->
+     signed in, a model to run on this computer, or a cloud service's API key. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:design="clr-namespace:Xenon.Design"
@@ -50,6 +50,15 @@
         </StackPanel>
       </Border>
       <TemplatedControl Classes="or" />
+    </StackPanel>
+
+    <!-- The models xenon offers to run on this computer: one click answers
+         with it, which downloads and starts it. -->
+    <StackPanel x:Name="localSection" Spacing="12" IsVisible="False">
+      <TextBlock Classes="section" Text="{x:Static design:Words+Model.OnThisComputer}" />
+      <Border Classes="card" Padding="6">
+        <StackPanel x:Name="localModels" Spacing="2" />
+      </Border>
     </StackPanel>
 
     <TextBlock Classes="section" Text="{x:Static design:Words+Model.Key}" />
