@@ -13,8 +13,13 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
-        if (Instance.Knock(args))
+        if (Instance.Knock(args) is { } answer)
         {
+            if (answer.Length > 0)
+            {
+                Console.Error.WriteLine(answer);
+                Environment.Exit(1);
+            }
             return;
         }
         AppBuilder.Configure<App>().UsePlatformDetect().StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
@@ -40,31 +45,34 @@ sealed partial class App : Application
             screens.Opened += screen => new WatchWindow(screen, node).Show();
             // The tray icon and the node's events keep the Tray alive.
             new Tray(node, screens, Open, () => Ask(), NewChat, () => desktop.Shutdown());
-            _ = Instance.Listen(Knocked);
+            _ = Instance.Listen(Take);
             _ = StartGlobalShortcut();
-            var args = desktop.Args ?? [];
-            if (Signal.Of(args) is { } signal)
-            {
-                Signal.Send(node, signal);
-            }
-            else if (!args.Contains(Startup.Background))
-            {
-                Open();
-            }
+            TakeOwn(desktop.Args ?? []);
         }
         base.OnFrameworkInitializationCompleted();
     }
 
-    // Knocked takes another start's command line: a signal goes to Go, and anything else opens the window.
-    void Knocked(string[] args)
+    // Take acts on a command line, this start's or another's: a signal goes
+    // to Go, and anything else opens the window, unless it starts xenon in
+    // the background. It answers why a signal failed.
+    async Task<string?> Take(string[] args)
     {
         if (Signal.Of(args) is { } signal)
         {
-            Signal.Send(node, signal);
+            return await Signal.Send(node, signal);
         }
-        else
+        if (!args.Contains(Startup.Background))
         {
             Open();
+        }
+        return null;
+    }
+
+    async void TakeOwn(string[] args)
+    {
+        if (await Take(args) is { } failed)
+        {
+            Console.Error.WriteLine(failed);
         }
     }
 
