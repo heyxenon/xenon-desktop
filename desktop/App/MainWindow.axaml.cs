@@ -144,11 +144,10 @@ sealed partial class MainWindow : Window
         }
         var open = chat?.Id;
         chat = new ChatView(xenon, node);
-        chat.ChatStarted += chatList.PickOpen;
+        chat.ChatStarted += chatList.Repick;
         chat.ChooseModel += ShowModelPage;
         _ = chatList.Load(xenon);
         chat.Open(open);
-        chatList.PickOpen();
         ShowChat();
         Dispatcher.UIThread.Post(() => splash.Land(intro.Content == joining ? joining.Mark : sideMark), DispatcherPriority.Loaded);
     }
@@ -158,7 +157,7 @@ sealed partial class MainWindow : Window
     void ShowChat()
     {
         body.Content = chat;
-        chatList.PickOpen();
+        chatList.Repick();
         Dispatcher.UIThread.Post(() => chat?.FocusBox(), DispatcherPriority.Loaded);
     }
 
@@ -178,8 +177,8 @@ sealed partial class MainWindow : Window
 
     void ShowPage(Control page)
     {
-        chatList.Unpick();
         body.Content = page;
+        chatList.Repick();
     }
 
     void OnDevices(object? sender, RoutedEventArgs e) => ShowPage(new DevicesPage(node, screens));
@@ -190,7 +189,6 @@ sealed partial class MainWindow : Window
 
     public void NewChat()
     {
-        chatList.Unpick();
         chat?.Open(null);
         ShowChat();
     }

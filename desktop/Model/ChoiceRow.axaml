@@ -1,6 +1,5 @@
 <!-- A row to choose: a device's badge when it is one, a name with a line
-     under it, and on the right a check on the chosen one or what clicking
-     it does. -->
+     under it, and on the right a check on the chosen one or its actions. -->
 <Button xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="Xenon.ChoiceRow"
@@ -14,6 +13,6 @@
       <TextBlock x:Name="detail" Classes="caption" TextWrapping="Wrap" IsVisible="False" />
     </StackPanel>
     <PathIcon x:Name="check" Grid.Column="2" VerticalAlignment="Center" Data="{StaticResource IconCheck}" Width="14" Height="14" Foreground="{DynamicResource Link}" IsVisible="False" />
-    <TextBlock x:Name="action" Grid.Column="2" VerticalAlignment="Center" Foreground="{DynamicResource Link}" IsVisible="False" />
+    <StackPanel x:Name="actions" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" />
   </Grid>
 </Button>

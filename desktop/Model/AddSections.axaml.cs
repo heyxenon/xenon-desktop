@@ -38,7 +38,8 @@ sealed partial class AddSections : UserControl
             return;
         }
         var signIns = accounts.Select(account => account.Provider).ToHashSet();
-        keyed = node.Providers.Where(provider => !signIns.Contains(provider.Id)).ToArray();
+        keyed = node.Providers.Where(provider => !signIns.Contains(provider.Id) && provider.Id != "local").ToArray();
+        ListLocal(node.Providers.FirstOrDefault(provider => provider.Id == "local")?.Models ?? []);
         providerBox.ItemsSource = keyed.Select(provider => provider.Name).ToArray();
         offered = accounts.FirstOrDefault(account => account.Email == null);
         accountSection.IsVisible = offered != null;
@@ -47,6 +48,32 @@ sealed partial class AddSections : UserControl
             signIn.Content = Words.Account.ContinueWith(offered.Name);
             signingInText.Text = Words.Account.WaitingFor(offered.Name);
         }
+    }
+
+    void ListLocal(Provider.Model[] models)
+    {
+        localSection.IsVisible = models.Length > 0;
+        foreach (var model in models)
+        {
+            var row = new ChoiceRow(model.Name, null, ChoiceMark.None);
+            row.Click += (_, _) => UseLocal(model);
+            localModels.Children.Add(row);
+        }
+    }
+
+    async void UseLocal(Provider.Model model)
+    {
+        refused.IsVisible = false;
+        try
+        {
+            await node.UseModel(new Choice("local", model.Id));
+        }
+        catch (InvalidOperationException failure)
+        {
+            Refuse(failure.Message);
+            return;
+        }
+        picked();
     }
 
     void OnCancel(object? sender, RoutedEventArgs e) => cancel?.Invoke();

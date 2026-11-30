@@ -23,7 +23,7 @@ sealed partial class DevicesPage : UserControl
 
     public void Update()
     {
-        thisDevice.Text = Words.Devices.This(node.Name ?? "");
+        thisDevice.Text = Words.Devices.This(Node.Label);
         thisIcon.Data = Icon(Node.Kind, "");
         devices.Children.Clear();
         foreach (var peer in node.Peers)
@@ -35,17 +35,19 @@ sealed partial class DevicesPage : UserControl
         showingText.Text = Words.Share.ShowingComputer(string.Join(", ", screens.Watchers));
     }
 
-    // A device online that shows its screen opens here, controlled when
-    // something can press on it. The others are only listed.
+    // A device online that shows its screen can be watched here, and
+    // controlled too when something can press on it. The others are only listed.
     ChoiceRow Row(Peer peer)
     {
         var status = peer.Online ? Words.Devices.StatusOnline : Words.Devices.StatusOffline;
         var row = new ChoiceRow(peer.Shown, status, ChoiceMark.None, Icon(peer.State?.Kind ?? "", peer.OS), peer.Online);
         if (peer.Online && peer.ShowsScreen)
         {
-            var control = node.CanPress(peer.Name);
-            row.ShowAction(control ? Words.Control.Take : Words.Control.Watch);
-            row.Click += (_, _) => Open(peer.Name, control);
+            row.AddAction(Words.Control.Watch, () => _ = screens.Watch(peer.Name));
+            if (node.CanPress(peer.Name))
+            {
+                row.AddAction(Words.Control.Take, () => Control(peer.Name));
+            }
         }
         else
         {
@@ -54,12 +56,9 @@ sealed partial class DevicesPage : UserControl
         return row;
     }
 
-    void Open(string device, bool control)
+    void Control(string device)
     {
-        if (control)
-        {
-            WatchWindow.ControlNext(device);
-        }
+        WatchWindow.ControlNext(device);
         _ = screens.Watch(device);
     }
 
@@ -108,8 +107,8 @@ sealed partial class DevicesPage : UserControl
         leaveText.Text = Words.Leave.Leaving;
         try
         {
+            // Go then says "removed", which starts xenon again to sign in.
             await Task.Run(() => xenon.Call<JsonElement>("leave", new { anyway }));
-            node.Restart();
             return;
         }
         catch (InvalidOperationException failure)

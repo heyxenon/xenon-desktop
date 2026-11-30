@@ -56,6 +56,9 @@ sealed class Node
     public string? Name { get; private set; }
     public Peer[] Peers { get; private set; } = [];
 
+    // Shown is how device's row shows it: its label, else its network name.
+    public string Shown(string device) => Peers.FirstOrDefault(peer => peer.Name == device)?.Shown ?? device;
+
     // CanPress says something can press on device now, so it can be
     // controlled: device itself, or this computer or an online device paired
     // with it as its keyboard.
@@ -67,8 +70,14 @@ sealed class Node
     // Sources are the ways this computer can answer, as Go's "sources" says.
     public Source[] Sources { get; private set; } = [];
 
+    // Local is the model on this computer in use, while there is one.
+    public Source? Local => Sources.FirstOrDefault(source => source.InUse && source.Kind == "local");
+
     // Providers are Go's "models", read once.
     public Provider[] Providers { get; private set; } = [];
+
+    // Label is what people call this computer.
+    public static string Label => Environment.MachineName;
 
     // A computer with its own battery counts as a laptop.
     public static string Kind => DeviceState.HasBattery() ? "laptop" : "desktop";
@@ -128,6 +137,16 @@ sealed class Node
         Model = model;
         Started?.Invoke();
         Changed?.Invoke();
+        _ = ListSources(); // the chat's Start shows for a model on this computer
+    }
+
+    // RunModel starts or stops the model on this computer.
+    public async Task RunModel(bool start)
+    {
+        if (Xenon is { } xenon)
+        {
+            await Task.Run(() => xenon.Call<JsonElement>(start ? "start_model" : "stop_model", new { }));
+        }
     }
 
     // UseModel switches who answers without restarting xenon; a running turn
@@ -270,7 +289,7 @@ sealed class Node
     {
         ["dir"] = Network,
         ["hostname"] = Environment.MachineName.ToLowerInvariant(),
-        ["label"] = Environment.MachineName,
+        ["label"] = Label,
         ["kind"] = Kind,
         ["platform"] = OperatingSystem.IsWindows() ? "windows" : "linux",
         // A computer with Bluetooth can be another device's keyboard, mouse
@@ -280,6 +299,7 @@ sealed class Node
         ["zone"] = Zone(),
         ["model"] = model,
         ["tools"] = Tools.Names,
+        ["libs"] = AppContext.BaseDirectory, // llama-server for local models, packed next to the app
     }, GoJson.Options);
 
     // Zone returns the local time zone's IANA name, which is what Go expects.
