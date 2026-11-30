@@ -203,6 +203,7 @@ sealed partial class PluginsPage : UserControl
             "skipped" => Words.Plugins.RunSkipped(when),
             "failed" => Words.Plugins.RunFailed(when),
             "refused" => Words.Plugins.RunRefused(when),
+            "late" => Words.Plugins.RunLate(when),
             _ => Words.Plugins.RunRan(when),
         }];
         if (run.Why != null)
