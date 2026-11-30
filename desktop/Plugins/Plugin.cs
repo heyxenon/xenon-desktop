@@ -7,3 +7,15 @@ record Plugin(string Name, string Title, string About, When[] When, string[]? To
 
 // When is one of the triggers that set a plugin off: the schedule At, or the event it is On.
 record When(string? At, string? On, string? State, string[]? Words, string? Name, double? Lat, double? Lon, double? Metres);
+
+// Everywhere is every device's plugins, as Go's "plugins.everywhere" lists
+// them, this device first, and whether Pause all is on.
+record Everywhere(bool Paused, DevicePlugins[] Devices);
+
+// DevicePlugins is one device's plugins; an away device lists none, and
+// Problem is why a device that is online didn't list them.
+record DevicePlugins(string Device, bool Online, Plugin[] Plugins, string? Problem);
+
+// PluginRun is one of a plugin's runs, Go's Ran: its Outcome is ran,
+// skipped, failed or refused, and Why says why it didn't run as it should.
+record PluginRun(DateTimeOffset At, string Trigger, string Outcome, string[]? Tools, string? Why);

@@ -68,9 +68,6 @@ sealed class Node
     // Local is the model on this computer in use, while there is one.
     public Source? Local => Sources.FirstOrDefault(source => source.InUse && source.Kind == "local");
 
-    // Plugins are the programs xenon wrote to run here, as Go's "plugins" says.
-    public Plugin[] Plugins { get; private set; } = [];
-
     // Providers are Go's "models", read once.
     public Provider[] Providers { get; private set; } = [];
 
@@ -82,6 +79,9 @@ sealed class Node
     public event Action? Started;
     public event Action? Changed;
     public event Action<string, JsonElement>? Chatted;
+
+    // PluginsChanged comes with Go's "plugins" event, as this device's plugins change or run.
+    public event Action? PluginsChanged;
 
     // Screened comes with the events about sharing, watching and control,
     // on the UI thread.
@@ -212,24 +212,6 @@ sealed class Node
         Changed?.Invoke();
     }
 
-    // ListPlugins asks Go for the plugins, which its "plugins" event then keeps current.
-    public async Task ListPlugins()
-    {
-        if (Xenon is not { } xenon)
-        {
-            return;
-        }
-        try
-        {
-            Plugins = await Task.Run(() => xenon.Call<Plugin[]>("plugins", new { }));
-        }
-        catch (InvalidOperationException)
-        {
-            return; // the page shows what it had
-        }
-        Changed?.Invoke();
-    }
-
     // Restart starts xenon again, to sign in again.
     public void Restart()
     {
@@ -260,8 +242,8 @@ sealed class Node
                 Sources = json.Deserialize<Source[]>(GoJson.Options) ?? [];
                 break;
             case "plugins":
-                Plugins = json.Deserialize<Plugin[]>(GoJson.Options) ?? [];
-                break;
+                PluginsChanged?.Invoke();
+                return;
             case "status":
                 Status = json.RootElement.TryGetProperty("word", out _) ? GoJson.Say(json.RootElement) : null;
                 break;
