@@ -65,6 +65,9 @@ sealed class Node
     // Sources are the ways this computer can answer, as Go's "sources" says.
     public Source[] Sources { get; private set; } = [];
 
+    // Local is the model on this computer in use, while there is one.
+    public Source? Local => Sources.FirstOrDefault(source => source.InUse && source.Kind == "local");
+
     // Providers are Go's "models", read once.
     public Provider[] Providers { get; private set; } = [];
 
@@ -123,6 +126,16 @@ sealed class Node
         Model = model;
         Started?.Invoke();
         Changed?.Invoke();
+        _ = ListSources(); // the chat's Start shows for a model on this computer
+    }
+
+    // RunModel starts or stops the model on this computer.
+    public async Task RunModel(bool start)
+    {
+        if (Xenon is { } xenon)
+        {
+            await Task.Run(() => xenon.Call<JsonElement>(start ? "start_model" : "stop_model", new { }));
+        }
     }
 
     // UseModel switches who answers without restarting xenon; a running turn
@@ -270,6 +283,7 @@ sealed class Node
         ["zone"] = Zone(),
         ["model"] = model,
         ["tools"] = Tools.Names,
+        ["libs"] = AppContext.BaseDirectory, // llama-server for local models, packed next to the app
     }, GoJson.Options);
 
     // Zone returns the local time zone's IANA name, which is what Go expects.
