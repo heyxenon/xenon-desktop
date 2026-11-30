@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Avalonia;
+using Avalonia.Threading;
 
 namespace Xenon;
 
@@ -66,6 +68,12 @@ static class Tools
             {
                 return JsonSerializer.Serialize(new { id, result = new { } }, json);
             }
+            // Go asks "ask" for the person's yes, as before it removes a plugin; it isn't a tool either.
+            if (name == "ask")
+            {
+                var yes = await Ask(call.GetProperty("arguments"), stop);
+                return JsonSerializer.Serialize(new { id, result = new { yes } }, json);
+            }
             var tool = all[name];
             await RequireAccess(tool);
             if (tool.Acts)
@@ -80,6 +88,15 @@ static class Tools
             return JsonSerializer.Serialize(new { id, error = e.Message }, json);
         }
     }
+
+    // Ask shows Go's question, {"question","yes"} as two words, over xenon's
+    // window, which it brings up first, since xenon may be in the tray.
+    static Task<bool> Ask(JsonElement args, CancellationToken stop) => Dispatcher.UIThread.InvokeAsync(() =>
+    {
+        var owner = ((App)Application.Current!).Front();
+        var question = GoJson.Say(args.GetProperty("question"));
+        return Dialog.Ask(owner, question, null, GoJson.Say(args.GetProperty("yes")), stop);
+    });
 
     // RequireAccess is the one gate before any tool runs: it fails, after asking,
     // unless all the tool needs is granted.

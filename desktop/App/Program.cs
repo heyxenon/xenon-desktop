@@ -50,8 +50,11 @@ sealed partial class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    // Open brings xenon's window to the front, ready to type a message.
-    void Open()
+    // Open brings xenon's window up, ready to type a message.
+    void Open() => Front().FocusInput();
+
+    // Front brings xenon's window to the front, from the tray if it's there.
+    public MainWindow Front()
     {
         if (window == null)
         {
@@ -72,7 +75,7 @@ sealed partial class App : Application
         }
         window.Show();
         window.Activate();
-        window.FocusInput();
+        return window;
     }
 
     // StartGlobalShortcut opens xenon each time the person presses the xenon

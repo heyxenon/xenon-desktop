@@ -311,7 +311,10 @@ sealed class Node
         runningTools[id] = stop;
         var answer = await Tools.Answer(call, stop.Token);
         runningTools.Remove(id);
-        Xenon?.Call("result", answer);
+        if (!stop.IsCancellationRequested)
+        {
+            Xenon?.Call("result", answer);
+        }
     }
 
     static string Settings(Choice? model) => JsonSerializer.Serialize(new Dictionary<string, object?>
