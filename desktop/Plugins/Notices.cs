@@ -49,7 +49,8 @@ static class Notices
                 window.Close();
             }
         };
-        window.Opened += (_, _) => Stack();
+        // Once sized to its content, which may come after it opens.
+        window.SizeChanged += (_, _) => Stack();
         window.Closed += (_, _) =>
         {
             shown.Remove(window);
@@ -90,7 +91,8 @@ static class Notices
     // Stack puts the oldest notice in the corner and each newer one above it.
     static void Stack()
     {
-        if (shown.FirstOrDefault()?.Screens.Primary is not { } screen)
+        // Xvfb and some X servers name no primary screen.
+        if (shown.FirstOrDefault()?.Screens is not { } screens || (screens.Primary ?? screens.All.FirstOrDefault()) is not { } screen)
         {
             return;
         }
