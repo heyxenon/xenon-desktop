@@ -54,12 +54,11 @@ sealed partial class ModelPage : UserControl
     {
         var row = new ChoiceRow(source.Name, Detail(source), Mark(source), failed: source.Failed);
         row.Click += (_, _) => Use(source);
-        // The model on this computer starts or stops with a click on it.
+        // The model on this computer starts or stops from its row.
         if (source == node.Local && node.Model?.ThinkOn == null)
         {
             var start = source.State is "stopped" or "failed";
-            row.ShowAction(start ? Words.Common.Start : Words.Common.Stop);
-            row.Click += (_, _) => Run(start);
+            row.AddAction(start ? Words.Common.Start : Words.Common.Stop, () => Run(start));
         }
         // Go refuses to remove the one in use.
         if (!source.InUse)
