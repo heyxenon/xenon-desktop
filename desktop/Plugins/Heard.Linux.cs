@@ -10,12 +10,6 @@ static class Heard
 {
     public static readonly string[] Kinds = ["notice", "power", "screen"];
 
-    // Power is the event Go works out plugged, unplugged and low from.
-    record Power(bool Plugged, int Percent)
-    {
-        public string Kind => "power";
-    }
-
     public static void Start(Action<object> tell)
     {
         _ = Task.Run(() => HearNotices(tell));
@@ -60,7 +54,7 @@ static class Heard
         }
         var reader = call.GetBodyReader();
         var app = reader.ReadString();
-        var replaces = reader.ReadUInt32();
+        reader.ReadUInt32(); // the notice it replaces
         reader.ReadString(); // the icon
         var title = reader.ReadString();
         var text = reader.ReadString();
@@ -70,8 +64,8 @@ static class Heard
         {
             return null;
         }
-        // An update names the notice it replaces, so Go skips one whose text didn't change.
-        return new { kind = "notice", app, title, text, category = Category(hints), key = replaces == 0 ? null : replaces.ToString() };
+        // The bus gives no key that outlasts the notice, so Go tells repeats apart itself.
+        return new { kind = "notice", app, title, text, category = Category(hints) };
     }
 
     // Category turns the spec's category hint, such as "im.received", into Go's; a notice without one has none.
@@ -113,18 +107,12 @@ static class Heard
         {
             var state = await battery.GetStateAsync();
             var percent = await battery.GetPercentageAsync();
-            var told = Charge(state, percent);
-            tell(told);
+            tell(Charge(state, percent));
             await battery.WatchPropertiesChangedAsync(changed =>
             {
                 state = changed.State ?? state;
                 percent = changed.Percentage ?? percent;
-                var now = Charge(state, percent);
-                if (now != told)
-                {
-                    told = now;
-                    tell(now);
-                }
+                tell(Charge(state, percent));
             }, emitOnCapturedContext: false);
         }
         catch (DBusExceptionBase)
