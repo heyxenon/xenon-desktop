@@ -10,6 +10,9 @@ static class DoNotDisturb
 {
     const string missing = "Do Not Disturb works only on GNOME on this computer.";
 
+    // gsettings answers at once, unless dconf hangs.
+    static readonly TimeSpan limit = TimeSpan.FromSeconds(5);
+
     public static async Task<object> Run(JsonElement args)
     {
         var on = args.GetProperty("on").GetBoolean();
@@ -20,7 +23,16 @@ static class DoNotDisturb
         try
         {
             using var gsettings = Process.Start(set)!;
-            await gsettings.WaitForExitAsync();
+            using var timeout = new CancellationTokenSource(limit);
+            try
+            {
+                await gsettings.WaitForExitAsync(timeout.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                gsettings.Kill();
+                throw new TimeoutException("Do Not Disturb didn't change within 5 seconds.");
+            }
             if (gsettings.ExitCode != 0)
             {
                 throw new InvalidOperationException(missing);
