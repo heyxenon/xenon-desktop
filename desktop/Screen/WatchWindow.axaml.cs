@@ -43,6 +43,7 @@ sealed partial class WatchWindow : Window
     static readonly Places places = new(); // per device
 
     string Device => screen.Device;
+    string Shown => node.Shown(Device);
 
     // ControlNext makes the device's screen take control as it opens.
     public static void ControlNext(string device) => controlNext.Add(device);
@@ -52,9 +53,9 @@ sealed partial class WatchWindow : Window
         InitializeComponent();
         this.screen = screen;
         this.node = node;
-        Title = Words.Watching.Screen(Device);
+        Title = Words.Watching.Screen(Shown);
         screen.Pictured += picture => Dispatcher.UIThread.Post(() => Show(picture));
-        screen.Ended += why => End(why != null ? GoJson.Say(why) : Words.Watching.Ended(Device));
+        screen.Ended += why => End(why != null ? GoJson.Say(why) : Words.Watching.Ended(Shown));
         screen.Released += Released;
         // The bar stays while there's no picture, as it says why.
         barTimer.Tick += (_, _) => bar.Opacity = bitmap == null ? 1 : 0;
@@ -66,7 +67,7 @@ sealed partial class WatchWindow : Window
         };
         notShared.Tick += (_, _) =>
         {
-            End(Words.Watching.DidntArrive(Device));
+            End(Words.Watching.DidntArrive(Shown));
             screen.Close();
         };
         asking.Start();
@@ -161,7 +162,7 @@ sealed partial class WatchWindow : Window
     }
 
     // ShowNote says what control is doing, or else that the picture waits to be shared.
-    void ShowNote() => note.Text = controlWord ?? (askedToShare ? Words.Watching.AskingShare(Device) : "");
+    void ShowNote() => note.Text = controlWord ?? (askedToShare ? Words.Watching.AskingShare(Shown) : "");
 
     void ShowBar()
     {
@@ -175,7 +176,7 @@ sealed partial class WatchWindow : Window
     // full screen's way in or out.
     void ShowControl()
     {
-        deviceName.Text = Device;
+        deviceName.Text = Shown;
         control.IsVisible = controlling || node.CanPress(Device);
         control.Classes.Set("on", controlling);
         SetWord(control, controlling ? Words.Watching.StopControlling : Words.Watching.TakeControl);
@@ -210,7 +211,7 @@ sealed partial class WatchWindow : Window
 
     async Task TakeControl()
     {
-        controlWord = Words.Watching.TakingControl(Device);
+        controlWord = Words.Watching.TakingControl(Shown);
         ShowNote();
         var why = await screen.TakeControl();
         controlling = why == null;

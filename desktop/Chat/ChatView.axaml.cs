@@ -275,7 +275,7 @@ sealed partial class ChatView : UserControl
             .ToArray();
     }
 
-    string Caption(Queued message) => Here(message.From) ? Words.Chat.Waiting : Words.Chat.WaitingFrom(message.From);
+    string Caption(Queued message) => Here(message.From) ? Words.Chat.Waiting : Words.Chat.WaitingFrom(node.Shown(message.From));
 
     // Minutes and seconds, as a clock shows them.
     public static string Clock(TimeSpan time) => $"{(int)time.TotalMinutes}:{time.Seconds:00}";
@@ -331,7 +331,7 @@ sealed partial class ChatView : UserControl
     void ShowWorking()
     {
         var turn = Id == null ? null : turns.GetValueOrDefault(Id);
-        var doing = turn == null || Here(turn.Device) ? CurrentTool() ?? Words.Chat.Working : Words.Chat.WorkingOn(turn.Device);
+        var doing = turn == null || Here(turn.Device) ? CurrentTool() ?? Words.Chat.Working : Words.Chat.WorkingOn(node.Shown(turn.Device));
         workingText.Text = runningSince is { } since ? Words.Chat.WorkingFor(doing, Clock(DateTime.Now - since)) : doing;
     }
 
@@ -365,14 +365,35 @@ sealed partial class ChatView : UserControl
     {
         var answers = node.HasModel;
         var status = node.Status;
+        var run = node.Local?.State switch
+        {
+            "stopped" or "failed" => Words.Common.Start,
+            "starting" => Words.Common.Stop,
+            _ => null,
+        };
         emptyText.Text = status ?? (answers ? Words.Chat.Empty : Words.Model.NothingAnswers);
-        chooseModel.IsVisible = status != null || !answers;
+        chooseModel.IsVisible = (status != null || !answers) && node.Local == null;
+        runModel.Content = runModelLine.Content = run;
+        runModel.IsVisible = run != null;
         input.PlaceholderText = answers ? Words.Chat.Ask : Words.Model.ChooseWho;
         statusLine.Text = status;
         statusLine.IsVisible = status != null && !empty.IsVisible;
+        runModelLine.IsVisible = run != null && !empty.IsVisible;
     }
 
     void OnChooseModel(object? sender, RoutedEventArgs e) => ChooseModel?.Invoke();
+
+    async void OnRunModel(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await node.RunModel(node.Local?.State is "stopped" or "failed");
+        }
+        catch (InvalidOperationException)
+        {
+            // The status line keeps saying how the model is.
+        }
+    }
 
     // ShowModel brings the chat up to date after who answers changed.
     public void ShowModel() => Show();

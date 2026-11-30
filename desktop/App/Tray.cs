@@ -63,7 +63,7 @@ sealed class Tray
         showing.IsVisible = stopShowing.IsVisible = screens.Watchers.Length > 0;
         showing.Header = Words.Share.ShowingComputer(string.Join(", ", screens.Watchers));
         controlled.IsVisible = stopControl.IsVisible = node.ControlledBy != null;
-        controlled.Header = Words.Control.ControlledBy(node.ControlledBy ?? "");
+        controlled.Header = Words.Control.ControlledBy(node.Shown(node.ControlledBy ?? ""));
     }
 
     // Same order as Joining.ShowNetwork, so the tray and the window agree.

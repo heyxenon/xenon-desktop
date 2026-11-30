@@ -157,12 +157,17 @@
       <TextBlock x:Name="emptyText" Classes="display" TextAlignment="Center" TextWrapping="Wrap" />
       <Button x:Name="chooseModel" Classes="accent" HorizontalAlignment="Center"
               Content="{x:Static design:Words+Model.ChooseWho}" Click="OnChooseModel" />
+      <!-- Start or Stop for the model on this computer, while it isn't running. -->
+      <Button x:Name="runModel" Classes="accent" HorizontalAlignment="Center" IsVisible="False" Click="OnRunModel" />
     </StackPanel>
 
     <StackPanel Grid.Row="1">
       <!-- What Go says about who answers, such as the device it thinks on being offline. -->
-      <TextBlock x:Name="statusLine" Classes="caption" TextWrapping="Wrap" MaxWidth="760" Margin="24,8,24,0"
-                 IsVisible="False" AutomationProperties.LiveSetting="Polite" />
+      <Grid ColumnDefinitions="*,Auto" MaxWidth="760" Margin="24,8,24,0">
+        <TextBlock x:Name="statusLine" Classes="caption" TextWrapping="Wrap" VerticalAlignment="Center"
+                   IsVisible="False" AutomationProperties.LiveSetting="Polite" />
+        <Button x:Name="runModelLine" Grid.Column="1" Classes="text" IsVisible="False" Click="OnRunModel" />
+      </Grid>
       <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" MaxWidth="760" Margin="24,8,24,24">
         <TextBox x:Name="input" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="160" Classes="chat"
                  PlaceholderText="{x:Static design:Words+Chat.Ask}" AutomationProperties.Name="{x:Static design:Words+Chat.AskLabel}" />
