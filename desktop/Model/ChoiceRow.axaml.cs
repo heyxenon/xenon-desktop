@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Media;
@@ -26,6 +27,30 @@ sealed partial class ChoiceRow : Button
         AutomationProperties.SetName(this, detail == null ? title : $"{title}, {detail}");
     }
 
+    // Lead puts a plain icon, such as a key, where a device's badge goes.
+    public ChoiceRow Lead(string iconName)
+    {
+        lead.Data = Icon(iconName);
+        lead.IsVisible = true;
+        return this;
+    }
+
+    // Trailing puts a control, such as Start or a download button, at the row's end.
+    public ChoiceRow Trailing(Control control)
+    {
+        trailing.Content = control;
+        return this;
+    }
+
+    // ShowProgress shows a bar at percent, and words under it.
+    public void ShowProgress(int percent, string words)
+    {
+        progress.Value = percent;
+        progress.IsVisible = true;
+        detail.Text = words;
+        detail.IsVisible = true;
+    }
+
     // ShowAction names what clicking the row does, at its end, as rows don't
     // light up under the pointer.
     public void ShowAction(string name)
@@ -33,5 +58,25 @@ sealed partial class ChoiceRow : Button
         action.Text = name;
         action.IsVisible = true;
         AutomationProperties.SetHelpText(this, name);
+    }
+
+    // Icon is the icon named, such as "IconKey".
+    public static Geometry? Icon(string name) => Application.Current?.FindResource(name) as Geometry;
+
+    // IconButton is a small button showing only an icon, named for screen readers.
+    public static Button IconButton(string iconName, string name)
+    {
+        var button = new Button { Classes = { "icon" }, Content = new PathIcon { Data = Icon(iconName), Width = 16, Height = 16 } };
+        AutomationProperties.SetName(button, name);
+        ToolTip.SetTip(button, name);
+        return button;
+    }
+
+    // Chevron says the row opens a page.
+    public static PathIcon Chevron()
+    {
+        var chevron = new PathIcon { Data = Icon("IconChevronRight"), Width = 12, Height = 12 };
+        chevron.Bind(ForegroundProperty, chevron.GetResourceObservable("Quiet"));
+        return chevron;
     }
 }
