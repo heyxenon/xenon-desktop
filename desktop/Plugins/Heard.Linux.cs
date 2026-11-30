@@ -64,13 +64,42 @@ static class Heard
         reader.ReadString(); // the icon
         var title = reader.ReadString();
         var text = reader.ReadString();
+        reader.ReadArrayOfString(); // the actions
+        var hints = reader.ReadDictionaryOfStringToVariantValue();
         if (app == Words.App.Name)
         {
             return null;
         }
         // An update names the notice it replaces, so Go skips one whose text didn't change.
-        return new { kind = "notice", app, title, text, key = replaces == 0 ? null : replaces.ToString() };
+        return new { kind = "notice", app, title, text, category = Category(hints), key = replaces == 0 ? null : replaces.ToString() };
     }
+
+    // Category turns the spec's category hint, such as "im.received", into Go's; a notice without one has none.
+    static string? Category(Dictionary<string, VariantValue> hints)
+    {
+        if (!hints.TryGetValue("category", out var hint) || hint.Type != VariantValueType.String)
+        {
+            return null;
+        }
+        var category = hint.GetString();
+        if (category == "call.unanswered")
+        {
+            return "missed";
+        }
+        if (Within(category, "im"))
+        {
+            return "message";
+        }
+        if (Within(category, "email"))
+        {
+            return "email";
+        }
+        // Apps' own categories start with "x-", such as "x-kde.call".
+        return Within(category, "call") || category.StartsWith("x-") && category.Contains("call") ? "call" : "other";
+    }
+
+    // Within is whether category is family itself or one of its kinds, such as "im.received" of "im".
+    static bool Within(string category, string family) => category == family || category.StartsWith(family + ".");
 
     // The power as it is comes first, which Go takes as where changes start.
     static async Task HearPower(Action<object> tell)

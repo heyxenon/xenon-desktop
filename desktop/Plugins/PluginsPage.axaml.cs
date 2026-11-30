@@ -38,7 +38,7 @@ sealed partial class PluginsPage : UserControl
         about.Children.Add(new TextBlock { Text = plugin.Title, FontWeight = FontWeight.SemiBold });
         about.Children.Add(Caption(plugin.About));
         var how = plugin.Prompt != null ? Words.Plugins.Thinks : Words.Plugins.RunsCode;
-        about.Children.Add(Caption($"{how} · {Trigger(plugin.When)}"));
+        about.Children.Add(Caption(string.Join(" · ", plugin.When.Select(Trigger).Prepend(how))));
         var does = plugin.Prompt is { } prompt ? $"“{prompt}”" : Words.Plugins.Uses(string.Join(", ", (plugin.Tools ?? []).Select(Lines.ToolName)));
         about.Children.Add(Caption(does));
         about.Children.Add(Caption(plugin.Ran is { } ran ? Words.Plugins.Ran(ran.ToLocalTime().ToString("g")) : Words.Plugins.NeverRan));
@@ -63,10 +63,12 @@ sealed partial class PluginsPage : UserControl
         return row;
     }
 
-    // Trigger says what sets a plugin off.
+    // Trigger says what one of a plugin's triggers waits for.
     static string Trigger(When trigger) => trigger.At != null ? Words.Plugins.OnTime : trigger.On switch
     {
         "notice" => Words.Plugins.OnNotice,
+        "notice_removed" => Words.Plugins.OnNoticeRemoved,
+        "reply" => Words.Plugins.OnReply,
         "power" => Words.Plugins.OnPower,
         "screen" => Words.Plugins.OnScreen,
         "place" => Words.Plugins.OnPlace,

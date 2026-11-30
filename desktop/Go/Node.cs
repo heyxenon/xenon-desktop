@@ -290,6 +290,9 @@ sealed class Node
             case "tool":
                 _ = Answer(json.RootElement.Clone());
                 return;
+            case "notify":
+                Notices.Show(this, json.Deserialize<Notice>(GoJson.Options)!);
+                return;
             case "cancel_tool":
                 // Nothing waits for the call's result any more, as when its turn was stopped.
                 runningTools.GetValueOrDefault(json.RootElement.GetProperty("id").GetString()!)?.Cancel();
