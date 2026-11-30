@@ -4,8 +4,8 @@ using Avalonia.Input;
 
 namespace Xenon;
 
-// Notice is one Go asks to show, as its "notify" event says; a notice from a
-// chat has no Plugin, so its answer goes nowhere.
+// Notice is one Go asks to show, as its "notify" event says; one without a
+// Plugin, such as a drafted reply's, is still answered to Go.
 record Notice(string Id, string? Plugin, string Title, string Text, string[]? Buttons, string? Reply);
 
 // Notices shows each notice in xenon's own small window, the same on Linux
@@ -19,18 +19,20 @@ static class Notices
 
     public static void Show(Node node, Notice notice)
     {
-        var box = notice.Reply != null ? new TextBox { PlaceholderText = notice.Reply } : null;
-        var buttons = (notice.Buttons ?? []).Select(label => new Button { Content = label }).ToList();
+        var box = notice.Reply != null ? new TextBox { PlaceholderText = GoJson.Say(notice.Reply) } : null;
+        var labels = notice.Buttons ?? [];
+        var buttons = labels.Select(label => new Button { Content = GoJson.Say(label) }).ToList();
         var reply = box != null ? new Button { Content = Words.Plugins.Reply, IsDefault = true } : null;
-        var window = new Dialog(notice.Title.Length > 0 ? notice.Title : null, Body(notice.Text, box), [.. buttons, .. Optional(reply)])
+        var window = new Dialog(notice.Title.Length > 0 ? GoJson.Say(notice.Title) : null, Body(GoJson.Say(notice.Text), box), [.. buttons, .. Optional(reply)])
         {
             Topmost = true,
             ShowActivated = false,
             WindowStartupLocation = WindowStartupLocation.Manual,
         };
-        foreach (var button in buttons)
+        // Go knows a button by its label as it sent it, which may be a word as JSON.
+        foreach (var (button, label) in buttons.Zip(labels))
         {
-            button.Click += (_, _) => Answer(node, notice, window, (string)button.Content!, null);
+            button.Click += (_, _) => Answer(node, notice, window, label, null);
         }
         if (reply != null)
         {
@@ -77,15 +79,15 @@ static class Notices
         return body.Children.Count > 0 ? body : null;
     }
 
-    // Answer closes the notice and tells its plugin what the person pressed or typed.
+    // Answer closes the notice and tells Go what the person pressed or typed.
     static void Answer(Node node, Notice notice, Window window, string? button, string? text)
     {
         window.Close();
-        if (notice.Plugin is not { Length: > 0 } plugin || node.Xenon is not { } xenon)
+        if (node.Xenon is not { } xenon)
         {
             return;
         }
-        _ = xenon.CallAsync("plugin.answer", new { plugin, notice = notice.Id, button, text });
+        _ = xenon.CallAsync("plugin.answer", new { plugin = notice.Plugin ?? "", notice = notice.Id, button, text });
     }
 
     // Stack puts the oldest notice in the corner and each newer one above it.
