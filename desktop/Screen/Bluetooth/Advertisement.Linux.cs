@@ -22,7 +22,8 @@ sealed class Advertisement : DBusHandler, ILEAdvertisement1Handler, ILEAdvertise
     }
 
     public string Type => "peripheral";
-    public string[] ServiceUUIDs => [Gatt.Uuid(0x1812)];
+    // While pairing it shows xenon's pairing service, which xenon on the iPhone looks for.
+    public string[] ServiceUUIDs => [Discoverable ? Gatt.Pairing : Gatt.Uuid(0x1812)];
     public ushort Appearance => keyboardAppearance;
     public string LocalName { get; }
     public bool Discoverable { get; }

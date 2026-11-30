@@ -21,21 +21,21 @@ sealed class GattApplication(DBusConnection bus, string path, IGattObject[] obje
         new(objects.ToDictionary(o => new ObjectPath(o.Path), o => new Dictionary<string, Dictionary<string, VariantValue>> { [o.Interface] = o.Properties }));
 }
 
-sealed class GattService(DBusConnection bus, string path, ushort uuid)
+sealed class GattService(DBusConnection bus, string path, string uuid)
     : DBusHandler(bus, path, handlesChildPaths: false), IGattService1Handler, IGattObject
 {
     public string Interface => "org.bluez.GattService1";
 
     public Dictionary<string, VariantValue> Properties => new()
     {
-        ["UUID"] = Gatt.Uuid(uuid),
+        ["UUID"] = uuid,
         ["Primary"] = true,
     };
 }
 
 // Value is what a read answers. Notify changes it, and BlueZ sends it to
 // every device that asked to be notified.
-sealed class GattCharacteristic(DBusConnection bus, string path, GattService service, ushort uuid, string[] flags, byte[] value)
+sealed class GattCharacteristic(DBusConnection bus, string path, GattService service, string uuid, string[] flags, byte[] value)
     : DBusHandler(bus, path, handlesChildPaths: false), IGattCharacteristic1Handler, IGattCharacteristic1Properties, IGattObject
 {
     public byte[] Value { get; private set; } = value;
@@ -44,7 +44,7 @@ sealed class GattCharacteristic(DBusConnection bus, string path, GattService ser
 
     public Dictionary<string, VariantValue> Properties => new()
     {
-        ["UUID"] = Gatt.Uuid(uuid),
+        ["UUID"] = uuid,
         ["Service"] = new ObjectPath(service.Path),
         ["Flags"] = VariantValue.Array(flags),
         ["Value"] = VariantValue.Array(Value),
@@ -102,4 +102,7 @@ static class Gatt
 {
     // Uuid is a Bluetooth SIG short UUID in full, e.g. 0x1812 as 00001812-0000-1000-8000-00805f9b34fb.
     public static string Uuid(ushort uuid) => $"0000{uuid:x4}-0000-1000-8000-00805f9b34fb";
+
+    // xenon's pairing service and its one value, the same on every buddy and on the iPhone.
+    public const string Pairing = "467fd1c1-b93d-4d88-bf24-dbae665f1920", Paired = "ca3268b8-20c2-41db-b718-e60cebeb1da3";
 }

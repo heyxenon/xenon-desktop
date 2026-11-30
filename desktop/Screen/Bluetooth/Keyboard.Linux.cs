@@ -19,8 +19,9 @@ sealed class Keyboard
     static readonly string[] read = ["encrypt-read"], input = ["encrypt-read", "encrypt-notify"];
     static readonly string[] write = ["write-without-response"], readWrite = ["read", "write-without-response"];
 
-    const ushort hidService = 0x1812, hidInformation = 0x2a4a, reportMap = 0x2a4b, controlPoint = 0x2a4c, report = 0x2a4d, protocolMode = 0x2a4e, reportReference = 0x2908;
-    const ushort batteryService = 0x180f, batteryLevel = 0x2a19;
+    static readonly string hidService = Gatt.Uuid(0x1812), hidInformation = Gatt.Uuid(0x2a4a), reportMap = Gatt.Uuid(0x2a4b), controlPoint = Gatt.Uuid(0x2a4c), report = Gatt.Uuid(0x2a4d), protocolMode = Gatt.Uuid(0x2a4e);
+    const ushort reportReference = 0x2908;
+    static readonly string batteryService = Gatt.Uuid(0x180f), batteryLevel = Gatt.Uuid(0x2a19);
 
     // HID 1.11, no country, normally connectable.
     static readonly byte[] information = [0x11, 0x01, 0x00, 0x02];
@@ -44,6 +45,9 @@ sealed class Keyboard
         }
         var battery = Add(new GattService(bus, $"{path}/battery", batteryService));
         Add(new GattCharacteristic(bus, $"{battery.Path}/level", battery, batteryLevel, ["read", "notify"], [full]));
+        // An iPhone pairing from xenon reads this, which makes it pair right there.
+        var pairing = Add(new GattService(bus, $"{path}/pairing", Gatt.Pairing));
+        Add(new GattCharacteristic(bus, $"{pairing.Path}/paired", pairing, Gatt.Paired, read, [1]));
     }
 
     // Serve has BlueZ serve the keyboard with Go's descriptor as its report
