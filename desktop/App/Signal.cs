@@ -26,7 +26,7 @@ static class Signal
             }
             catch (TimeoutException)
             {
-                return "xenon didn't start within 30 seconds.";
+                return Words.Plugins.NotStarted;
             }
             finally
             {
