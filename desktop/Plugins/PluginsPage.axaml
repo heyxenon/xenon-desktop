@@ -1,5 +1,5 @@
-<!-- The programs xenon wrote to run here, each with what it uses and a
-     switch; Remove is in a row's menu. -->
+<!-- The programs xenon wrote to run here, each with what sets it off, what
+     it does and a switch; Run now and Remove are in a row's menu. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:design="clr-namespace:Xenon.Design"

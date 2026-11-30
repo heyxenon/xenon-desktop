@@ -130,6 +130,23 @@ sealed class Node
         Started?.Invoke();
         Changed?.Invoke();
         _ = ListSources(); // the chat's Start shows for a model on this computer
+        if (!hearing)
+        {
+            hearing = true;
+            Heard.Start(Tell);
+        }
+    }
+
+    // Hearing says the watches for plugins' events are running; they outlive a restart and tell the Bind in use.
+    bool hearing;
+
+    // Tell hands Go an event this computer heard, which sets off the plugins waiting for it.
+    void Tell(object heard)
+    {
+        if (Xenon is { } xenon)
+        {
+            _ = xenon.CallAsync("plugin.event", heard);
+        }
     }
 
     // RunModel starts or stops the model on this computer.
@@ -307,6 +324,7 @@ sealed class Node
         ["zone"] = Zone(),
         ["model"] = model,
         ["tools"] = Tools.Names,
+        ["hears"] = Heard.Kinds,
         ["libs"] = AppContext.BaseDirectory, // llama-server for local models, packed next to the app
     }, GoJson.Options);
 
