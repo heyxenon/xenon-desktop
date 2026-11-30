@@ -7,3 +7,10 @@ record Plugin(string Name, string Title, string About, When[] When, string[]? To
 
 // When is one of the triggers that set a plugin off: the schedule At, or the event it is On.
 record When(string? At, string? On, string? State, string[]? Words, string? Name, double? Lat, double? Lon, double? Metres);
+
+// Power is what an app tells Go of the power, each time it changes; Go works
+// out plugged, unplugged and low from it.
+record Power(bool Plugged, int Percent)
+{
+    public string Kind => "power";
+}
