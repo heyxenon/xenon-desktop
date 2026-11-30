@@ -96,7 +96,8 @@ static class NoticeWindows
     // Stack puts the oldest notice in the corner and each newer one above it.
     static void Stack()
     {
-        if (shown.FirstOrDefault()?.Screens.Primary is not { } screen)
+        // Xvfb and some X servers name no primary screen.
+        if (shown.FirstOrDefault()?.Screens is not { } screens || (screens.Primary ?? screens.All.FirstOrDefault()) is not { } screen)
         {
             return;
         }
