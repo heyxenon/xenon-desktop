@@ -54,17 +54,19 @@ sealed partial class PluginsPage : UserControl
     }
 
     // Section is a device's name over its plugins, or over why it shows none;
-    // a device that is there with no plugins has no section.
+    // a device that is there with no plugins has no section, and one that is
+    // away says so in its heading.
     Control? Section(DevicePlugins device, bool here, bool paused)
     {
-        var heading = new TextBlock { Text = device.Device, Classes = { "caption" }, FontWeight = FontWeight.SemiBold, Margin = new(4, 0) };
+        var label = Label(device.Device);
+        var heading = new TextBlock { Text = device.Online ? label : Words.Plugins.Away(label), Classes = { "caption" }, FontWeight = FontWeight.SemiBold, Margin = new(4, 0) };
         AutomationProperties.SetHeadingLevel(heading, 2);
         var section = new StackPanel { Spacing = 6, Children = { heading } };
         if (!device.Online)
         {
-            section.Children.Add(Caption(Words.Plugins.Away(device.Device)));
+            return section;
         }
-        else if (device.Problem != null)
+        if (device.Problem != null)
         {
             section.Children.Add(Problem(GoJson.Say(device.Problem)));
         }
@@ -91,7 +93,7 @@ sealed partial class PluginsPage : UserControl
         var target = here ? null : device;
         var key = (device, plugin.Name);
         var runs = new StackPanel { Spacing = 2, Margin = new(10, 0, 10, 6), IsVisible = false };
-        var open = new Button { Classes = { "row" }, Content = About(plugin, Where(paused, target)) };
+        var open = new Button { Classes = { "row" }, Content = About(plugin, Where(paused, target == null ? null : Label(target))) };
         AutomationProperties.SetName(open, plugin.Title);
         open.Click += (_, _) =>
         {
@@ -108,11 +110,11 @@ sealed partial class PluginsPage : UserControl
         };
         var on = new ToggleSwitch { IsChecked = plugin.On, OnContent = "", OffContent = "", VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, 10, 0) };
         AutomationProperties.SetName(on, plugin.Title);
-        on.Click += (_, _) => Call("plugin.on", new { device = target, name = plugin.Name, on = on.IsChecked == true });
+        on.Click += (_, _) => Call("plugin.on", new { device = target, name = plugin.Name, on = on.IsChecked == true }, target);
         var run = new MenuItem { Header = Words.Plugins.RunNow };
-        run.Click += (_, _) => Call("plugin.run", new { device = target, name = plugin.Name });
+        run.Click += (_, _) => Call("plugin.run", new { device = target, name = plugin.Name }, target);
         var remove = new MenuItem { Header = Words.Common.Remove };
-        remove.Click += (_, _) => Call("plugin.remove", new { device = target, name = plugin.Name });
+        remove.Click += (_, _) => Call("plugin.remove", new { device = target, name = plugin.Name }, target);
         var row = new Grid { ColumnDefinitions = new("*,Auto"), RowDefinitions = new("Auto,Auto"), ColumnSpacing = 12 };
         row.Children.Add(open);
         row.Children.Add(on);
@@ -129,19 +131,16 @@ sealed partial class PluginsPage : UserControl
         return row;
     }
 
-    // Its title, whether Pause all holds it and where it is, what it does, how
-    // and when it runs, what it thinks about or uses, when it last ran and why that failed.
-    static StackPanel About(Plugin plugin, string? where)
+    // Its title; whether Pause all holds it, where it is, whether it thinks or
+    // runs code and what sets it off; what it does, what it thinks about or
+    // uses, when it last ran and why that failed.
+    static StackPanel About(Plugin plugin, IEnumerable<string> where)
     {
         var about = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         about.Children.Add(new TextBlock { Text = plugin.Title, FontWeight = FontWeight.SemiBold });
-        if (where != null)
-        {
-            about.Children.Add(Caption(where));
-        }
-        about.Children.Add(Caption(plugin.About));
         var how = plugin.Prompt != null ? Words.Plugins.Thinks : Words.Plugins.RunsCode;
-        about.Children.Add(Caption(string.Join(" · ", plugin.When.Select(Trigger).Prepend(how))));
+        about.Children.Add(Caption(string.Join(" · ", where.Append(how).Concat(plugin.When.Select(Trigger)))));
+        about.Children.Add(Caption(plugin.About));
         var does = plugin.Prompt is { } prompt ? $"“{prompt}”" : Words.Plugins.Uses(ToolNames(plugin.Tools ?? []));
         about.Children.Add(Caption(does));
         about.Children.Add(Caption(plugin.Ran is { } ran ? Words.Plugins.Ran(When(ran)) : Words.Plugins.NeverRan));
@@ -153,18 +152,16 @@ sealed partial class PluginsPage : UserControl
     }
 
     // Where says that Pause all holds the plugin, and which device it is on when it isn't this one.
-    static string? Where(bool paused, string? device)
+    static IEnumerable<string> Where(bool paused, string? device)
     {
-        var parts = new List<string>();
         if (paused)
         {
-            parts.Add(Words.Plugins.Paused);
+            yield return Words.Plugins.Paused;
         }
         if (device != null)
         {
-            parts.Add(Words.Plugins.OnDevice(device));
+            yield return Words.Plugins.OnDevice(device);
         }
-        return parts.Count > 0 ? string.Join(" · ", parts) : null;
     }
 
     // ShowRuns fills an opened row with the plugin's last runs, newest first.
@@ -234,6 +231,9 @@ sealed partial class PluginsPage : UserControl
         _ => Words.Plugins.OnRun,
     };
 
+    // Label is how the Devices page names a device: its own label, else its network name.
+    string Label(string device) => node.Peers.FirstOrDefault(peer => peer.Name == device)?.Shown ?? device;
+
     static string When(DateTimeOffset at) => at.ToLocalTime().ToString("g");
 
     static string ToolNames(string[] tools) => string.Join(", ", tools.Select(Lines.ToolName));
@@ -244,9 +244,10 @@ sealed partial class PluginsPage : UserControl
 
     void OnPause(object? sender, RoutedEventArgs e) => Call("plugins.pause", new { on = pause.IsChecked == true });
 
-    // Call does what the person asked, then lists the plugins again to show
-    // how things are now, even when it failed.
-    async void Call(string name, object args)
+    // Call does what the person asked. Go's "plugins" event then shows a
+    // change on this device; one on another device, or a failure, which puts
+    // a switch back, needs listing again.
+    async void Call(string name, object args, string? device = null)
     {
         if (node.Xenon is not { } xenon)
         {
@@ -260,8 +261,13 @@ sealed partial class PluginsPage : UserControl
         catch (InvalidOperationException failure)
         {
             Fail(failure.Message);
+            Load();
+            return;
         }
-        Load();
+        if (device != null)
+        {
+            Load();
+        }
     }
 
     // Fail shows why a call failed, which Go already put in the person's words.

@@ -13,7 +13,7 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
-        if (Instance.Knock())
+        if (Instance.Knock(args))
         {
             return;
         }
@@ -40,14 +40,32 @@ sealed partial class App : Application
             screens.Opened += screen => new WatchWindow(screen, node).Show();
             // The tray icon and the node's events keep the Tray alive.
             new Tray(node, screens, Open, () => Ask(), NewChat, () => desktop.Shutdown());
-            _ = Instance.Listen(Open);
+            _ = Instance.Listen(Knocked);
             _ = StartGlobalShortcut();
-            if (desktop.Args?.Contains(Startup.Background) != true)
+            var args = desktop.Args ?? [];
+            if (Signal.Of(args) is { } signal)
+            {
+                Signal.Send(node, signal);
+            }
+            else if (!args.Contains(Startup.Background))
             {
                 Open();
             }
         }
         base.OnFrameworkInitializationCompleted();
+    }
+
+    // Knocked takes another start's command line: a signal goes to Go, and anything else opens the window.
+    void Knocked(string[] args)
+    {
+        if (Signal.Of(args) is { } signal)
+        {
+            Signal.Send(node, signal);
+        }
+        else
+        {
+            Open();
+        }
     }
 
     // Open brings xenon's window up, ready to type a message.

@@ -1,19 +1,19 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Threading;
 
 namespace Xenon;
 
-// Notice is one Go asks to show, as its "notify" event says; one without a
-// Plugin, such as a drafted reply's, is still answered to Go.
-record Notice(string Id, string? Plugin, string Title, string Text, string[]? Buttons, string? Reply);
-
-// Notices shows each notice in xenon's own small window, the same on Linux
-// and Windows, stacked up from the bottom-right corner of the main screen.
-static class Notices
+// NoticeWindows shows a notice in xenon's own small window, stacked up from
+// the bottom-right corner of the main screen, until it is answered or a
+// while passes, as a notification would.
+static class NoticeWindows
 {
     // Gap is the space between notices, and around them, in device-independent pixels.
     const int Gap = 12;
+
+    static readonly TimeSpan shownFor = TimeSpan.FromSeconds(30);
 
     static readonly List<Window> shown = [];
 
@@ -52,7 +52,12 @@ static class Notices
             }
         };
         // Once sized to its content, which may come after it opens.
-        window.SizeChanged += (_, _) => Stack();
+        void Sized(object? sender, SizeChangedEventArgs e)
+        {
+            window.SizeChanged -= Sized;
+            Stack();
+        }
+        window.SizeChanged += Sized;
         window.Closed += (_, _) =>
         {
             shown.Remove(window);
@@ -60,6 +65,14 @@ static class Notices
         };
         shown.Add(window);
         window.Show();
+        // One the person is in, maybe typing a reply, stays until they leave it.
+        DispatcherTimer.RunOnce(() =>
+        {
+            if (!window.IsActive)
+            {
+                window.Close();
+            }
+        }, shownFor);
     }
 
     static Button[] Optional(Button? button) => button != null ? [button] : [];
@@ -79,22 +92,16 @@ static class Notices
         return body.Children.Count > 0 ? body : null;
     }
 
-    // Answer closes the notice and tells Go what the person pressed or typed.
     static void Answer(Node node, Notice notice, Window window, string? button, string? text)
     {
         window.Close();
-        if (node.Xenon is not { } xenon)
-        {
-            return;
-        }
-        _ = xenon.CallAsync("plugin.answer", new { plugin = notice.Plugin ?? "", notice = notice.Id, button, text });
+        notice.Answer(node, button, text);
     }
 
     // Stack puts the oldest notice in the corner and each newer one above it.
     static void Stack()
     {
-        // Xvfb and some X servers name no primary screen.
-        if (shown.FirstOrDefault()?.Screens is not { } screens || (screens.Primary ?? screens.All.FirstOrDefault()) is not { } screen)
+        if (shown.FirstOrDefault()?.Screens.Primary is not { } screen)
         {
             return;
         }

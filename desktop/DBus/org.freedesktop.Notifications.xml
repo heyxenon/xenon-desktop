@@ -1,6 +1,10 @@
-<!-- The desktop notification interface, from the freedesktop.org notification spec. -->
+<!-- The desktop notification interface, from the freedesktop.org notification
+     spec, with KDE's inline reply, which other servers may take too. -->
 <node>
   <interface name="org.freedesktop.Notifications">
+    <method name="GetCapabilities">
+      <arg name="capabilities" type="as" direction="out"/>
+    </method>
     <method name="Notify">
       <arg name="app_name" type="s" direction="in"/>
       <arg name="replaces_id" type="u" direction="in"/>
@@ -12,5 +16,17 @@
       <arg name="expire_timeout" type="i" direction="in"/>
       <arg name="id" type="u" direction="out"/>
     </method>
+    <signal name="ActionInvoked">
+      <arg name="id" type="u"/>
+      <arg name="action_key" type="s"/>
+    </signal>
+    <signal name="NotificationReplied">
+      <arg name="id" type="u"/>
+      <arg name="text" type="s"/>
+    </signal>
+    <signal name="NotificationClosed">
+      <arg name="id" type="u"/>
+      <arg name="reason" type="u"/>
+    </signal>
   </interface>
 </node>
