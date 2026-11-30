@@ -4,8 +4,8 @@ using Avalonia.Input;
 
 namespace Xenon;
 
-// Notice is one Go asks to show, as its "notify" event says; a notice from a
-// chat has no Plugin, so its answer goes nowhere.
+// Notice is one Go asks to show, as its "notify" event says; one without a
+// Plugin, such as a drafted reply's, is still answered to Go.
 record Notice(string Id, string? Plugin, string Title, string Text, string[]? Buttons, string? Reply);
 
 // Notices shows each notice in xenon's own small window, the same on Linux
@@ -78,15 +78,15 @@ static class Notices
         return body.Children.Count > 0 ? body : null;
     }
 
-    // Answer closes the notice and tells its plugin what the person pressed or typed.
+    // Answer closes the notice and tells Go what the person pressed or typed.
     static void Answer(Node node, Notice notice, Window window, string? button, string? text)
     {
         window.Close();
-        if (notice.Plugin is not { Length: > 0 } plugin || node.Xenon is not { } xenon)
+        if (node.Xenon is not { } xenon)
         {
             return;
         }
-        _ = xenon.CallAsync("plugin.answer", new { plugin, notice = notice.Id, button, text });
+        _ = xenon.CallAsync("plugin.answer", new { plugin = notice.Plugin ?? "", notice = notice.Id, button, text });
     }
 
     // Stack puts the oldest notice in the corner and each newer one above it.
