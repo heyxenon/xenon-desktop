@@ -19,3 +19,10 @@ record DevicePlugins(string Device, bool Online, Plugin[] Plugins, string? Probl
 // PluginRun is one of a plugin's runs, Go's Ran: its Outcome is ran,
 // skipped, failed or refused, and Why says why it didn't run as it should.
 record PluginRun(DateTimeOffset At, string Trigger, string Outcome, string[]? Tools, string? Why);
+
+// Power is what an app tells Go of the power, each time it changes; Go works
+// out plugged, unplugged and low from it.
+record Power(bool Plugged, int Percent)
+{
+    public string Kind => "power";
+}
