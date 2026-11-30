@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Avalonia.Controls;
 
 namespace Xenon;
@@ -93,13 +92,6 @@ sealed partial class AddSections : UserControl
         cancelled = true;
         signingIn = false;
         Show();
-        try
-        {
-            await Task.Run(() => node.Xenon!.Call<JsonElement>("account.cancel", new { provider = account.Provider }));
-        }
-        catch (InvalidOperationException)
-        {
-            // The sign-in had ended already.
-        }
+        await node.CancelSignIn(account.Provider);
     }
 }

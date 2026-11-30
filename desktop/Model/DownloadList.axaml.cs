@@ -97,7 +97,7 @@ sealed partial class DownloadList : UserControl
 
     void Fail(string why)
     {
-        failed.Text = GoJson.Say(why);
+        failed.Text = why;
         failed.IsVisible = true;
     }
 

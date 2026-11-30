@@ -140,26 +140,37 @@ sealed partial class ModelPage : UserControl
 
     void OnBack(object? sender, RoutedEventArgs e) => Close();
 
-    // The one in use only brings the chats back here. Otherwise an account or
-    // a provider answers with the model Go says it used last, else the first
-    // its provider lists; with no model listed yet, nothing changes.
+    // The one in use only brings the chats back here.
     async void Use(Source source)
     {
-        if (source.InUse && node.Model?.ThinkOn == null)
+        if (!source.InUse)
         {
-            return;
+            await Choose(source);
         }
-        failed.IsVisible = false;
+        else if (node.Model is { ThinkOn: not null } model)
+        {
+            await Answer(model with { ThinkOn = null });
+        }
+    }
+
+    // Choose has source answer with the model Go says it used last, else the
+    // first its provider lists; with no model listed yet, nothing changes.
+    async Task Choose(Source source)
+    {
         await node.ListProviders();
-        var model = source.InUse ? node.Model : source.Model != "" ? new Choice(source.Provider, source.Model)
-            : node.FirstModelOf(source.Provider) is { } first ? new Choice(source.Provider, first) : null;
-        if (model == null)
+        var name = source.Model != "" ? source.Model : node.FirstModelOf(source.Provider);
+        if (name != null)
         {
-            return;
+            await Answer(new Choice(source.Provider, name));
         }
+    }
+
+    async Task Answer(Choice model)
+    {
+        failed.IsVisible = false;
         try
         {
-            await node.UseModel(source.InUse ? model with { ThinkOn = null } : model);
+            await node.UseModel(model);
         }
         catch (InvalidOperationException failure)
         {
@@ -195,7 +206,7 @@ sealed partial class ModelPage : UserControl
 
     void Fail(string why)
     {
-        failed.Text = GoJson.Say(why);
+        failed.Text = why;
         failed.IsVisible = true;
     }
 

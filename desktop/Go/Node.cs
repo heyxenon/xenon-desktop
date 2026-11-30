@@ -174,6 +174,14 @@ sealed class Node
         Changed?.Invoke();
     }
 
+    // ReloadProviders asks Go for the providers again, as signing in adds an
+    // account's; the list changes only once Go answers, and its error is thrown.
+    async Task ReloadProviders(Bind xenon)
+    {
+        Providers = await Task.Run(() => xenon.Call<Provider[]>("models", new { }));
+        Changed?.Invoke();
+    }
+
     // ModelName is a model's name as its provider lists it, or its ID when unknown.
     public string ModelName(string id) =>
         Providers.SelectMany(provider => provider.Models).FirstOrDefault(model => model.Id == id)?.Name ?? id;
@@ -183,7 +191,8 @@ sealed class Node
         Providers.FirstOrDefault(listed => listed.Id == provider)?.Models.FirstOrDefault()?.Id;
 
     // WithSize follows text with the size of the model id offered here, if it
-    // has one; a no-break space keeps "6.2 GB" on one line.
+    // has one; a no-break space keeps "6.2 GB" on one line. By hand, as .NET
+    // has no file-size format, like Android's Formatter or Apple's ByteCountFormatter.
     public string WithSize(string id, string text)
     {
         var size = Providers.FirstOrDefault(provider => provider.Id == "local")?.Models.FirstOrDefault(model => model.Id == id)?.Size ?? 0;
@@ -222,13 +231,30 @@ sealed class Node
         {
             throw new InvalidOperationException(GoJson.Say(why));
         }
-        Providers = [];
-        await ListProviders();
+        await ReloadProviders(xenon);
         if (FirstModelOf(provider) is not { } first)
         {
             throw new InvalidOperationException(Words.Account.SignInFailed(signedIn.Name));
         }
         await UseModel(new Choice(provider, first));
+    }
+
+    // CancelSignIn ends the sign-in under way, as when the person gives up on
+    // its browser page; it may have ended already.
+    public async Task CancelSignIn(string provider)
+    {
+        if (Xenon is not { } xenon)
+        {
+            return;
+        }
+        try
+        {
+            await Task.Run(() => xenon.Call<JsonElement>("account.cancel", new { provider }));
+        }
+        catch (InvalidOperationException)
+        {
+            // The sign-in had ended already.
+        }
     }
 
     // RemoveSource signs out of an account, forgets a provider's key, or
