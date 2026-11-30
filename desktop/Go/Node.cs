@@ -93,6 +93,9 @@ sealed class Node
     // Own is the part of this device's state the app shows.
     record Own(string? ControlledBy);
 
+    // The watches for plugins' events run for the app's life and tell whichever Bind is in use.
+    public Node() => Heard.Start(Tell);
+
     // Start starts Go off the UI thread, so the window can draw meanwhile.
     public void Start()
     {
@@ -130,15 +133,7 @@ sealed class Node
         Started?.Invoke();
         Changed?.Invoke();
         _ = ListSources(); // the chat's Start shows for a model on this computer
-        if (!hearing)
-        {
-            hearing = true;
-            Heard.Start(Tell);
-        }
     }
-
-    // Hearing says the watches for plugins' events are running; they outlive a restart and tell the Bind in use.
-    bool hearing;
 
     // Tell hands Go an event this computer heard, which sets off the plugins waiting for it.
     void Tell(object heard)
