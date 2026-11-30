@@ -43,14 +43,14 @@ sealed partial class AddModel : UserControl
         rows.Children.Clear();
         if (offered is { } account)
         {
-            rows.Children.Add(SignInRow(account));
+            ChoiceRow.AddTo(rows, SignInRow(account));
         }
         var key = new ChoiceRow(Words.Model.UseKey, null, ChoiceMark.None).Lead("IconKey").Trailing(ChoiceRow.Chevron());
         key.Click += (_, _) => open(Words.Model.UseKey, new KeyForm(node, close));
-        rows.Children.Add(key);
+        ChoiceRow.AddTo(rows, key);
         var download = new ChoiceRow(Words.Model.Download, null, ChoiceMark.None).Lead("IconDownload").Trailing(ChoiceRow.Chevron());
         download.Click += (_, _) => open(Words.Model.Download, new DownloadList(node));
-        rows.Children.Add(download);
+        ChoiceRow.AddTo(rows, download);
     }
 
     ChoiceRow SignInRow(Account account)

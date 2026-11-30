@@ -41,7 +41,7 @@ sealed partial class ModelPage : UserControl
         // One not downloaded yet shows with the models to download.
         foreach (var source in node.Sources.Where(source => !source.NotDownloaded))
         {
-            sources.Children.Add(Row(source));
+            ChoiceRow.AddTo(sources, Row(source));
         }
         if (sources.Children.Count == 0)
         {
@@ -123,7 +123,7 @@ sealed partial class ModelPage : UserControl
         pageTitle.Text = name;
         pageContent.Content = content;
         page.IsVisible = true;
-        title.IsVisible = tabs.IsVisible = here.IsVisible = false;
+        title.IsVisible = tabs.IsVisible = here.IsVisible = footer.IsVisible = false;
     }
 
     void Close()
@@ -131,6 +131,7 @@ sealed partial class ModelPage : UserControl
         pageContent.Content = null;
         page.IsVisible = false;
         title.IsVisible = tabs.IsVisible = true;
+        footer.IsVisible = onboarding != null;
         ShowTab();
     }
 

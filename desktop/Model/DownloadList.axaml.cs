@@ -36,7 +36,7 @@ sealed partial class DownloadList : UserControl
         rows.Children.Clear();
         foreach (var model in models)
         {
-            rows.Children.Add(Row(model, model.Id == pending?.Model ? pending : null));
+            ChoiceRow.AddTo(rows, Row(model, model.Id == pending?.Model ? pending : null));
         }
     }
 

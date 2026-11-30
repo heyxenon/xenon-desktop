@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
 using Avalonia.Media;
 
 namespace Xenon;
@@ -58,6 +59,18 @@ sealed partial class ChoiceRow : Button
         action.Text = name;
         action.IsVisible = true;
         AutomationProperties.SetHelpText(this, name);
+    }
+
+    // AddTo puts row at the end of a card's rows, under a thin line after the first.
+    public static void AddTo(Panel rows, Control row)
+    {
+        if (rows.Children.Count > 0)
+        {
+            var line = new Rectangle { Height = 1, Margin = new Thickness(10, 0) };
+            line.Bind(Shape.FillProperty, line.GetResourceObservable("Rule"));
+            rows.Children.Add(line);
+        }
+        rows.Children.Add(row);
     }
 
     // Icon is the icon named, such as "IconKey".
