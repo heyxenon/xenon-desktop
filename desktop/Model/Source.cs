@@ -8,4 +8,16 @@ namespace Xenon;
 record Source(string Id, string Kind, string Provider, string Name, string? Email, string Model, string State, string? Why, bool InUse, int? Downloaded = null, bool NotDownloaded = false)
 {
     public bool Failed => State == "failed";
+
+    // Run names what Start or Stop does for the model on this computer: Start
+    // while it is stopped or failed, Cancel while it downloads, Stop while it
+    // starts, and Stop while it runs too where whileRunning; null for nothing.
+    public (string Name, bool Start)? Run(bool whileRunning) => State switch
+    {
+        "stopped" or "failed" => (Words.Common.Start, true),
+        "starting" when Downloaded != null => (Words.Common.Cancel, false),
+        "starting" => (Words.Common.Stop, false),
+        _ when whileRunning => (Words.Common.Stop, false),
+        _ => null,
+    };
 }

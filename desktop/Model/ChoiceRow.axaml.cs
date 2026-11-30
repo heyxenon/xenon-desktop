@@ -56,8 +56,9 @@ sealed partial class ChoiceRow : Button
     // light up under the pointer.
     public void ShowAction(string name)
     {
-        action.Text = name;
-        action.IsVisible = true;
+        var words = new TextBlock { Text = name, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+        words.Bind(TextBlock.ForegroundProperty, words.GetResourceObservable("Link"));
+        Trailing(words);
         AutomationProperties.SetHelpText(this, name);
     }
 

@@ -17,22 +17,11 @@ sealed partial class KeyForm : UserControl
         _ = List();
     }
 
+    // Accounts and the models offered here take no key; they have their own rows.
     async Task List()
     {
         await node.ListProviders();
-        Account[] accounts;
-        try
-        {
-            accounts = await Task.Run(() => node.Xenon!.Call<Account[]>("accounts", new { }));
-        }
-        catch (InvalidOperationException e)
-        {
-            Refuse(Words.Model.ListFailed(e.Message));
-            return;
-        }
-        // Accounts have their own row, and models offered here don't take a key.
-        var signIns = accounts.Select(account => account.Provider).ToHashSet();
-        keyed = node.Providers.Where(provider => !signIns.Contains(provider.Id) && provider.Id != "local").ToArray();
+        keyed = node.Providers.Where(provider => !string.IsNullOrEmpty(provider.ApiKey)).ToArray();
         providerBox.ItemsSource = keyed.Select(provider => provider.Name).ToArray();
     }
 

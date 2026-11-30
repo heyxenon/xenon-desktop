@@ -15,7 +15,6 @@
       <TextBlock x:Name="detail" Classes="caption" TextWrapping="Wrap" IsVisible="False" />
     </StackPanel>
     <PathIcon x:Name="check" Grid.Column="2" VerticalAlignment="Center" Data="{StaticResource IconCheck}" Width="14" Height="14" Foreground="{DynamicResource Link}" IsVisible="False" />
-    <TextBlock x:Name="action" Grid.Column="3" VerticalAlignment="Center" Foreground="{DynamicResource Link}" IsVisible="False" />
     <ContentControl x:Name="trailing" Grid.Column="3" VerticalAlignment="Center" />
   </Grid>
 </Button>

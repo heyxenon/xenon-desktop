@@ -365,12 +365,7 @@ sealed partial class ChatView : UserControl
     {
         var answers = node.HasModel;
         var status = node.Status;
-        var run = node.Local?.State switch
-        {
-            "stopped" or "failed" => Words.Common.Start,
-            "starting" => Words.Common.Stop,
-            _ => null,
-        };
+        var run = node.Local?.Run(whileRunning: false)?.Name;
         emptyText.Text = status ?? (answers ? Words.Chat.Empty : Words.Model.NothingAnswers);
         chooseModel.IsVisible = (status != null || !answers) && node.Local == null;
         runModel.Content = runModelLine.Content = run;
@@ -387,7 +382,7 @@ sealed partial class ChatView : UserControl
     {
         try
         {
-            await node.RunModel(node.Local?.State is "stopped" or "failed");
+            await node.RunModel(node.Local?.Run(whileRunning: false)?.Start == true);
         }
         catch (InvalidOperationException)
         {

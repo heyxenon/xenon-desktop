@@ -3,7 +3,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:design="clr-namespace:Xenon.Design"
-             x:Class="Xenon.AddModel"
+             x:Class="Xenon.AddSections"
              AutomationProperties.Name="{x:Static design:Words+Model.AddModel}">
   <Border Classes="card" Padding="6">
     <StackPanel x:Name="rows" Spacing="2" />

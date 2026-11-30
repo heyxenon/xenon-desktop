@@ -174,6 +174,18 @@ sealed class Node
     public string ModelName(string id) =>
         Providers.SelectMany(provider => provider.Models).FirstOrDefault(model => model.Id == id)?.Name ?? id;
 
+    // FirstModelOf is the first model provider lists, or null before the list is loaded.
+    public string? FirstModelOf(string provider) =>
+        Providers.FirstOrDefault(listed => listed.Id == provider)?.Models.FirstOrDefault()?.Id;
+
+    // WithSize follows text with the size of the model id offered here, if it
+    // has one; a no-break space keeps "6.2 GB" on one line.
+    public string WithSize(string id, string text)
+    {
+        var size = Providers.FirstOrDefault(provider => provider.Id == "local")?.Models.FirstOrDefault(model => model.Id == id)?.Size ?? 0;
+        return size == 0 ? text : Words.Model.WithSize(text, size >= 1_000_000_000 ? $"{size / 1e9:0.0}\u00A0GB" : $"{size / 1e6:0}\u00A0MB");
+    }
+
     // ListSources asks Go for the sources, which its "sources" event then keeps current.
     public async Task ListSources()
     {

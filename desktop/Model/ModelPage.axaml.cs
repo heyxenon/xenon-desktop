@@ -17,7 +17,7 @@ sealed partial class ModelPage : UserControl
         this.onboarding = onboarding;
         footer.IsVisible = onboarding != null;
         another.Content = new AnotherDevice(node);
-        add.Content = new AddModel(node, Open, Close);
+        add.Content = new AddSections(node, Open, Close);
         // The first tab is where the chats are answered now.
         tabs.SelectedIndex = node.Model?.ThinkOn == null ? 0 : 1;
         tabs.SelectionChanged += (_, _) => ShowTab();
@@ -59,9 +59,9 @@ sealed partial class ModelPage : UserControl
             _ => "IconChip",
         });
         row.Click += (_, _) => Use(source);
-        if (source == node.Local && node.Model?.ThinkOn == null)
+        if (source == node.Local && node.Model?.ThinkOn == null && StartStop(source) is { } button)
         {
-            row.Trailing(StartStop(source));
+            row.Trailing(button);
         }
         // Go refuses to remove the one in use.
         if (!source.InUse)
@@ -73,12 +73,15 @@ sealed partial class ModelPage : UserControl
         return row;
     }
 
-    // Start while the model on this computer is stopped or failed, else Stop,
-    // which stops it starting too.
-    Button StartStop(Source source)
+    // Start or Stop by the rules every page shares, or null for nothing.
+    Button? StartStop(Source source)
     {
-        var start = source.State is "stopped" or "failed";
-        var button = new Button { Content = start ? Words.Common.Start : Words.Common.Stop };
+        if (source.Run(whileRunning: true) is not { } run)
+        {
+            return null;
+        }
+        var (name, start) = run;
+        var button = new Button { Content = name };
         button.Classes.Set("accent", start);
         button.Click += (_, e) =>
         {
@@ -109,7 +112,7 @@ sealed partial class ModelPage : UserControl
         }
         return source.Kind switch
         {
-            "local" => DownloadList.WithSize(node, source.Model, Words.Model.OnThisComputer),
+            "local" => node.WithSize(source.Model, Words.Model.OnThisComputer),
             "account" when source.Model != "" => Words.Model.AccountOf(source.Name),
             "account" => source.Email,
             _ when source.Model != "" => Words.Model.KeyOf(source.Name),
@@ -137,7 +140,9 @@ sealed partial class ModelPage : UserControl
 
     void OnBack(object? sender, RoutedEventArgs e) => Close();
 
-    // The one in use only brings the chats back here.
+    // The one in use only brings the chats back here. Otherwise an account or
+    // a provider answers with the model Go says it used last, else the first
+    // its provider lists; with no model listed yet, nothing changes.
     async void Use(Source source)
     {
         if (source.InUse && node.Model?.ThinkOn == null)
@@ -146,24 +151,20 @@ sealed partial class ModelPage : UserControl
         }
         failed.IsVisible = false;
         await node.ListProviders();
+        var model = source.InUse ? node.Model : source.Model != "" ? new Choice(source.Provider, source.Model)
+            : node.FirstModelOf(source.Provider) is { } first ? new Choice(source.Provider, first) : null;
+        if (model == null)
+        {
+            return;
+        }
         try
         {
-            await node.UseModel(source.InUse ? node.Model! with { ThinkOn = null } : new Choice(source.Provider, ModelOf(source)));
+            await node.UseModel(source.InUse ? model with { ThinkOn = null } : model);
         }
         catch (InvalidOperationException failure)
         {
             Fail(failure.Message);
         }
-    }
-
-    // An account or a provider with its model in use, else its first.
-    string ModelOf(Source source)
-    {
-        if (source.Model != "")
-        {
-            return source.Model;
-        }
-        return node.Providers.First(provider => provider.Id == source.Provider).Models[0].Id;
     }
 
     async void Run(bool start)

@@ -4,7 +4,7 @@ using Avalonia.Controls;
 namespace Xenon;
 
 // Adding a way to answer also switches to it.
-sealed partial class AddModel : UserControl
+sealed partial class AddSections : UserControl
 {
     readonly Node node;
     readonly Action<string, Control> open; // shows a way to add on its own page
@@ -14,7 +14,7 @@ sealed partial class AddModel : UserControl
     bool cancelled; // the person cancelled the sign-in under way
     string? signInFailed;
 
-    public AddModel(Node node, Action<string, Control> open, Action close)
+    public AddSections(Node node, Action<string, Control> open, Action close)
     {
         InitializeComponent();
         this.node = node;
@@ -106,8 +106,12 @@ sealed partial class AddModel : UserControl
         // The browser had the front.
         (TopLevel.GetTopLevel(this) as Window)?.Activate();
         // The account's models join the list once it's signed in.
-        var plan = (await Task.Run(() => xenon.Call<Provider[]>("models", new { }))).First(provider => provider.Id == chosen.Provider);
-        await node.UseModel(new Choice(plan.Id, plan.Models[0].Id));
+        var plan = (await Task.Run(() => xenon.Call<Provider[]>("models", new { }))).FirstOrDefault(provider => provider.Id == chosen.Provider);
+        if (plan?.Models.FirstOrDefault() is not { } first)
+        {
+            throw new InvalidOperationException(Words.Account.SignInFailed(chosen.Name));
+        }
+        await node.UseModel(new Choice(plan.Id, first.Id));
     }
 
     async void OnCancelSignIn(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
