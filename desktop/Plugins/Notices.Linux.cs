@@ -4,58 +4,71 @@ using Xenon.DBus;
 
 namespace Xenon;
 
-// Notices posts each notice as a desktop notification, with an action for
-// each button and, where the server takes one, a reply box. Without a
-// notification server, xenon shows the notice in its own window.
-static class Notices
+// On Linux, notices go to the desktop's notification server over the session
+// bus, with an action for each button and, where the server takes one, KDE's
+// inline reply. Without a server, no notice shows.
+static partial class Notices
 {
     // Reply is the action key of KDE's inline reply, whose text comes in NotificationReplied.
     const string reply = "inline-reply";
 
+    static Notifications Server => new DBusService(DBusConnection.Session, "org.freedesktop.Notifications").CreateNotifications("/org/freedesktop/Notifications");
+
+    // CanReply says whether the server shows a reply box, asked once when Go starts.
+    public static bool CanReply => canReply.Value;
+
+    static readonly Lazy<bool> canReply = new(() =>
+    {
+        try
+        {
+            return Server.GetCapabilitiesAsync().GetAwaiter().GetResult().Contains(reply);
+        }
+        catch (DBusExceptionBase)
+        {
+            return false;
+        }
+    });
+
     // The notices posted and not yet answered or closed, by the server's ID.
     static readonly ConcurrentDictionary<uint, Notice> posted = new();
 
-    // Server is made on the first notice, on the UI thread, so only once.
-    static Task<(Notifications Server, bool Replies)>? server;
+    // Watching starts with the first notice, on the UI thread, so only once.
+    static Task? watching;
 
     public static async void Show(Node node, Notice notice)
     {
         try
         {
-            server ??= Connect(node);
-            var (notifications, replies) = await server;
+            watching ??= Watch(node);
+            await watching;
             var actions = (notice.Buttons ?? []).SelectMany((label, i) => new[] { i.ToString(), label }).ToList();
             var hints = new Dictionary<string, VariantValue>();
-            if (notice.Reply != null && replies)
+            if (notice.Reply != null && CanReply)
             {
                 actions.AddRange([reply, Words.Plugins.Reply]);
                 hints["x-kde-reply-placeholder-text"] = notice.Reply;
             }
             // Xenon's name as the app's keeps Heard from taking it for another app's notice.
-            var id = await notifications.NotifyAsync(Words.App.Name, 0, "", notice.Title, notice.Text, [.. actions], hints, -1);
+            var id = await Server.NotifyAsync(Words.App.Name, 0, "", notice.Title, notice.Text, [.. actions], hints, -1);
             posted[id] = notice;
         }
         catch (DBusExceptionBase)
         {
-            server = null; // a server may come later
-            NoticeWindows.Show(node, notice);
+            watching = null; // a server may come later
         }
     }
 
-    static async Task<(Notifications, bool)> Connect(Node node)
+    static async Task Watch(Node node)
     {
-        var notifications = new DBusService(DBusConnection.Session, "org.freedesktop.Notifications").CreateNotifications("/org/freedesktop/Notifications");
-        var replies = (await notifications.GetCapabilitiesAsync()).Contains(reply);
-        await notifications.WatchActionInvokedAsync(invoked => Pressed(node, invoked.Id, invoked.ActionKey), emitOnCapturedContext: false);
-        await notifications.WatchNotificationRepliedAsync(replied =>
+        await Server.WatchActionInvokedAsync(invoked => Pressed(node, invoked.Id, invoked.ActionKey), emitOnCapturedContext: false);
+        await Server.WatchNotificationRepliedAsync(replied =>
         {
             if (posted.TryRemove(replied.Id, out var notice))
             {
-                notice.Answer(node, null, replied.Text);
+                Answer(node, notice.Plugin, null, replied.Text);
             }
         }, emitOnCapturedContext: false);
-        await notifications.WatchNotificationClosedAsync(closed => posted.TryRemove(closed.Id, out _), emitOnCapturedContext: false);
-        return (notifications, replies);
+        await Server.WatchNotificationClosedAsync(closed => posted.TryRemove(closed.Id, out _), emitOnCapturedContext: false);
     }
 
     // Pressed answers with the label of the button pressed; the server's own
@@ -64,7 +77,7 @@ static class Notices
     {
         if (int.TryParse(key, out var i) && posted.TryRemove(id, out var notice) && notice.Buttons is { } labels && i < labels.Length)
         {
-            notice.Answer(node, labels[i], null);
+            Answer(node, notice.Plugin, labels[i], null);
         }
     }
 }

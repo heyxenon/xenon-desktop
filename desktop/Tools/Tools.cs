@@ -91,12 +91,32 @@ static class Tools
 
     // Ask shows Go's question, {"question","yes"} as two words, over xenon's
     // window, which it brings up first, since xenon may be in the tray.
-    static Task<bool> Ask(JsonElement args, CancellationToken stop) => Dispatcher.UIThread.InvokeAsync(() =>
+    static async Task<bool> Ask(JsonElement args, CancellationToken stop)
     {
-        var owner = ((App)Application.Current!).Front();
-        var question = GoJson.Say(args.GetProperty("question"));
-        return Dialog.Ask(owner, question, null, GoJson.Say(args.GetProperty("yes")), stop);
-    });
+        // A newer question answers this one no; Go's own cancel closes only this one.
+        using var mine = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        asking?.Cancel();
+        asking = mine;
+        try
+        {
+            return await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                var owner = ((App)Application.Current!).Front();
+                var question = GoJson.Say(args.GetProperty("question"));
+                return Dialog.Ask(owner, question, null, GoJson.Say(args.GetProperty("yes")), mine.Token);
+            });
+        }
+        finally
+        {
+            if (asking == mine)
+            {
+                asking = null;
+            }
+        }
+    }
+
+    // Asking is the question showing; Go's calls come on the UI thread, so one at a time.
+    static CancellationTokenSource? asking;
 
     // RequireAccess is the one gate before any tool runs: it fails, after asking,
     // unless all the tool needs is granted.
