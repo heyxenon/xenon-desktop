@@ -33,6 +33,9 @@ sealed class Radio
 
     BlueZ BlueZ => new(bus!);
 
+    // Present says this computer has a Bluetooth adapter.
+    public static bool Present => Directory.Exists("/sys/class/bluetooth") && Directory.EnumerateFileSystemEntries("/sys/class/bluetooth").Any();
+
     // Run does op as Go's Host.Radio gives it, a control.Op as JSON, and
     // returns once done. {"do":"pair","name":"iPhone","descriptor":"BQEJ…"}
     // pairs with the device with that Bluetooth name: one paired already, or
