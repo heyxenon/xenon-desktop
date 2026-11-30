@@ -26,10 +26,7 @@ static class Tools
     {
         ["device_state"] = new(DeviceState.Run),
         ["do"] = new(new Do(elements).Run, Access.Accessibility),
-#if !WINDOWS
-        // GNOME's switch; Windows lets no app set Do Not Disturb.
         ["do_not_disturb"] = new(DoNotDisturb.Run),
-#endif
         ["drag"] = new(new Drag(elements).Run, Access.Accessibility, Access.RemoteDesktop) { Acts = true },
         ["focus_window"] = new(new FocusWindow(elements).Run, Access.Accessibility),
         ["list_apps"] = new(ListApps.Run),

@@ -19,20 +19,18 @@ static class NoticeWindows
 
     public static void Show(Node node, Notice notice)
     {
-        var box = notice.Reply != null ? new TextBox { PlaceholderText = GoJson.Say(notice.Reply) } : null;
-        var labels = notice.Buttons ?? [];
-        var buttons = labels.Select(label => new Button { Content = GoJson.Say(label) }).ToList();
+        var box = notice.Reply != null ? new TextBox { PlaceholderText = notice.Reply } : null;
+        var buttons = (notice.Buttons ?? []).Select(label => new Button { Content = label }).ToList();
         var reply = box != null ? new Button { Content = Words.Plugins.Reply, IsDefault = true } : null;
-        var window = new Dialog(notice.Title.Length > 0 ? GoJson.Say(notice.Title) : null, Body(GoJson.Say(notice.Text), box), [.. buttons, .. Optional(reply)])
+        var window = new Dialog(notice.Title.Length > 0 ? notice.Title : null, Body(notice.Text, box), [.. buttons, .. Optional(reply)])
         {
             Topmost = true,
             ShowActivated = false,
             WindowStartupLocation = WindowStartupLocation.Manual,
         };
-        // Go knows a button by its label as it sent it, which may be a word as JSON.
-        foreach (var (button, label) in buttons.Zip(labels))
+        foreach (var button in buttons)
         {
-            button.Click += (_, _) => Answer(node, notice, window, label, null);
+            button.Click += (_, _) => Answer(node, notice, window, (string)button.Content!, null);
         }
         if (reply != null)
         {
