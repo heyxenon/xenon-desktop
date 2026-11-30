@@ -54,12 +54,14 @@ sealed partial class ModelPage : UserControl
     {
         var row = new ChoiceRow(source.Name, Detail(source), Mark(source), failed: source.Failed);
         row.Click += (_, _) => Use(source);
-        // The model on this computer starts or stops with a click on it.
+        // The model on this computer starts or stops with a click on it;
+        // stopping a download cancels it.
         if (source == node.Local && node.Model?.ThinkOn == null)
         {
             var start = source.State is "stopped" or "failed";
-            row.ShowAction(start ? Words.Common.Start : Words.Common.Stop);
+            row.ShowAction(start ? Words.Common.Start : source.Downloaded != null ? Words.Common.Cancel : Words.Common.Stop);
             row.Click += (_, _) => Run(start);
+            row.ClickMode = ClickMode.Press; // the row is drawn anew with each percent downloaded, before a click's release
         }
         // Go refuses to remove the one in use.
         if (!source.InUse)
@@ -75,8 +77,8 @@ sealed partial class ModelPage : UserControl
     ChoiceMark Mark(Source source) =>
         source.State == "ready" && source.InUse && node.Model?.ThinkOn == null ? ChoiceMark.Chosen : ChoiceMark.None;
 
-    // Why it failed, how a model on this computer starts, the account's
-    // email, or the model a provider answers with.
+    // Why it failed, how a model on this computer starts or that it runs
+    // here, the account's email, or the model a provider answers with.
     string? Detail(Source source)
     {
         if (source.State == "starting")
@@ -90,6 +92,10 @@ sealed partial class ModelPage : UserControl
         if (source.Failed)
         {
             return source.Why == null ? null : GoJson.Say(source.Why);
+        }
+        if (source.Kind == "local")
+        {
+            return Words.Model.OnThisComputer;
         }
         if (source.Email != null)
         {

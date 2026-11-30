@@ -52,13 +52,15 @@
       <TemplatedControl Classes="or" />
     </StackPanel>
 
-    <!-- The models xenon offers to run on this computer: one click answers
-         with it, which downloads and starts it. -->
+    <!-- The models xenon offers to run on this computer that aren't here yet:
+         one click answers with it, which downloads and starts it, and its row
+         on the Model page shows how far along it is. -->
     <StackPanel x:Name="localSection" Spacing="12" IsVisible="False">
-      <TextBlock Classes="section" Text="{x:Static design:Words+Model.OnThisComputer}" />
+      <TextBlock Classes="section" Text="{x:Static design:Words+Model.Download}" />
       <Border Classes="card" Padding="6">
         <StackPanel x:Name="localModels" Spacing="2" />
       </Border>
+      <TextBlock Classes="caption" Margin="4,0" TextWrapping="Wrap" Text="{x:Static design:Words+Model.LocalAbout}" />
     </StackPanel>
 
     <TextBlock Classes="section" Text="{x:Static design:Words+Model.Key}" />

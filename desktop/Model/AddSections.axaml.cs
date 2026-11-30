@@ -12,6 +12,7 @@ sealed partial class AddSections : UserControl
     readonly Action picked;
     Provider[] keyed = []; // the cloud providers, which take a key
     Account? offered; // an account to sign in with, ChatGPT today, until it's signed in
+    Provider.Model[] local = []; // the models xenon offers to run on this computer
     bool cancelled; // the person cancelled the sign-in under way
 
     public AddSections(Node node, Action? cancel, Action picked)
@@ -21,6 +22,8 @@ sealed partial class AddSections : UserControl
         this.cancel = cancel;
         this.picked = picked;
         top.IsVisible = cancel != null;
+        node.Changed += ListLocal; // a model downloaded or removed meanwhile
+        DetachedFromVisualTree += (_, _) => node.Changed -= ListLocal;
         _ = List();
     }
 
@@ -39,7 +42,8 @@ sealed partial class AddSections : UserControl
         }
         var signIns = accounts.Select(account => account.Provider).ToHashSet();
         keyed = node.Providers.Where(provider => !signIns.Contains(provider.Id) && provider.Id != "local").ToArray();
-        ListLocal(node.Providers.FirstOrDefault(provider => provider.Id == "local")?.Models ?? []);
+        local = node.Providers.FirstOrDefault(provider => provider.Id == "local")?.Models ?? [];
+        ListLocal();
         providerBox.ItemsSource = keyed.Select(provider => provider.Name).ToArray();
         offered = accounts.FirstOrDefault(account => account.Email == null);
         accountSection.IsVisible = offered != null;
@@ -50,9 +54,12 @@ sealed partial class AddSections : UserControl
         }
     }
 
-    void ListLocal(Provider.Model[] models)
+    // Those not here yet.
+    void ListLocal()
     {
+        var models = local.Where(model => !node.Sources.Any(source => source.Kind == "local" && source.Model == model.Id)).ToArray();
         localSection.IsVisible = models.Length > 0;
+        localModels.Children.Clear();
         foreach (var model in models)
         {
             var row = new ChoiceRow(model.Name, null, ChoiceMark.None);
