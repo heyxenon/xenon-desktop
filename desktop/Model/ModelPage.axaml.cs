@@ -59,7 +59,7 @@ sealed partial class ModelPage : UserControl
             _ => "IconChip",
         });
         row.Click += (_, _) => Use(source);
-        if (source == node.Local && node.Model?.ThinkOn == null && StartStop(source) is { } button)
+        if (source == node.Local && StartStop(source) is { } button)
         {
             row.Trailing(button);
         }
@@ -182,14 +182,10 @@ sealed partial class ModelPage : UserControl
 
     async void Remove(Source source)
     {
-        if (node.Xenon is not { } xenon)
-        {
-            return;
-        }
         failed.IsVisible = false;
         try
         {
-            await Task.Run(() => xenon.Call<System.Text.Json.JsonElement>("source.remove", new { id = source.Id }));
+            await node.RemoveSource(source);
         }
         catch (InvalidOperationException failure)
         {

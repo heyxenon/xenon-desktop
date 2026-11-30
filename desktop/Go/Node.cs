@@ -62,6 +62,10 @@ sealed class Node
         Peers.Any(peer => peer.Online && peer.Name == device && peer.State?.Presses == true) ||
         Peers.Any(peer => peer.Online && peer.State?.BuddyFor?.Contains(device) == true);
 
+    // Accounts are the sign-ins to model providers, such as ChatGPT, as Go's
+    // "accounts" lists them and its "account" event updates them.
+    public Account[] Accounts { get; private set; } = [];
+
     // Sources are the ways this computer can answer, as Go's "sources" says.
     public Source[] Sources { get; private set; } = [];
 
@@ -186,6 +190,57 @@ sealed class Node
         return size == 0 ? text : Words.Model.WithSize(text, size >= 1_000_000_000 ? $"{size / 1e9:0.0}\u00A0GB" : $"{size / 1e6:0}\u00A0MB");
     }
 
+    // ListAccounts asks Go for the sign-ins, which its "account" event then keeps current.
+    public async Task ListAccounts()
+    {
+        if (Xenon is not { } xenon)
+        {
+            return;
+        }
+        try
+        {
+            Accounts = await Task.Run(() => xenon.Call<Account[]>("accounts", new { }));
+        }
+        catch (InvalidOperationException)
+        {
+            return; // the key and the download still work
+        }
+        Changed?.Invoke();
+    }
+
+    // UseAccount signs in to provider's account in the browser, which can take
+    // minutes, then answers with the first model its plan offers, which Go
+    // lists only once it's signed in. It throws why it couldn't.
+    public async Task UseAccount(string provider)
+    {
+        if (Xenon is not { } xenon)
+        {
+            return;
+        }
+        var signedIn = await Task.Run(() => xenon.Call<Account>("account.signIn", new { provider }));
+        if (signedIn.Problem is { } why)
+        {
+            throw new InvalidOperationException(GoJson.Say(why));
+        }
+        Providers = [];
+        await ListProviders();
+        if (FirstModelOf(provider) is not { } first)
+        {
+            throw new InvalidOperationException(Words.Account.SignInFailed(signedIn.Name));
+        }
+        await UseModel(new Choice(provider, first));
+    }
+
+    // RemoveSource signs out of an account, forgets a provider's key, or
+    // deletes a model downloaded here; Go refuses the one in use.
+    public async Task RemoveSource(Source source)
+    {
+        if (Xenon is { } xenon)
+        {
+            await Task.Run(() => xenon.Call<JsonElement>("source.remove", new { id = source.Id }));
+        }
+    }
+
     // ListSources asks Go for the sources, which its "sources" event then keeps current.
     public async Task ListSources()
     {
@@ -232,6 +287,10 @@ sealed class Node
                 break;
             case "sources":
                 Sources = json.Deserialize<Source[]>(GoJson.Options) ?? [];
+                break;
+            case "account":
+                var account = json.Deserialize<Account>(GoJson.Options)!;
+                Accounts = [.. Accounts.Where(known => known.Provider != account.Provider), account];
                 break;
             case "status":
                 Status = json.RootElement.TryGetProperty("word", out _) ? GoJson.Say(json.RootElement) : null;

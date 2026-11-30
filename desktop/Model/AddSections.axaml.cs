@@ -9,7 +9,6 @@ sealed partial class AddSections : UserControl
     readonly Node node;
     readonly Action<string, Control> open; // shows a way to add on its own page
     readonly Action close;
-    Account? offered; // an account to sign in with, ChatGPT today, until it's signed in
     bool signingIn;
     bool cancelled; // the person cancelled the sign-in under way
     string? signInFailed;
@@ -21,27 +20,18 @@ sealed partial class AddSections : UserControl
         this.open = open;
         this.close = close;
         Show();
-        _ = ListAccounts();
+        node.Changed += Show; // a sign-in or sign-out
+        DetachedFromVisualTree += (_, _) => node.Changed -= Show;
+        _ = node.ListAccounts();
     }
 
-    async Task ListAccounts()
-    {
-        try
-        {
-            var accounts = await Task.Run(() => node.Xenon!.Call<Account[]>("accounts", new { }));
-            offered = accounts.FirstOrDefault(account => account.Email == null);
-        }
-        catch (InvalidOperationException)
-        {
-            offered = null; // the key and the download still work
-        }
-        Show();
-    }
+    // ChatGPT, until it's signed in.
+    Account? Offered => node.Accounts.FirstOrDefault(account => account.Provider == "chatgpt" && account.Email == null);
 
     void Show()
     {
         rows.Children.Clear();
-        if (offered is { } account)
+        if (Offered is { } account)
         {
             ChoiceRow.AddTo(rows, SignInRow(account));
         }
@@ -60,7 +50,11 @@ sealed partial class AddSections : UserControl
         if (signingIn)
         {
             var cancel = new Button { Content = Words.Common.Cancel };
-            cancel.Click += OnCancelSignIn;
+            cancel.Click += (_, e) =>
+            {
+                e.Handled = true; // not a click on the row
+                CancelSignIn(account);
+            };
             row.Trailing(cancel);
         }
         else
@@ -71,8 +65,6 @@ sealed partial class AddSections : UserControl
         return row;
     }
 
-    // Signing in can take minutes in the browser; the account's first model
-    // then answers.
     async void SignIn(Account account)
     {
         cancelled = false;
@@ -81,8 +73,9 @@ sealed partial class AddSections : UserControl
         Show();
         try
         {
-            await UseAccount(account);
-            offered = null;
+            await node.UseAccount(account.Provider);
+            // The browser had the front.
+            (TopLevel.GetTopLevel(this) as Window)?.Activate();
         }
         catch (InvalidOperationException failure)
         {
@@ -95,34 +88,14 @@ sealed partial class AddSections : UserControl
         Show();
     }
 
-    async Task UseAccount(Account chosen)
+    async void CancelSignIn(Account account)
     {
-        var xenon = node.Xenon!;
-        var answer = await Task.Run(() => xenon.Call<Account>("account.signIn", new { provider = chosen.Provider }));
-        if (answer.Problem is { } why)
-        {
-            throw new InvalidOperationException(GoJson.Say(why));
-        }
-        // The browser had the front.
-        (TopLevel.GetTopLevel(this) as Window)?.Activate();
-        // The account's models join the list once it's signed in.
-        var plan = (await Task.Run(() => xenon.Call<Provider[]>("models", new { }))).FirstOrDefault(provider => provider.Id == chosen.Provider);
-        if (plan?.Models.FirstOrDefault() is not { } first)
-        {
-            throw new InvalidOperationException(Words.Account.SignInFailed(chosen.Name));
-        }
-        await node.UseModel(new Choice(plan.Id, first.Id));
-    }
-
-    async void OnCancelSignIn(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-    {
-        e.Handled = true; // not a click on the row
         cancelled = true;
         signingIn = false;
         Show();
         try
         {
-            await Task.Run(() => node.Xenon!.Call<JsonElement>("account.cancel", new { provider = offered!.Provider }));
+            await Task.Run(() => node.Xenon!.Call<JsonElement>("account.cancel", new { provider = account.Provider }));
         }
         catch (InvalidOperationException)
         {

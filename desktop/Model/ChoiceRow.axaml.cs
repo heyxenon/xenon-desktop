@@ -14,16 +14,16 @@ sealed partial class ChoiceRow : Button
     protected override Type StyleKeyOverride => typeof(Button);
 
     // failed says the line under the name says why it failed.
-    public ChoiceRow(string title, string? detail, ChoiceMark mark, Geometry? icon = null, bool online = true, bool failed = false)
+    public ChoiceRow(string title, string? detail, ChoiceMark mark, Geometry? device = null, bool online = true, bool failed = false)
     {
         InitializeComponent();
         this.title.Text = title;
         this.detail.Text = detail;
         this.detail.IsVisible = detail != null;
         this.detail.Classes.Set("fail", failed);
-        badge.IsVisible = icon != null;
+        badge.IsVisible = device != null;
         badge.Classes.Set("online", online);
-        this.icon.Data = icon;
+        icon.Data = device;
         check.IsVisible = mark == ChoiceMark.Chosen;
         AutomationProperties.SetName(this, detail == null ? title : $"{title}, {detail}");
     }
