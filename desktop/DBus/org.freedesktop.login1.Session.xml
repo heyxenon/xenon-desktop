@@ -1,6 +1,7 @@
-<!-- The part of systemd-logind's session interface that xenon reads. -->
+<!-- The part of systemd-logind's session interface that xenon uses. -->
 <node>
   <interface name="org.freedesktop.login1.Session">
+    <method name="Lock"/>
     <property name="LockedHint" type="b" access="read"/>
   </interface>
 </node>
