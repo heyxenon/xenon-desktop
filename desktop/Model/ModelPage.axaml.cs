@@ -54,6 +54,12 @@ sealed partial class ModelPage : UserControl
     {
         var row = new ChoiceRow(source.Name, Detail(source), Mark(source), failed: source.Failed);
         row.Click += (_, _) => Use(source);
+        // The model on this computer starts or stops from its row.
+        if (source == node.Local && node.Model?.ThinkOn == null)
+        {
+            var start = source.State is "stopped" or "failed";
+            row.AddAction(start ? Words.Common.Start : Words.Common.Stop, () => Run(start));
+        }
         // Go refuses to remove the one in use.
         if (!source.InUse)
         {
@@ -68,9 +74,18 @@ sealed partial class ModelPage : UserControl
     ChoiceMark Mark(Source source) =>
         source.State == "ready" && source.InUse && node.Model?.ThinkOn == null ? ChoiceMark.Chosen : ChoiceMark.None;
 
-    // Why it failed, the account's email, or the model a provider answers with.
+    // Why it failed, how a model on this computer starts, the account's
+    // email, or the model a provider answers with.
     string? Detail(Source source)
     {
+        if (source.State == "starting")
+        {
+            return source.Downloaded is { } percent ? Words.Model.Downloading(percent.ToString()) : Words.Model.Starting;
+        }
+        if (source.State == "stopped")
+        {
+            return Words.Model.Stopped;
+        }
         if (source.Failed)
         {
             return source.Why == null ? null : GoJson.Say(source.Why);
@@ -121,6 +136,19 @@ sealed partial class ModelPage : UserControl
             return source.Model;
         }
         return node.Providers.First(provider => provider.Id == source.Provider).Models[0].Id;
+    }
+
+    async void Run(bool start)
+    {
+        failed.IsVisible = false;
+        try
+        {
+            await node.RunModel(start);
+        }
+        catch (InvalidOperationException failure)
+        {
+            Fail(failure.Message);
+        }
     }
 
     async void Remove(Source source)
