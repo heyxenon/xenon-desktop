@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- One app, built per OS: net10.0-windows for Windows runtimes, so its
-       Windows-only libraries apply, with the Windows 10 2004 API for the media
-       session, and net10.0 for Linux. -->
+       Windows-only libraries apply, with the Windows 10 2004 API for toasts
+       and the media session, and net10.0 for Linux. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
@@ -28,6 +28,7 @@
   </ItemGroup>
 
   <ItemGroup Condition="$(TargetFramework.StartsWith('net10.0-windows'))">
+    <PackageReference Include="CommunityToolkit.WinUI.Notifications" Version="7.1.2" />
     <PackageReference Include="FlaUI.UIA3" Version="5.0.0" />
     <PackageReference Include="Microsoft.Windows.CsWin32" Version="0.3.371" PrivateAssets="all" />
     <PackageReference Include="Microsoft.Win32.SystemEvents" Version="10.0.0" />

@@ -110,11 +110,11 @@ sealed partial class PluginsPage : UserControl
         };
         var on = new ToggleSwitch { IsChecked = plugin.On, OnContent = "", OffContent = "", VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, 10, 0) };
         AutomationProperties.SetName(on, plugin.Title);
-        on.Click += (_, _) => Call("plugin.on", new { device = target, name = plugin.Name, on = on.IsChecked == true }, target);
+        on.Click += (_, _) => Call("plugin.on", new { device = target, name = plugin.Name, on = on.IsChecked == true });
         var run = new MenuItem { Header = Words.Plugins.RunNow };
-        run.Click += (_, _) => Call("plugin.run", new { device = target, name = plugin.Name }, target);
+        run.Click += (_, _) => Call("plugin.run", new { device = target, name = plugin.Name });
         var remove = new MenuItem { Header = Words.Common.Remove };
-        remove.Click += (_, _) => Call("plugin.remove", new { device = target, name = plugin.Name }, target);
+        remove.Click += (_, _) => Call("plugin.remove", new { device = target, name = plugin.Name });
         var row = new Grid { ColumnDefinitions = new("*,Auto"), RowDefinitions = new("Auto,Auto"), ColumnSpacing = 12 };
         row.Children.Add(open);
         row.Children.Add(on);
@@ -197,11 +197,12 @@ sealed partial class PluginsPage : UserControl
         var when = When(run.At);
         List<string> parts = [run.Outcome switch
         {
+            "ran" => Words.Plugins.RunRan(when),
+            "late" => Words.Plugins.RunLate(when),
             "skipped" => Words.Plugins.RunSkipped(when),
             "failed" => Words.Plugins.RunFailed(when),
             "refused" => Words.Plugins.RunRefused(when),
-            "late" => Words.Plugins.RunLate(when),
-            _ => Words.Plugins.RunRan(when),
+            _ => Words.Plugins.RunRan(when), // an outcome newer than this app
         }];
         if (run.Why != null)
         {
@@ -244,10 +245,8 @@ sealed partial class PluginsPage : UserControl
 
     void OnPause(object? sender, RoutedEventArgs e) => Call("plugins.pause", new { on = pause.IsChecked == true });
 
-    // Call does what the person asked. Go's "plugins" event then shows a
-    // change on this device; one on another device, or a failure, which puts
-    // a switch back, needs listing again.
-    async void Call(string name, object args, string? device = null)
+    // Call does what the person asked; Go's "plugins" event then shows how things are.
+    async void Call(string name, object args)
     {
         if (node.Xenon is not { } xenon)
         {
@@ -261,12 +260,6 @@ sealed partial class PluginsPage : UserControl
         catch (InvalidOperationException failure)
         {
             Fail(failure.Message);
-            Load();
-            return;
-        }
-        if (device != null)
-        {
-            Load();
         }
     }
 

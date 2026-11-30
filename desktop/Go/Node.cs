@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Threading.Channels;
 using Avalonia.Threading;
 
 namespace Xenon;
@@ -94,7 +95,11 @@ sealed class Node
     record Own(string? ControlledBy);
 
     // The watches for plugins' events run for the app's life and tell whichever Bind is in use.
-    public Node() => Heard.Start(Tell);
+    public Node()
+    {
+        Heard.Start(Tell);
+        _ = Task.Run(TellGo);
+    }
 
     // Start starts Go off the UI thread, so the window can draw meanwhile.
     public void Start()
@@ -143,16 +148,29 @@ sealed class Node
     // Power is the power as this computer last heard it.
     Power? power;
 
-    // Tell hands Go an event this computer heard, which sets off the plugins waiting for it.
+    // Heard events wait here to go to Go one at a time, in the order heard.
+    readonly Channel<object> queue = Channel.CreateUnbounded<object>(new() { SingleReader = true });
+
+    // Tell queues an event this computer heard, which sets off the plugins waiting for it.
     void Tell(object heard)
     {
         if (heard is Power now)
         {
             power = now;
         }
-        if (Xenon is { } xenon)
+        queue.Writer.TryWrite(heard);
+    }
+
+    // TellGo hands Go each event, after the one before it is in, off the UI
+    // thread. Those heard before Go runs are dropped, but for the power, which OnStarted tells again.
+    async Task TellGo()
+    {
+        await foreach (var next in queue.Reader.ReadAllAsync())
         {
-            _ = xenon.CallAsync("plugin.event", heard);
+            if (Xenon is { } xenon)
+            {
+                await xenon.CallAsync("plugin.event", next);
+            }
         }
     }
 
@@ -320,6 +338,7 @@ sealed class Node
         ["model"] = model,
         ["tools"] = Tools.Names,
         ["hears"] = Heard.Kinds,
+        ["noticeReply"] = Notices.CanReply,
         ["libs"] = AppContext.BaseDirectory, // llama-server for local models, packed next to the app
     }, GoJson.Options);
 
