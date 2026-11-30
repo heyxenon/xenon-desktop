@@ -25,14 +25,13 @@ sealed class Radio
     record Linked(string Name, string Session);
 
     const ushort hidService = 0x1812, hidInformation = 0x2a4a, reportMap = 0x2a4b, controlPoint = 0x2a4c, report = 0x2a4d, protocolMode = 0x2a4e, reportReference = 0x2908;
-    const ushort batteryService = 0x180f, batteryLevel = 0x2a19;
 
     // Go's report ids and their sizes in bytes, as hid.go makes them.
     static readonly Dictionary<byte, int> sizes = new() { [1] = 8, [2] = 4, [3] = 2, [4] = 5, [5] = 6 };
 
     // HID 1.11, no country, normally connectable.
     static readonly byte[] information = [0x11, 0x01, 0x00, 0x02];
-    const byte reportProtocol = 1, inputReport = 1, full = 100;
+    const byte reportProtocol = 1, inputReport = 1;
 
     static readonly TimeSpan pairing = TimeSpan.FromMinutes(2), linking = TimeSpan.FromSeconds(30);
     static readonly TimeSpan starting = TimeSpan.FromSeconds(5), answer = TimeSpan.FromSeconds(3), polling = TimeSpan.FromMilliseconds(250);
@@ -41,7 +40,7 @@ sealed class Radio
     // address of each device Pair took, by the name Go gave it.
     static readonly string namesFile = Path.Combine(Node.Home, "bluetooth.json");
 
-    readonly List<GattServiceProvider> providers = []; // the HID service first
+    GattServiceProvider? keyboard;
     readonly Dictionary<byte, GattLocalCharacteristic> reports = [];
     readonly Dictionary<string, ulong> names = Load();
     Linked? linked;
@@ -98,10 +97,7 @@ sealed class Radio
     // Close stops showing the keyboard, when Go stops.
     public void Close()
     {
-        foreach (var provider in providers)
-        {
-            provider.StopAdvertising();
-        }
+        keyboard?.StopAdvertising();
     }
 
     async Task Pair(string name, byte[]? descriptor)
@@ -191,16 +187,13 @@ sealed class Radio
         {
             throw Failure("bluetooth.off");
         }
-        if (providers.Count == 0)
+        keyboard ??= await Keyboard(descriptor);
+        // Windows refuses to start an advertisement that is on already.
+        if (keyboard.AdvertisementStatus is GattServiceProviderAdvertisementStatus.Created or GattServiceProviderAdvertisementStatus.Stopped or GattServiceProviderAdvertisementStatus.Aborted)
         {
-            providers.Add(await Keyboard(descriptor));
-            providers.Add(await Battery());
+            keyboard.StartAdvertising(new() { IsConnectable = true, IsDiscoverable = true });
         }
-        foreach (var provider in providers.Where(provider => !Advertising(provider)))
-        {
-            provider.StartAdvertising(new() { IsConnectable = true, IsDiscoverable = provider == providers[0] });
-        }
-        if (!await Until(starting, () => Task.FromResult(providers.All(Advertising))))
+        if (!await Until(starting, () => Task.FromResult(keyboard.AdvertisementStatus is GattServiceProviderAdvertisementStatus.Started or GattServiceProviderAdvertisementStatus.StartedWithoutAllAdvertisementData)))
         {
             throw Failure("bluetooth.off");
         }
@@ -226,12 +219,6 @@ sealed class Radio
         return hid;
     }
 
-    static async Task<GattServiceProvider> Battery()
-    {
-        var battery = await Service(batteryService);
-        await Characteristic(battery, batteryLevel, P.Read, [full], GattProtectionLevel.Plain);
-        return battery;
-    }
 
     static async Task<GattServiceProvider> Service(ushort uuid)
     {
@@ -240,9 +227,10 @@ sealed class Radio
         return made.ServiceProvider;
     }
 
-    static async Task<GattLocalCharacteristic> Characteristic(GattServiceProvider service, ushort uuid, P properties, byte[] value, GattProtectionLevel level = GattProtectionLevel.EncryptionRequired)
+    static async Task<GattLocalCharacteristic> Characteristic(GattServiceProvider service, ushort uuid, P properties, byte[] value)
     {
-        var parameters = new GattLocalCharacteristicParameters { CharacteristicProperties = properties, StaticValue = value.AsBuffer(), ReadProtectionLevel = level, WriteProtectionLevel = level };
+        const GattProtectionLevel encrypted = GattProtectionLevel.EncryptionRequired;
+        var parameters = new GattLocalCharacteristicParameters { CharacteristicProperties = properties, StaticValue = value.AsBuffer(), ReadProtectionLevel = encrypted, WriteProtectionLevel = encrypted };
         var made = await service.Service.CreateCharacteristicAsync(BluetoothUuidHelper.FromShortId(uuid), parameters);
         Check(made.Error);
         return made.Characteristic;
@@ -256,8 +244,6 @@ sealed class Radio
         }
     }
 
-    static bool Advertising(GattServiceProvider provider) =>
-        provider.AdvertisementStatus is GattServiceProviderAdvertisementStatus.Started or GattServiceProviderAdvertisementStatus.StartedWithoutAllAdvertisementData;
 
     // SessionOf is the GATT session of the device at address once it
     // subscribed to the keyboard's reports, or null.
