@@ -51,13 +51,8 @@ static class NoticeWindows
                 window.Close();
             }
         };
-        // Once sized to its content, which may come after it opens.
-        void Sized(object? sender, SizeChangedEventArgs e)
-        {
-            window.SizeChanged -= Sized;
-            Stack();
-        }
-        window.SizeChanged += Sized;
+        // The first size is a window's default, before it fits its content, so each size restacks.
+        window.SizeChanged += (_, _) => Stack();
         window.Closed += (_, _) =>
         {
             shown.Remove(window);
