@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Tmds.DBus.Protocol;
 using Xenon.DBus;
 
@@ -11,7 +10,7 @@ namespace Xenon;
 // this computer, and iPhones take LE keyboards and mice. An LE keyboard waits
 // for the device to connect, so pairing waits for its person to tap this
 // computer in its Bluetooth settings.
-sealed partial class Radio
+sealed class Radio
 {
     record Op(string Do, string Name, byte[]? Descriptor, Report[]? Reports);
 
@@ -139,7 +138,7 @@ sealed partial class Radio
 
     async Task Send(string name, Report[] reports)
     {
-        if (linked == null || !Named(linked.Name, name) || !await BlueZ.Connected(linked.Path))
+        if (linked?.Name != name || !await BlueZ.Connected(linked.Path))
         {
             throw Failure("bluetooth.didnt_answer", new { device = name });
         }
@@ -151,7 +150,7 @@ sealed partial class Radio
 
     async Task Unlink(string name)
     {
-        if (linked == null || Named(linked.Name, name))
+        if (linked == null || linked.Name == name)
         {
             await LetGo(await Paired(name));
         }
@@ -236,9 +235,9 @@ sealed partial class Radio
         }
     }
 
-    // Paired is the paired device whose Bluetooth name, or the name Pair gave
-    // it, has all of name's words.
-    async Task<Device?> Paired(string name) => (await Devices()).FirstOrDefault(device => device.Paired && Named(device.Name, name));
+    // Paired is the paired device Pair named name: going by its own Bluetooth
+    // name would take another phone of the same name.
+    async Task<Device?> Paired(string name) => (await Devices()).FirstOrDefault(device => device.Paired && device.Name == name);
 
     async Task<Device[]> Devices() =>
         [.. from o in await BlueZ.Objects()
@@ -249,19 +248,6 @@ sealed partial class Radio
                 properties.TryGetValue("Alias", out var deviceName) ? deviceName.GetString() : "",
                 properties["Paired"].GetBool(),
                 properties["Connected"].GetBool())];
-
-    // Named is true when device's name has all of name's words, e.g. "iPhone"
-    // in "Gokul's iPhone". A blank name matches nothing.
-    static bool Named(string device, string name)
-    {
-        var wanted = Words(name);
-        return wanted.Length > 0 && wanted.All(Words(device).Contains);
-    }
-
-    static string[] Words(string name) => [.. NotWord().Split(name.ToLowerInvariant()).Where(word => word.Length > 0)];
-
-    [GeneratedRegex(@"[^\p{L}\p{Nd}]+")]
-    private static partial Regex NotWord();
 
     static async Task<bool> Until(TimeSpan limit, Func<Task<bool>> ready)
     {
