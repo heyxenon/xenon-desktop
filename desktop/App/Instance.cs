@@ -4,43 +4,65 @@ using System.Text.Json;
 namespace Xenon;
 
 // Instance keeps one xenon per person. Launching it again hands the running
-// one its command line, which opens its window unless it asks for more.
+// one its command line, as a line of JSON, and gets back a line: empty when
+// it was done, or why it failed.
 static class Instance
 {
     static readonly string pipe = $"xenon-{Environment.UserName}";
 
-    // Knock hands a running xenon these arguments, and says whether one took them.
-    public static bool Knock(string[] args)
+    // Knock hands a running xenon these arguments and answers what it said,
+    // or null when none runs.
+    public static string? Knock(string[] args)
     {
-        using var client = new NamedPipeClientStream(".", pipe, PipeDirection.Out, PipeOptions.CurrentUserOnly);
+        using var client = new NamedPipeClientStream(".", pipe, PipeDirection.InOut, PipeOptions.CurrentUserOnly);
         try
         {
             client.Connect(100);
         }
         catch (TimeoutException)
         {
-            return false;
+            return null;
         }
-        JsonSerializer.Serialize(client, args);
-        return true;
+        using var writer = new StreamWriter(client) { AutoFlush = true };
+        using var reader = new StreamReader(client);
+        writer.WriteLine(JsonSerializer.Serialize(args));
+        return reader.ReadLine() ?? "";
     }
 
-    public static async Task Listen(Action<string[]> knocked)
+    // Listen answers each knock in turn as it comes, so a signal waiting for Go
+    // doesn't keep the next start from getting through.
+    public static async Task Listen(Func<string[], Task<string?>> knocked)
     {
         while (true)
         {
-            await using var server = new NamedPipeServerStream(pipe, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly | PipeOptions.Asynchronous);
+            var server = new NamedPipeServerStream(pipe, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly | PipeOptions.Asynchronous);
             await server.WaitForConnectionAsync();
-            string[] args;
-            try
-            {
-                args = await JsonSerializer.DeserializeAsync<string[]>(server) ?? [];
-            }
-            catch (JsonException)
-            {
-                args = []; // a knock that says nothing just opens the window
-            }
-            knocked(args);
+            _ = Answer(server, knocked);
+        }
+    }
+
+    static async Task Answer(NamedPipeServerStream server, Func<string[], Task<string?>> knocked)
+    {
+        await using var _ = server;
+        using var reader = new StreamReader(server);
+        await using var writer = new StreamWriter(server) { AutoFlush = true };
+        string[] args;
+        try
+        {
+            args = JsonSerializer.Deserialize<string[]>(await reader.ReadLineAsync() ?? "[]") ?? [];
+        }
+        catch (JsonException)
+        {
+            args = []; // a knock that says nothing just opens the window
+        }
+        var failed = await knocked(args);
+        try
+        {
+            await writer.WriteLineAsync(failed?.ReplaceLineEndings(" ") ?? "");
+        }
+        catch (IOException)
+        {
+            // The start that knocked has gone.
         }
     }
 }
