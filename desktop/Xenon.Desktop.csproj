@@ -1,11 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- One app, built per OS: net10.0-windows for Windows runtimes, so its
-       Windows-only libraries apply, and net10.0 for Linux. -->
+       Windows-only libraries apply, with the Windows 10 2004 API for toasts,
+       and net10.0 for Linux. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
-    <TargetFramework Condition="$(RuntimeIdentifier.StartsWith('win'))">net10.0-windows</TargetFramework>
+    <TargetFramework Condition="$(RuntimeIdentifier.StartsWith('win'))">net10.0-windows10.0.19041.0</TargetFramework>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -26,7 +27,8 @@
     <PackageReference Include="MessageFormat" Version="8.0.0" />
   </ItemGroup>
 
-  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
+  <ItemGroup Condition="$(TargetFramework.StartsWith('net10.0-windows'))">
+    <PackageReference Include="CommunityToolkit.WinUI.Notifications" Version="7.1.2" />
     <PackageReference Include="FlaUI.UIA3" Version="5.0.0" />
     <PackageReference Include="Microsoft.Windows.CsWin32" Version="0.3.371" PrivateAssets="all" />
     <PackageReference Include="Microsoft.Win32.SystemEvents" Version="10.0.0" />
@@ -35,8 +37,8 @@
 
   <!-- Name.Windows.cs and Name.Linux.cs hold one OS's half of a class. -->
   <ItemGroup>
-    <Compile Remove="**/*.Windows.cs" Condition="'$(TargetFramework)' != 'net10.0-windows'" />
-    <Compile Remove="**/*.Linux.cs" Condition="'$(TargetFramework)' == 'net10.0-windows'" />
+    <Compile Remove="**/*.Windows.cs" Condition="!$(TargetFramework.StartsWith('net10.0-windows'))" />
+    <Compile Remove="**/*.Linux.cs" Condition="$(TargetFramework.StartsWith('net10.0-windows'))" />
   </ItemGroup>
 
   <!-- D-Bus proxies, generated from the interface XML in DBus/, GIO, and

@@ -338,6 +338,7 @@ sealed class Node
         ["model"] = model,
         ["tools"] = Tools.Names,
         ["hears"] = Heard.Kinds,
+        ["noticeReply"] = Notices.CanReply,
         ["libs"] = AppContext.BaseDirectory, // llama-server for local models, packed next to the app
     }, GoJson.Options);
 
