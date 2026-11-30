@@ -20,7 +20,7 @@ sealed class Radio
 
     const string adapterInterface = "org.bluez.Adapter1", deviceInterface = "org.bluez.Device1";
 
-    static readonly TimeSpan pairing = TimeSpan.FromMinutes(2), linking = TimeSpan.FromSeconds(30), hearing = TimeSpan.FromSeconds(5);
+    static readonly TimeSpan pairing = TimeSpan.FromMinutes(2), linking = TimeSpan.FromSeconds(30);
     static readonly TimeSpan polling = TimeSpan.FromMilliseconds(250);
 
     DBusConnection? bus;
@@ -38,8 +38,8 @@ sealed class Radio
     // pairs with the device with that Bluetooth name: one paired already, or
     // one whose person taps this computer in its Bluetooth settings and
     // accepts within 2 minutes. link waits up to 30 s for that paired device
-    // to connect, send sends it reports, unlink lets it go, and forget also
-    // removes the pairing.
+    // to connect and subscribe to the keyboard's reports, send sends it
+    // reports, unlink lets it go, and forget also removes the pairing.
     public async Task Run(string json)
     {
         var op = JsonSerializer.Deserialize<Op>(json, GoJson.Options)!;
@@ -88,11 +88,11 @@ sealed class Radio
 
     async Task Pair(string name, byte[]? descriptor)
     {
-        await Serve(descriptor);
         if (await Paired(name) != null)
         {
             return;
         }
+        await Serve(descriptor);
         // The device connects to pair, so the one that bonds now is it, whatever its own name.
         var before = (await Devices()).Where(device => device.Paired).Select(device => device.Path).ToHashSet();
         async Task<Device?> Bonded() => (await Devices()).FirstOrDefault(device => device.Paired && !before.Contains(device.Path));
@@ -116,29 +116,30 @@ sealed class Radio
         }
     }
 
+    // Link takes device as linked once it subscribes to a keyboard served
+    // afresh; its Connected also counts a classic audio link, so it only
+    // tells that the device went away.
     async Task Link(string name, byte[]? descriptor)
     {
-        await Serve(descriptor);
         var device = await Paired(name) ?? throw Failure("bluetooth.forgotten", new { device = name });
-        if (linked?.Path == device.Path && device.Connected)
+        if (linked?.Path == device.Path && keyboard!.Subscribed && device.Connected)
         {
             return;
         }
+        await Serve(descriptor);
         await Advertise(discoverable: false);
-        var connected = await Until(linking, async () => await Paired(name) is { Connected: true });
+        var subscribed = await Until(linking, () => Task.FromResult(keyboard!.Subscribed));
         await StopAdvertising();
-        if (!connected)
+        if (!subscribed)
         {
             throw Failure("bluetooth.didnt_answer", new { device = name });
         }
-        // A device that hasn't heard this keyboard yet asks to once connected; reports before that are lost.
-        await Until(hearing, () => Task.FromResult(keyboard!.Heard));
         linked = device;
     }
 
     async Task Send(string name, Report[] reports)
     {
-        if (linked?.Name != name || !await BlueZ.Connected(linked.Path))
+        if (linked?.Name != name || !keyboard!.Subscribed || !await BlueZ.Connected(linked.Path))
         {
             throw Failure("bluetooth.didnt_answer", new { device = name });
         }
@@ -183,17 +184,14 @@ sealed class Radio
     }
 
     // Serve checks that Bluetooth is on and has BlueZ serve the keyboard
-    // with Go's descriptor, once.
+    // afresh with Go's descriptor.
     async Task Serve(byte[]? descriptor)
     {
         if (!powered)
         {
             throw Failure("bluetooth.off");
         }
-        if (keyboard != null)
-        {
-            return;
-        }
+        await StopServing();
         if (descriptor is not { Length: > 0 })
         {
             throw Failure("bluetooth.cant_be_keyboard");
@@ -205,6 +203,17 @@ sealed class Radio
         catch (DBusErrorReplyException)
         {
             throw Failure("bluetooth.cant_be_keyboard"); // e.g. an adapter without Bluetooth LE
+        }
+    }
+
+    // StopServing ends the link too, which was to this keyboard.
+    async Task StopServing()
+    {
+        linked = null;
+        if (keyboard is { } stopping)
+        {
+            keyboard = null;
+            await stopping.Stop();
         }
     }
 
@@ -223,16 +232,16 @@ sealed class Radio
         }
     }
 
-    // LetGo stops advertising and disconnects device, so it has its own
-    // keyboard back and doesn't connect again.
+    // LetGo stops advertising, disconnects device and stops serving the
+    // keyboard, so it has its own keyboard back and doesn't connect again.
     async Task LetGo(Device? device)
     {
-        linked = null;
         await StopAdvertising();
         if (device is { Connected: true })
         {
             await BlueZ.Disconnect(device.Path);
         }
+        await StopServing();
     }
 
     // Paired is the paired device Pair named name: going by its own Bluetooth

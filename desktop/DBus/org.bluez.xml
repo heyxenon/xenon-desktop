@@ -21,6 +21,9 @@
       <arg name="application" type="o" direction="in"/>
       <arg name="options" type="a{sv}" direction="in"/>
     </method>
+    <method name="UnregisterApplication">
+      <arg name="application" type="o" direction="in"/>
+    </method>
   </interface>
   <interface name="org.bluez.LEAdvertisingManager1">
     <method name="RegisterAdvertisement">
