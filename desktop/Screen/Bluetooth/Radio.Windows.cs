@@ -112,11 +112,12 @@ sealed class Radio
         return await doorbell.Ring(op.Bell ?? "", op.Answer ?? "", op.Device);
     }
 
-    // Know rings op's device and takes the paired device that answers as it.
+    // Know rings op's device and takes the device that answers as it, once
+    // its Bluetooth LE link is paired.
     async Task Know(Op op)
     {
         using var device = await BluetoothLEDevice.FromIdAsync(await Ring(op));
-        if (device == null || !await Bonded(device.BluetoothAddress))
+        if (device?.DeviceInformation.Pairing.IsPaired != true)
         {
             throw Failure("bluetooth.not_paired", new { device = op.Device });
         }
@@ -273,18 +274,12 @@ sealed class Radio
     async Task<ulong?> Known(string name) =>
         names.TryGetValue(name, out var address) && await Bonded(address) ? address : null;
 
-    // Bonded says whether the device at address is paired with this computer,
-    // over Bluetooth LE or classic: a dual-mode phone that paired from its
-    // Bluetooth settings may have bonded over classic only.
+    // Bonded says whether the device at address is paired with this
+    // computer over Bluetooth LE, which HID over GATT needs.
     static async Task<bool> Bonded(ulong address)
     {
-        using var le = await BluetoothLEDevice.FromBluetoothAddressAsync(address);
-        if (le?.DeviceInformation.Pairing.IsPaired == true)
-        {
-            return true;
-        }
-        using var classic = await BluetoothDevice.FromBluetoothAddressAsync(address);
-        return classic?.DeviceInformation.Pairing.IsPaired == true;
+        using var device = await BluetoothLEDevice.FromBluetoothAddressAsync(address);
+        return device?.DeviceInformation.Pairing.IsPaired == true;
     }
 
     static Dictionary<string, ulong> Load()
