@@ -41,15 +41,15 @@ static partial class Notices
         {
             watching ??= Watch(node);
             await watching;
-            var actions = (notice.Buttons ?? []).SelectMany((label, i) => new[] { i.ToString(), label }).ToList();
+            var actions = (notice.Buttons ?? []).SelectMany((label, i) => new[] { i.ToString(), GoJson.Say(label) }).ToList();
             var hints = new Dictionary<string, VariantValue>();
             if (notice.Reply != null && CanReply)
             {
                 actions.AddRange([reply, Words.Plugins.Reply]);
-                hints["x-kde-reply-placeholder-text"] = notice.Reply;
+                hints["x-kde-reply-placeholder-text"] = GoJson.Say(notice.Reply);
             }
             // Xenon's name as the app's keeps Heard from taking it for another app's notice.
-            var id = await Server.NotifyAsync(Words.App.Name, 0, "", notice.Title, notice.Text, [.. actions], hints, -1);
+            var id = await Server.NotifyAsync(Words.App.Name, 0, "", GoJson.Say(notice.Title), GoJson.Say(notice.Text), [.. actions], hints, -1);
             posted[id] = notice;
         }
         catch (DBusExceptionBase)
@@ -65,7 +65,7 @@ static partial class Notices
         {
             if (posted.TryRemove(replied.Id, out var notice))
             {
-                Answer(node, notice.Plugin, null, replied.Text);
+                Answer(node, notice.Plugin, notice.Id, null, replied.Text);
             }
         }, emitOnCapturedContext: false);
         await Server.WatchNotificationClosedAsync(closed => posted.TryRemove(closed.Id, out _), emitOnCapturedContext: false);
@@ -77,7 +77,7 @@ static partial class Notices
     {
         if (int.TryParse(key, out var i) && posted.TryRemove(id, out var notice) && notice.Buttons is { } labels && i < labels.Length)
         {
-            Answer(node, notice.Plugin, labels[i], null);
+            Answer(node, notice.Plugin, notice.Id, labels[i], null);
         }
     }
 }
