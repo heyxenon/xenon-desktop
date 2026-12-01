@@ -197,10 +197,12 @@ sealed partial class PluginsPage : UserControl
         var when = When(run.At);
         List<string> parts = [run.Outcome switch
         {
+            "ran" => Words.Plugins.RunRan(when),
+            "late" => Words.Plugins.RunLate(when),
             "skipped" => Words.Plugins.RunSkipped(when),
             "failed" => Words.Plugins.RunFailed(when),
             "refused" => Words.Plugins.RunRefused(when),
-            _ => Words.Plugins.RunRan(when),
+            _ => Words.Plugins.RunRan(when), // an outcome newer than this app
         }];
         if (run.Why != null)
         {
