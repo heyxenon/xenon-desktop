@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Threading.Channels;
 using Avalonia.Threading;
 
 namespace Xenon;
@@ -77,9 +78,6 @@ sealed class Node
     // Local is the model on this computer in use, while there is one.
     public Source? Local => Sources.FirstOrDefault(source => source.InUse && source.Kind == "local");
 
-    // Plugins are the programs xenon wrote to run here, as Go's "plugins" says.
-    public Plugin[] Plugins { get; private set; } = [];
-
     // Providers are Go's "models", read once.
     public Provider[] Providers { get; private set; } = [];
 
@@ -95,6 +93,9 @@ sealed class Node
     public event Action? Changed;
     public event Action<string, JsonElement>? Chatted;
 
+    // PluginsChanged comes with Go's "plugins" event, as this device's plugins change or run.
+    public event Action? PluginsChanged;
+
     // Screened comes with the events about sharing, watching and control,
     // on the UI thread.
     public event Action<string, JsonElement>? Screened;
@@ -107,6 +108,13 @@ sealed class Node
 
     // Own is the part of this device's state the app shows and uses.
     record Own(string? ControlledBy, string[]? BuddyFor);
+
+    // The watches for plugins' events run for the app's life and tell whichever Bind is in use.
+    public Node()
+    {
+        Heard.Start(Tell);
+        _ = Task.Run(TellGo);
+    }
 
     // Start starts Go off the UI thread, so the window can draw meanwhile.
     public void Start()
@@ -145,6 +153,40 @@ sealed class Node
         Started?.Invoke();
         Changed?.Invoke();
         _ = ListSources(); // the chat's Start shows for a model on this computer
+        // Go takes the first power it hears as how things are, so it gets the power heard before it started.
+        if (power is { } now)
+        {
+            Tell(now);
+        }
+    }
+
+    // Power is the power as this computer last heard it.
+    Power? power;
+
+    // Heard events wait here to go to Go one at a time, in the order heard.
+    readonly Channel<object> queue = Channel.CreateUnbounded<object>(new() { SingleReader = true });
+
+    // Tell queues an event this computer heard, which sets off the plugins waiting for it.
+    void Tell(object heard)
+    {
+        if (heard is Power now)
+        {
+            power = now;
+        }
+        queue.Writer.TryWrite(heard);
+    }
+
+    // TellGo hands Go each event, after the one before it is in, off the UI
+    // thread. Those heard before Go runs are dropped, but for the power, which OnStarted tells again.
+    async Task TellGo()
+    {
+        await foreach (var next in queue.Reader.ReadAllAsync())
+        {
+            if (Xenon is { } xenon)
+            {
+                await xenon.CallAsync("plugin.event", next);
+            }
+        }
     }
 
     // RunModel starts or stops the model on this computer.
@@ -299,24 +341,6 @@ sealed class Node
         Changed?.Invoke();
     }
 
-    // ListPlugins asks Go for the plugins, which its "plugins" event then keeps current.
-    public async Task ListPlugins()
-    {
-        if (Xenon is not { } xenon)
-        {
-            return;
-        }
-        try
-        {
-            Plugins = await Task.Run(() => xenon.Call<Plugin[]>("plugins", new { }));
-        }
-        catch (InvalidOperationException)
-        {
-            return; // the page shows what it had
-        }
-        Changed?.Invoke();
-    }
-
     // Restart starts xenon again, to sign in again.
     public void Restart()
     {
@@ -347,8 +371,8 @@ sealed class Node
                 Sources = json.Deserialize<Source[]>(GoJson.Options) ?? [];
                 break;
             case "plugins":
-                Plugins = json.Deserialize<Plugin[]>(GoJson.Options) ?? [];
-                break;
+                PluginsChanged?.Invoke();
+                return;
             case "account":
                 var account = json.Deserialize<Account>(GoJson.Options)!;
                 Accounts = [.. Accounts.Where(known => known.Provider != account.Provider), account];
@@ -382,6 +406,9 @@ sealed class Node
             case "tool":
                 _ = Answer(json.RootElement.Clone());
                 return;
+            case "notify":
+                Notices.Show(this, json.Deserialize<Notice>(GoJson.Options)!);
+                return;
             case "cancel_tool":
                 // Nothing waits for the call's result any more, as when its turn was stopped.
                 runningTools.GetValueOrDefault(json.RootElement.GetProperty("id").GetString()!)?.Cancel();
@@ -403,7 +430,10 @@ sealed class Node
         runningTools[id] = stop;
         var answer = await Tools.Answer(call, stop.Token);
         runningTools.Remove(id);
-        Xenon?.Call("result", answer);
+        if (!stop.IsCancellationRequested)
+        {
+            Xenon?.Call("result", answer);
+        }
     }
 
     static string Settings(Choice? model) => JsonSerializer.Serialize(new Dictionary<string, object?>
@@ -422,6 +452,8 @@ sealed class Node
         ["zone"] = Zone(),
         ["model"] = model,
         ["tools"] = Tools.Names,
+        ["hears"] = Heard.Kinds,
+        ["noticeReply"] = Notices.CanReply,
         ["libs"] = AppContext.BaseDirectory, // llama-server for local models, packed next to the app
     }, GoJson.Options);
 

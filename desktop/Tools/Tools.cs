@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Avalonia;
+using Avalonia.Threading;
 
 namespace Xenon;
 
@@ -24,10 +26,16 @@ static class Tools
     {
         ["device_state"] = new(DeviceState.Run),
         ["do"] = new(new Do(elements).Run, Access.Accessibility),
+#if !WINDOWS
+        // Linux only, as the catalogue says: Windows lets no app set Do Not Disturb.
+        ["do_not_disturb"] = new(DoNotDisturb.Run),
+#endif
         ["drag"] = new(new Drag(elements).Run, Access.Accessibility, Access.RemoteDesktop) { Acts = true },
         ["focus_window"] = new(new FocusWindow(elements).Run, Access.Accessibility),
         ["list_apps"] = new(ListApps.Run),
         ["list_windows"] = new(ListWindows.Run, Access.Accessibility),
+        ["lock_screen"] = new(LockScreen.Run),
+        ["media"] = new(Media.Run),
         ["open_app"] = new(new OpenApp(elements).Run, Access.Accessibility),
         ["press_key"] = new(new PressKey(elements).Run, Access.Accessibility, Access.RemoteDesktop) { Acts = true },
         ["run_command"] = new(RunCommand.Run),
@@ -66,6 +74,12 @@ static class Tools
             {
                 return JsonSerializer.Serialize(new { id, result = new { } }, json);
             }
+            // Go asks "ask" for the person's yes, as before it removes a plugin; it isn't a tool either.
+            if (name == "ask")
+            {
+                var yes = await Ask(call.GetProperty("arguments"), stop);
+                return JsonSerializer.Serialize(new { id, result = new { yes } }, json);
+            }
             var tool = all[name];
             await RequireAccess(tool);
             if (tool.Acts)
@@ -80,6 +94,35 @@ static class Tools
             return JsonSerializer.Serialize(new { id, error = e.Message }, json);
         }
     }
+
+    // Ask shows Go's question, {"question","yes"} as two words, over xenon's
+    // window, which it brings up first, since xenon may be in the tray.
+    static async Task<bool> Ask(JsonElement args, CancellationToken stop)
+    {
+        // A newer question answers this one no; Go's own cancel closes only this one.
+        using var mine = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        asking?.Cancel();
+        asking = mine;
+        try
+        {
+            return await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                var owner = ((App)Application.Current!).Front();
+                var question = GoJson.Say(args.GetProperty("question"));
+                return Dialog.Ask(owner, question, null, GoJson.Say(args.GetProperty("yes")), mine.Token);
+            });
+        }
+        finally
+        {
+            if (asking == mine)
+            {
+                asking = null;
+            }
+        }
+    }
+
+    // Asking is the question showing; Go's calls come on the UI thread, so one at a time.
+    static CancellationTokenSource? asking;
 
     // RequireAccess is the one gate before any tool runs: it fails, after asking,
     // unless all the tool needs is granted.
