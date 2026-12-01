@@ -26,8 +26,9 @@ sealed class Watched
     // Ended says the watch ended, with Go's reason or null; on the UI thread.
     public event Action<string?>? Ended;
 
-    // Released says control ended, from either side; on the UI thread.
-    public event Action? Released;
+    // Released says control ended, from either side, with why when it never
+    // started; on the UI thread.
+    public event Action<string?>? Released;
 
     public event Action? Closed;
 
@@ -52,7 +53,7 @@ sealed class Watched
 
     public void End(string? why) => Dispatcher.UIThread.Post(() => Ended?.Invoke(why));
 
-    public void OnReleased() => Dispatcher.UIThread.Post(() => Released?.Invoke());
+    public void OnReleased(string? why) => Dispatcher.UIThread.Post(() => Released?.Invoke(why));
 
     // TakeControl asks Go to control the device; it answers null, or why not.
     public Task<string?> TakeControl() => xenon.CallAsync("control", new { target = Device });
@@ -62,9 +63,8 @@ sealed class Watched
     // Press sends one control.Input, e.g. new { mouse = new { x, y, buttons, wheel } }.
     public void Press(object input) => presses.Writer.TryWrite(input);
 
-    // Close lets go of the device, stops watching and frees the decoder;
-    // closing again does nothing.
-    public async Task Close()
+    // Close frees the decoder and says so; closing again does nothing.
+    public void Close()
     {
         if (!presses.Writer.TryComplete())
         {
@@ -72,8 +72,6 @@ sealed class Watched
         }
         decoder?.Dispose();
         Closed?.Invoke();
-        await Release();
-        await xenon.CallAsync("unwatch", new { device = Device });
     }
 
     async Task SendPresses()

@@ -1,0 +1,32 @@
+<!-- The parts of BlueZ, Linux's Bluetooth service, that xenon uses to be a
+     Bluetooth LE keyboard and mouse and a doorbell. -->
+<node>
+  <interface name="org.freedesktop.DBus.ObjectManager">
+    <method name="GetManagedObjects">
+      <arg name="objects" type="a{oa{sa{sv}}}" direction="out"/>
+    </method>
+  </interface>
+  <interface name="org.bluez.Device1">
+    <method name="Disconnect"/>
+    <property name="Connected" type="b" access="read"/>
+    <property name="Alias" type="s" access="readwrite"/>
+  </interface>
+  <interface name="org.bluez.GattManager1">
+    <method name="RegisterApplication">
+      <arg name="application" type="o" direction="in"/>
+      <arg name="options" type="a{sv}" direction="in"/>
+    </method>
+    <method name="UnregisterApplication">
+      <arg name="application" type="o" direction="in"/>
+    </method>
+  </interface>
+  <interface name="org.bluez.LEAdvertisingManager1">
+    <method name="RegisterAdvertisement">
+      <arg name="advertisement" type="o" direction="in"/>
+      <arg name="options" type="a{sv}" direction="in"/>
+    </method>
+    <method name="UnregisterAdvertisement">
+      <arg name="advertisement" type="o" direction="in"/>
+    </method>
+  </interface>
+</node>

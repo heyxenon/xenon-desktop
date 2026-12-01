@@ -33,8 +33,15 @@
           <StackPanel Spacing="2">
             <StackPanel x:Name="devices" Spacing="2" />
             <TextBlock x:Name="alone" Classes="quiet" Margin="10,6" Text="{x:Static design:Words+Devices.Alone}" />
+            <Button Classes="row" Click="OnAddDevice">
+              <Grid ColumnDefinitions="36,*" ColumnSpacing="12">
+                <PathIcon Data="{StaticResource IconAdd}" Width="18" Height="18" Foreground="{DynamicResource Link}" />
+                <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{x:Static design:Words+Devices.AddTitle}" />
+              </Grid>
+            </Button>
           </StackPanel>
         </Border>
+        <TextBlock Classes="caption" Margin="4,0" TextWrapping="Wrap" Text="{x:Static design:Words+Control.PairHelp}" />
       </StackPanel>
 
       <StackPanel Spacing="6" HorizontalAlignment="Left">

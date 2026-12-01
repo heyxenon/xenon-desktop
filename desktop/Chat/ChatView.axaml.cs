@@ -275,7 +275,7 @@ sealed partial class ChatView : UserControl
             .ToArray();
     }
 
-    string Caption(Queued message) => Here(message.From) ? Words.Chat.Waiting : Words.Chat.WaitingFrom(message.From);
+    string Caption(Queued message) => Here(message.From) ? Words.Chat.Waiting : Words.Chat.WaitingFrom(node.Shown(message.From));
 
     // Minutes and seconds, as a clock shows them.
     public static string Clock(TimeSpan time) => $"{(int)time.TotalMinutes}:{time.Seconds:00}";
@@ -331,7 +331,7 @@ sealed partial class ChatView : UserControl
     void ShowWorking()
     {
         var turn = Id == null ? null : turns.GetValueOrDefault(Id);
-        var doing = turn == null || Here(turn.Device) ? CurrentTool() ?? Words.Chat.Working : Words.Chat.WorkingOn(turn.Device);
+        var doing = turn == null || Here(turn.Device) ? CurrentTool() ?? Words.Chat.Working : Words.Chat.WorkingOn(node.Shown(turn.Device));
         workingText.Text = runningSince is { } since ? Words.Chat.WorkingFor(doing, Clock(DateTime.Now - since)) : doing;
     }
 
@@ -365,12 +365,7 @@ sealed partial class ChatView : UserControl
     {
         var answers = node.HasModel;
         var status = node.Status;
-        var run = node.Local?.State switch
-        {
-            "stopped" or "failed" => Words.Common.Start,
-            "starting" => Words.Common.Stop,
-            _ => null,
-        };
+        var run = node.Local?.Run(whileRunning: false)?.Name;
         emptyText.Text = status ?? (answers ? Words.Chat.Empty : Words.Model.NothingAnswers);
         chooseModel.IsVisible = (status != null || !answers) && node.Local == null;
         runModel.Content = runModelLine.Content = run;
@@ -387,7 +382,7 @@ sealed partial class ChatView : UserControl
     {
         try
         {
-            await node.RunModel(node.Local?.State is "stopped" or "failed");
+            await node.RunModel(node.Local?.Run(whileRunning: false)?.Start == true);
         }
         catch (InvalidOperationException)
         {
