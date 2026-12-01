@@ -21,7 +21,7 @@ sealed partial class AnotherDevice : UserControl
         devices.Children.Clear();
         foreach (var peer in shown)
         {
-            devices.Children.Add(Row(peer));
+            ChoiceRow.AddTo(devices, Row(peer));
         }
         devicesCard.IsVisible = shown.Length > 0;
         alone.IsVisible = shown.Length == 0;
