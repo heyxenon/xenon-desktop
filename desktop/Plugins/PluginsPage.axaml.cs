@@ -131,19 +131,16 @@ sealed partial class PluginsPage : UserControl
         return row;
     }
 
-    // Its title, whether Pause all holds it and where it is, what it does, how
-    // and when it runs, what it thinks about or uses, when it last ran and why that failed.
-    static StackPanel About(Plugin plugin, string? where)
+    // Its title; whether Pause all holds it, where it is, whether it thinks or
+    // runs code and what sets it off; what it does, what it thinks about or
+    // uses, when it last ran and why that failed.
+    static StackPanel About(Plugin plugin, IEnumerable<string> where)
     {
         var about = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         about.Children.Add(new TextBlock { Text = plugin.Title, FontWeight = FontWeight.SemiBold });
-        if (where != null)
-        {
-            about.Children.Add(Caption(where));
-        }
-        about.Children.Add(Caption(plugin.About));
         var how = plugin.Prompt != null ? Words.Plugins.Thinks : Words.Plugins.RunsCode;
-        about.Children.Add(Caption(string.Join(" · ", plugin.When.Select(Trigger).Prepend(how))));
+        about.Children.Add(Caption(string.Join(" · ", where.Append(how).Concat(plugin.When.Select(Trigger)))));
+        about.Children.Add(Caption(plugin.About));
         var does = plugin.Prompt is { } prompt ? $"“{prompt}”" : Words.Plugins.Uses(ToolNames(plugin.Tools ?? []));
         about.Children.Add(Caption(does));
         about.Children.Add(Caption(plugin.Ran is { } ran ? Words.Plugins.Ran(When(ran)) : Words.Plugins.NeverRan));
@@ -155,18 +152,16 @@ sealed partial class PluginsPage : UserControl
     }
 
     // Where says that Pause all holds the plugin, and which device it is on when it isn't this one.
-    static string? Where(bool paused, string? device)
+    static IEnumerable<string> Where(bool paused, string? device)
     {
-        var parts = new List<string>();
         if (paused)
         {
-            parts.Add(Words.Plugins.Paused);
+            yield return Words.Plugins.Paused;
         }
         if (device != null)
         {
-            parts.Add(Words.Plugins.OnDevice(device));
+            yield return Words.Plugins.OnDevice(device);
         }
-        return parts.Count > 0 ? string.Join(" · ", parts) : null;
     }
 
     // ShowRuns fills an opened row with the plugin's last runs, newest first.
@@ -202,10 +197,12 @@ sealed partial class PluginsPage : UserControl
         var when = When(run.At);
         List<string> parts = [run.Outcome switch
         {
+            "ran" => Words.Plugins.RunRan(when),
+            "late" => Words.Plugins.RunLate(when),
             "skipped" => Words.Plugins.RunSkipped(when),
             "failed" => Words.Plugins.RunFailed(when),
             "refused" => Words.Plugins.RunRefused(when),
-            _ => Words.Plugins.RunRan(when),
+            _ => Words.Plugins.RunRan(when), // an outcome newer than this app
         }];
         if (run.Why != null)
         {
@@ -229,6 +226,9 @@ sealed partial class PluginsPage : UserControl
         "place" => Words.Plugins.OnPlace,
         "bluetooth" => Words.Plugins.OnBluetooth,
         "focus" => Words.Plugins.OnFocus,
+        "signal" => Words.Plugins.OnSignal,
+        "presence" => Words.Plugins.OnPresence,
+        "motion" => Words.Plugins.OnMotion,
         _ => Words.Plugins.OnRun,
     };
 
