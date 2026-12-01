@@ -1,0 +1,10 @@
+<!-- The part of the MPRIS player interface that the media tool uses. -->
+<node>
+  <interface name="org.mpris.MediaPlayer2.Player">
+    <method name="Play"/>
+    <method name="Pause"/>
+    <method name="Next"/>
+    <method name="Previous"/>
+    <property name="PlaybackStatus" type="s" access="read"/>
+  </interface>
+</node>

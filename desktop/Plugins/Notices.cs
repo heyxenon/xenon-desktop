@@ -1,7 +1,7 @@
 namespace Xenon;
 
-// Notice is one Go asks to show, as its "notify" event says; a notice from a
-// chat has no Plugin, so its answer goes nowhere.
+// Notice is one Go asks to show, as its "notify" event says. Its title, text,
+// labels and hint may be words as JSON; Go knows a button by its label as sent.
 record Notice(string Id, string? Plugin, string Title, string Text, string[]? Buttons, string? Reply);
 
 // Notices posts Go's notices as the system's own notifications, with a
@@ -9,13 +9,13 @@ record Notice(string Id, string? Plugin, string Title, string Text, string[]? Bu
 // half posts them its own way.
 static partial class Notices
 {
-    // Answer tells the plugin that posted a notice what the person pressed or typed.
-    static void Answer(Node node, string? plugin, string? button, string? text)
+    // Answer tells Go what the person pressed or typed, even for a notice
+    // without a plugin: a drafted reply's Send goes by the notice's ID.
+    static void Answer(Node node, string? plugin, string notice, string? button, string? text)
     {
-        if (plugin is not { Length: > 0 } || node.Xenon is not { } xenon)
+        if (node.Xenon is { } xenon)
         {
-            return;
+            _ = xenon.CallAsync("plugin.answer", new { plugin = plugin ?? "", notice, button, text });
         }
-        _ = xenon.CallAsync("plugin.answer", new { plugin, button, text });
     }
 }
