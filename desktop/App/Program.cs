@@ -13,8 +13,13 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
-        if (Instance.Knock())
+        if (Instance.Knock(args) is { } answer)
         {
+            if (answer.Length > 0)
+            {
+                Console.Error.WriteLine(answer);
+                Environment.Exit(1);
+            }
             return;
         }
         AppBuilder.Configure<App>().UsePlatformDetect().StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
@@ -40,14 +45,35 @@ sealed partial class App : Application
             screens.Opened += screen => new WatchWindow(screen, node).Show();
             // The tray icon and the node's events keep the Tray alive.
             new Tray(node, screens, Open, () => Ask(), NewChat, () => desktop.Shutdown());
-            _ = Instance.Listen(Open);
+            _ = Instance.Listen(Take);
             _ = StartGlobalShortcut();
-            if (desktop.Args?.Contains(Startup.Background) != true)
-            {
-                Open();
-            }
+            TakeOwn(desktop.Args ?? []);
         }
         base.OnFrameworkInitializationCompleted();
+    }
+
+    // Take acts on a command line, this start's or another's: a signal goes
+    // to Go, and anything else opens the window, unless it starts xenon in
+    // the background. It answers why a signal failed.
+    async Task<string?> Take(string[] args)
+    {
+        if (Signal.Of(args) is { } signal)
+        {
+            return await Signal.Send(node, signal);
+        }
+        if (!args.Contains(Startup.Background))
+        {
+            Open();
+        }
+        return null;
+    }
+
+    async void TakeOwn(string[] args)
+    {
+        if (await Take(args) is { } failed)
+        {
+            Console.Error.WriteLine(failed);
+        }
     }
 
     // Open brings xenon's window up, ready to type a message.
