@@ -36,7 +36,8 @@ sealed partial class DevicesPage : UserControl
     }
 
     // A device online that shows its screen can be watched here, and
-    // controlled too when something can press on it. The others are only listed.
+    // controlled too when something can press on it. Any device can be
+    // removed, online or not, such as a lost phone.
     ChoiceRow Row(Peer peer)
     {
         var status = peer.Online ? Words.Devices.StatusOnline : Words.Devices.StatusOffline;
@@ -49,10 +50,7 @@ sealed partial class DevicesPage : UserControl
                 row.AddAction(Words.Control.Take, () => Control(peer.Name));
             }
         }
-        else
-        {
-            row.IsHitTestVisible = row.Focusable = false;
-        }
+        row.AddAction(Words.Common.Remove, () => _ = Remove(peer));
         return row;
     }
 
@@ -60,6 +58,26 @@ sealed partial class DevicesPage : UserControl
     {
         WatchWindow.ControlNext(device);
         _ = screens.Watch(device);
+    }
+
+    async Task Remove(Peer peer)
+    {
+        if (node.Xenon is not { } xenon || TopLevel.GetTopLevel(this) is not Window owner)
+        {
+            return;
+        }
+        if (!await Dialog.Ask(owner, Words.Devices.RemoveAsk(peer.Shown), Words.Devices.RemoveAbout, Words.Common.Remove))
+        {
+            return;
+        }
+        try
+        {
+            await Task.Run(() => xenon.Call<JsonElement>("devices.remove", new { device = peer.Name }));
+        }
+        catch (InvalidOperationException failure)
+        {
+            Dialog.Tell(failure.Message);
+        }
     }
 
     // Falls back to the device's system when it didn't say its kind.
