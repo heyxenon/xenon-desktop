@@ -1,0 +1,13 @@
+<!-- The models xenon offers to run on this computer that aren't here yet. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:design="clr-namespace:Xenon.Design"
+             x:Class="Xenon.DownloadList">
+  <StackPanel Spacing="8">
+    <Border Classes="card" Padding="6">
+      <StackPanel x:Name="rows" Spacing="2" />
+    </Border>
+    <TextBlock x:Name="failed" Classes="fail" Margin="4,0" TextWrapping="Wrap" IsVisible="False" />
+    <TextBlock Classes="caption" Margin="4,0" TextWrapping="Wrap" Text="{x:Static design:Words+Model.LocalAbout}" />
+  </StackPanel>
+</UserControl>
