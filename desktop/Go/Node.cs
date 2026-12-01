@@ -68,6 +68,11 @@ sealed class Node
     // Local is the model on this computer in use, while there is one.
     public Source? Local => Sources.FirstOrDefault(source => source.InUse && source.Kind == "local");
 
+    // Voice is talking with xenon here; it changes as the rest does.
+    public Voice Voice { get; }
+
+    public Node() => Voice = new(() => Changed?.Invoke());
+
     // Providers are Go's "models", read once.
     public Provider[] Providers { get; private set; } = [];
 
@@ -214,6 +219,7 @@ sealed class Node
             case "up":
                 Link = null;
                 Name = json.RootElement.GetProperty("Name").GetString();
+                Voice.Joined(Xenon!);
                 break;
             case "peers":
                 Peers = json.Deserialize<Peer[]>(GoJson.Options) ?? [];
@@ -245,6 +251,11 @@ sealed class Node
             case "turn":
             case "queue":
                 Chatted?.Invoke(topic, json.RootElement);
+                return;
+            case "hearing":
+            case "heard":
+            case "talk":
+                Voice.OnEvent(topic, json.RootElement);
                 return;
             case "tool":
                 _ = Answer(json.RootElement.Clone());

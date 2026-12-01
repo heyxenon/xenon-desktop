@@ -162,6 +162,9 @@
     </StackPanel>
 
     <StackPanel Grid.Row="1">
+      <!-- What the person says as xenon hears it, or how hearing is. -->
+      <TextBlock x:Name="heardLine" Classes="caption" TextWrapping="Wrap" MaxWidth="760" Margin="24,8,24,0"
+                 IsVisible="False" AutomationProperties.LiveSetting="Polite" />
       <!-- What Go says about who answers, such as the device it thinks on being offline. -->
       <Grid ColumnDefinitions="*,Auto" MaxWidth="760" Margin="24,8,24,0">
         <TextBlock x:Name="statusLine" Classes="caption" TextWrapping="Wrap" VerticalAlignment="Center"
@@ -178,6 +181,10 @@
         <Button x:Name="send" Grid.Column="2" Classes="icon accent" ToolTip.Tip="{x:Static design:Words+Chat.SendShortcut}"
                 AutomationProperties.Name="{x:Static design:Words+Chat.Send}" Click="OnSend">
           <PathIcon Data="{StaticResource IconSend}" />
+        </Button>
+        <!-- In Send's place while there's nothing to send: talking with xenon. -->
+        <Button x:Name="mic" Grid.Column="2" Classes="icon accent" IsVisible="False" Click="OnMic">
+          <PathIcon Data="{StaticResource IconMic}" />
         </Button>
       </Grid>
     </StackPanel>
