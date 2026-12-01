@@ -60,9 +60,11 @@ sealed class Node
     public string Shown(string device) => Peers.FirstOrDefault(peer => peer.Name == device)?.Shown ?? device;
 
     // CanPress says something can press on device now, so it can be
-    // controlled: device itself, or an online device paired with it as its keyboard.
+    // controlled: device itself, or this computer or an online device paired
+    // with it as its keyboard.
     public bool CanPress(string device) =>
         Peers.Any(peer => peer.Online && peer.Name == device && peer.State?.Presses == true) ||
+        buddyFor.Contains(device) ||
         Peers.Any(peer => peer.Online && peer.State?.BuddyFor?.Contains(device) == true);
 
     // Accounts are the sign-ins to model providers, such as ChatGPT, as Go's
@@ -100,8 +102,11 @@ sealed class Node
     // ControlledBy is the device pressing on this computer now, if any.
     public string? ControlledBy { get; private set; }
 
-    // Own is the part of this device's state the app shows.
-    record Own(string? ControlledBy);
+    // The devices this computer is paired with as their keyboard.
+    string[] buddyFor = [];
+
+    // Own is the part of this device's state the app shows and uses.
+    record Own(string? ControlledBy, string[]? BuddyFor);
 
     // Start starts Go off the UI thread, so the window can draw meanwhile.
     public void Start()
@@ -354,6 +359,7 @@ sealed class Node
             case "state":
                 var own = json.Deserialize<Own>(GoJson.Options);
                 ControlledBy = own?.ControlledBy is { Length: > 0 } by ? by : null;
+                buddyFor = own?.BuddyFor ?? [];
                 break;
             case "encode":
             case "keyframe":
@@ -407,6 +413,12 @@ sealed class Node
         ["label"] = Label,
         ["kind"] = Kind,
         ["platform"] = OperatingSystem.IsWindows() ? "windows" : "linux",
+        // A computer with Bluetooth can be another device's keyboard, mouse
+        // and touchscreen, and an iPhone's doorbell; Go says which devices it
+        // can be one for.
+        ["buddy"] = Radio.Present,
+        ["touch"] = Radio.Present,
+        ["doorbell"] = Radio.Present,
         ["zone"] = Zone(),
         ["model"] = model,
         ["tools"] = Tools.Names,

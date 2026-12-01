@@ -8,6 +8,7 @@ sealed unsafe partial class Bind
 {
     readonly nuint xenon;
     readonly Action<string, string> onEvent;
+    readonly Radio radio = new();
 
     // Press is raised with each input Go has this computer press, a
     // control.Input as JSON, in order, on a Go thread.
@@ -24,15 +25,20 @@ sealed unsafe partial class Bind
         // Not freed: Go can still send events while stopping.
         var self = GCHandle.Alloc(this);
         nuint x;
-        Throw(xenon_new(settings, &OnEvent, &OnPress, &OnFrame, (nuint)GCHandle.ToIntPtr(self), &x));
+        Throw(xenon_new(settings, &OnEvent, &OnPress, &OnFrame, &OnRadio, (nuint)GCHandle.ToIntPtr(self), &x));
         xenon = x;
     }
 
     // Start joins the network and can take minutes; don't call it on the UI thread.
     public void Start() => Throw(xenon_start(xenon));
 
-    // Stop leaves the network. The Bind can't be used afterwards.
-    public void Stop() => xenon_stop(xenon);
+    // Stop leaves the network, then stops showing this computer as a
+    // keyboard. The Bind can't be used afterwards.
+    public void Stop()
+    {
+        xenon_stop(xenon);
+        radio.Close();
+    }
 
     public string Call(string name, string args)
     {
@@ -78,6 +84,15 @@ sealed unsafe partial class Bind
         bind.Frame?.Invoke(Marshal.PtrToStringUTF8((nint)device)!, new ReadOnlySpan<byte>(data, length).ToArray());
     }
 
+    // OnRadio does a Bluetooth op off Go's thread and tells Go when it's
+    // done, or why it failed: Go waits for every op it asks for.
+    [UnmanagedCallersOnly]
+    static void OnRadio(nuint app, byte* op, nuint done)
+    {
+        var bind = (Bind)GCHandle.FromIntPtr((nint)app).Target!;
+        bind.radio.Run(Marshal.PtrToStringUTF8((nint)op)!).ContinueWith(ran => xenon_radio_done(done, ran.Exception?.InnerException?.Message));
+    }
+
     static void Throw(byte* err)
     {
         if (err == null)
@@ -90,7 +105,7 @@ sealed unsafe partial class Bind
     }
 
     [LibraryImport("xenon", StringMarshalling = StringMarshalling.Utf8)]
-    private static partial byte* xenon_new(string settings, delegate* unmanaged<nuint, byte*, byte*, void> onEvent, delegate* unmanaged<nuint, byte*, void> onPress, delegate* unmanaged<nuint, byte*, byte*, int, void> onFrame, nuint app, nuint* xenon);
+    private static partial byte* xenon_new(string settings, delegate* unmanaged<nuint, byte*, byte*, void> onEvent, delegate* unmanaged<nuint, byte*, void> onPress, delegate* unmanaged<nuint, byte*, byte*, int, void> onFrame, delegate* unmanaged<nuint, byte*, nuint, void> onRadio, nuint app, nuint* xenon);
 
     [LibraryImport("xenon")]
     private static partial byte* xenon_start(nuint xenon);
@@ -106,6 +121,9 @@ sealed unsafe partial class Bind
 
     [LibraryImport("xenon")]
     private static partial void xenon_share_frame(nuint xenon, byte* data, int length, long micros);
+
+    [LibraryImport("xenon", StringMarshalling = StringMarshalling.Utf8)]
+    private static partial void xenon_radio_done(nuint done, string? why);
 
     [LibraryImport("xenon")]
     private static partial void xenon_free(byte* s);

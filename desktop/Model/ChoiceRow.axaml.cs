@@ -28,13 +28,21 @@ sealed partial class ChoiceRow : Button
         AutomationProperties.SetName(this, detail == null ? title : $"{title}, {detail}");
     }
 
+    // Lead puts a plain icon, such as a key, where a device's badge goes.
+    public ChoiceRow Lead(string iconName)
+    {
+        lead.Data = Icon(iconName);
+        lead.IsVisible = true;
+        return this;
+    }
+
     // AddAction puts a button at the row's end, such as Watch on a device.
     public void AddAction(string name, Action clicked)
     {
         if (trailing.Content is not StackPanel actions)
         {
             actions = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal };
-            trailing.Content = actions;
+            Trailing(actions);
         }
         var button = new Button { Content = name, Classes = { "text" } };
         button.Bind(ForegroundProperty, button.GetResourceObservable("Link"));
@@ -44,14 +52,6 @@ sealed partial class ChoiceRow : Button
             clicked();
         };
         actions.Children.Add(button);
-    }
-
-    // Lead puts a plain icon, such as a key, where a device's badge goes.
-    public ChoiceRow Lead(string iconName)
-    {
-        lead.Data = Icon(iconName);
-        lead.IsVisible = true;
-        return this;
     }
 
     // Trailing puts a control, such as Start or a download button, at the row's end.
