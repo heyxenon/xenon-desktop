@@ -38,6 +38,8 @@ sealed partial class App : Application
             desktop.Exit += (_, _) => node.Stop();
             screens = new Screens(node);
             screens.Opened += screen => new WatchWindow(screen, node).Show();
+            // "Hey xenon" opens the quick-ask panel on the chat it talks in.
+            node.Voice.Woke += chat => Panel().ShowRunning(chat);
             // The tray icon and the node's events keep the Tray alive.
             new Tray(node, screens, Open, () => Ask(), NewChat, () => desktop.Shutdown());
             _ = Instance.Listen(Open);

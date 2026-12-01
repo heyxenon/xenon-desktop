@@ -15,6 +15,7 @@ sealed partial class ModelPage : UserControl
         this.node = node;
         this.onboarding = onboarding;
         footer.IsVisible = onboarding != null;
+        voice.IsVisible = onboarding == null;
         another.Content = new AnotherDevice(node);
         // The first tab is where the chats are answered now.
         tabs.SelectedIndex = node.Model?.ThinkOn == null ? 0 : 1;
@@ -48,7 +49,12 @@ sealed partial class ModelPage : UserControl
         }
         addModel.IsVisible = node.Sources.Length > 0 && adding.Content == null;
         next.IsEnabled = node.HasModel;
+        wake.IsChecked = node.Voice.Wake;
+        voiceLine.Text = node.Voice.Line;
+        voiceLine.IsVisible = voiceLine.Text != null;
     }
+
+    void OnWake(object? sender, RoutedEventArgs e) => node.Voice.SetWake(wake.IsChecked == true);
 
     ChoiceRow Row(Source source)
     {

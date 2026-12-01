@@ -27,6 +27,17 @@
 
       <ContentControl x:Name="another" />
 
+      <!-- Voice, after onboarding: the wake word. -->
+      <StackPanel x:Name="voice" Spacing="12">
+        <TextBlock Classes="section" Text="{x:Static design:Words+Voice.Title}" />
+        <Border Classes="card">
+          <StackPanel Spacing="12">
+            <ToggleSwitch x:Name="wake" Content="{x:Static design:Words+Voice.Wake}" OnContent="" OffContent="" Click="OnWake" />
+            <TextBlock x:Name="voiceLine" Classes="caption" TextWrapping="Wrap" IsVisible="False" AutomationProperties.LiveSetting="Polite" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
       <!-- Onboarding only. -->
       <Grid x:Name="footer" ColumnDefinitions="Auto,*,Auto" IsVisible="False">
         <Button Classes="text" Content="{x:Static design:Words+Start.Later}" Click="OnContinue" />

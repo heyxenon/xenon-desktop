@@ -254,6 +254,7 @@ sealed class Node
                 return;
             case "hearing":
             case "heard":
+            case "woke":
             case "talk":
                 Voice.OnEvent(topic, json.RootElement);
                 return;
