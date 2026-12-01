@@ -28,6 +28,24 @@ sealed partial class ChoiceRow : Button
         AutomationProperties.SetName(this, detail == null ? title : $"{title}, {detail}");
     }
 
+    // AddAction puts a button at the row's end, such as Watch on a device.
+    public void AddAction(string name, Action clicked)
+    {
+        if (trailing.Content is not StackPanel actions)
+        {
+            actions = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal };
+            trailing.Content = actions;
+        }
+        var button = new Button { Content = name, Classes = { "text" } };
+        button.Bind(ForegroundProperty, button.GetResourceObservable("Link"));
+        button.Click += (_, e) =>
+        {
+            e.Handled = true; // the button's, not the row's
+            clicked();
+        };
+        actions.Children.Add(button);
+    }
+
     // Lead puts a plain icon, such as a key, where a device's badge goes.
     public ChoiceRow Lead(string iconName)
     {

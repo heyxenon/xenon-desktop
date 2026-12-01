@@ -56,6 +56,9 @@ sealed class Node
     public string? Name { get; private set; }
     public Peer[] Peers { get; private set; } = [];
 
+    // Shown is how device's row shows it: its label, else its network name.
+    public string Shown(string device) => Peers.FirstOrDefault(peer => peer.Name == device)?.Shown ?? device;
+
     // CanPress says something can press on device now, so it can be
     // controlled: device itself, or an online device paired with it as its keyboard.
     public bool CanPress(string device) =>
@@ -72,8 +75,14 @@ sealed class Node
     // Local is the model on this computer in use, while there is one.
     public Source? Local => Sources.FirstOrDefault(source => source.InUse && source.Kind == "local");
 
+    // Plugins are the programs xenon wrote to run here, as Go's "plugins" says.
+    public Plugin[] Plugins { get; private set; } = [];
+
     // Providers are Go's "models", read once.
     public Provider[] Providers { get; private set; } = [];
+
+    // Label is what people call this computer.
+    public static string Label => Environment.MachineName;
 
     // A computer with its own battery counts as a laptop.
     public static string Kind => DeviceState.HasBattery() ? "laptop" : "desktop";
@@ -285,6 +294,24 @@ sealed class Node
         Changed?.Invoke();
     }
 
+    // ListPlugins asks Go for the plugins, which its "plugins" event then keeps current.
+    public async Task ListPlugins()
+    {
+        if (Xenon is not { } xenon)
+        {
+            return;
+        }
+        try
+        {
+            Plugins = await Task.Run(() => xenon.Call<Plugin[]>("plugins", new { }));
+        }
+        catch (InvalidOperationException)
+        {
+            return; // the page shows what it had
+        }
+        Changed?.Invoke();
+    }
+
     // Restart starts xenon again, to sign in again.
     public void Restart()
     {
@@ -313,6 +340,9 @@ sealed class Node
                 break;
             case "sources":
                 Sources = json.Deserialize<Source[]>(GoJson.Options) ?? [];
+                break;
+            case "plugins":
+                Plugins = json.Deserialize<Plugin[]>(GoJson.Options) ?? [];
                 break;
             case "account":
                 var account = json.Deserialize<Account>(GoJson.Options)!;
@@ -374,7 +404,7 @@ sealed class Node
     {
         ["dir"] = Network,
         ["hostname"] = Environment.MachineName.ToLowerInvariant(),
-        ["label"] = Environment.MachineName,
+        ["label"] = Label,
         ["kind"] = Kind,
         ["platform"] = OperatingSystem.IsWindows() ? "windows" : "linux",
         ["zone"] = Zone(),
