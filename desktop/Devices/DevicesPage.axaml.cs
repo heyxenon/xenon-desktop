@@ -140,5 +140,13 @@ sealed partial class DevicesPage : UserControl
         }
     }
 
+    void OnAddDevice(object? sender, RoutedEventArgs e)
+    {
+        if (node.Xenon is { } xenon && TopLevel.GetTopLevel(this) is Window owner)
+        {
+            AddDevice.Ask(owner, xenon);
+        }
+    }
+
     void OnStopShowing(object? sender, RoutedEventArgs e) => _ = screens.StopShowing();
 }
