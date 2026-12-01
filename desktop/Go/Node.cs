@@ -65,11 +65,18 @@ sealed class Node
         Peers.Any(peer => peer.Online && peer.Name == device && peer.State?.Presses == true) ||
         Peers.Any(peer => peer.Online && peer.State?.BuddyFor?.Contains(device) == true);
 
+    // Accounts are the sign-ins to model providers, such as ChatGPT, as Go's
+    // "accounts" lists them and its "account" event updates them.
+    public Account[] Accounts { get; private set; } = [];
+
     // Sources are the ways this computer can answer, as Go's "sources" says.
     public Source[] Sources { get; private set; } = [];
 
     // Local is the model on this computer in use, while there is one.
     public Source? Local => Sources.FirstOrDefault(source => source.InUse && source.Kind == "local");
+
+    // Plugins are the programs xenon wrote to run here, as Go's "plugins" says.
+    public Plugin[] Plugins { get; private set; } = [];
 
     // Providers are Go's "models", read once.
     public Provider[] Providers { get; private set; } = [];
@@ -176,9 +183,98 @@ sealed class Node
         Changed?.Invoke();
     }
 
+    // ReloadProviders asks Go for the providers again, as signing in adds an
+    // account's; the list changes only once Go answers, and its error is thrown.
+    async Task ReloadProviders(Bind xenon)
+    {
+        Providers = await Task.Run(() => xenon.Call<Provider[]>("models", new { }));
+        Changed?.Invoke();
+    }
+
     // ModelName is a model's name as its provider lists it, or its ID when unknown.
     public string ModelName(string id) =>
         Providers.SelectMany(provider => provider.Models).FirstOrDefault(model => model.Id == id)?.Name ?? id;
+
+    // FirstModelOf is the first model provider lists, or null before the list is loaded.
+    public string? FirstModelOf(string provider) =>
+        Providers.FirstOrDefault(listed => listed.Id == provider)?.Models.FirstOrDefault()?.Id;
+
+    // WithSize follows text with the size of the model id offered here, if it
+    // has one; a no-break space keeps "6.2 GB" on one line. By hand, as .NET
+    // has no file-size format, like Android's Formatter or Apple's ByteCountFormatter.
+    public string WithSize(string id, string text)
+    {
+        var size = Providers.FirstOrDefault(provider => provider.Id == "local")?.Models.FirstOrDefault(model => model.Id == id)?.Size ?? 0;
+        return size == 0 ? text : Words.Model.WithSize(text, size >= 1_000_000_000 ? $"{size / 1e9:0.0}\u00A0GB" : $"{size / 1e6:0}\u00A0MB");
+    }
+
+    // ListAccounts asks Go for the sign-ins, which its "account" event then keeps current.
+    public async Task ListAccounts()
+    {
+        if (Xenon is not { } xenon)
+        {
+            return;
+        }
+        try
+        {
+            Accounts = await Task.Run(() => xenon.Call<Account[]>("accounts", new { }));
+        }
+        catch (InvalidOperationException)
+        {
+            return; // the key and the download still work
+        }
+        Changed?.Invoke();
+    }
+
+    // UseAccount signs in to provider's account in the browser, which can take
+    // minutes, then answers with the first model its plan offers, which Go
+    // lists only once it's signed in. It throws why it couldn't.
+    public async Task UseAccount(string provider)
+    {
+        if (Xenon is not { } xenon)
+        {
+            return;
+        }
+        var signedIn = await Task.Run(() => xenon.Call<Account>("account.signIn", new { provider }));
+        if (signedIn.Problem is { } why)
+        {
+            throw new InvalidOperationException(GoJson.Say(why));
+        }
+        await ReloadProviders(xenon);
+        if (FirstModelOf(provider) is not { } first)
+        {
+            throw new InvalidOperationException(Words.Account.SignInFailed(signedIn.Name));
+        }
+        await UseModel(new Choice(provider, first));
+    }
+
+    // CancelSignIn ends the sign-in under way, as when the person gives up on
+    // its browser page; it may have ended already.
+    public async Task CancelSignIn(string provider)
+    {
+        if (Xenon is not { } xenon)
+        {
+            return;
+        }
+        try
+        {
+            await Task.Run(() => xenon.Call<JsonElement>("account.cancel", new { provider }));
+        }
+        catch (InvalidOperationException)
+        {
+            // The sign-in had ended already.
+        }
+    }
+
+    // RemoveSource signs out of an account, forgets a provider's key, or
+    // deletes a model downloaded here; Go refuses the one in use.
+    public async Task RemoveSource(Source source)
+    {
+        if (Xenon is { } xenon)
+        {
+            await Task.Run(() => xenon.Call<JsonElement>("source.remove", new { id = source.Id }));
+        }
+    }
 
     // ListSources asks Go for the sources, which its "sources" event then keeps current.
     public async Task ListSources()
@@ -190,6 +286,24 @@ sealed class Node
         try
         {
             Sources = await Task.Run(() => xenon.Call<Source[]>("sources", new { }));
+        }
+        catch (InvalidOperationException)
+        {
+            return; // the page shows what it had
+        }
+        Changed?.Invoke();
+    }
+
+    // ListPlugins asks Go for the plugins, which its "plugins" event then keeps current.
+    public async Task ListPlugins()
+    {
+        if (Xenon is not { } xenon)
+        {
+            return;
+        }
+        try
+        {
+            Plugins = await Task.Run(() => xenon.Call<Plugin[]>("plugins", new { }));
         }
         catch (InvalidOperationException)
         {
@@ -226,6 +340,13 @@ sealed class Node
                 break;
             case "sources":
                 Sources = json.Deserialize<Source[]>(GoJson.Options) ?? [];
+                break;
+            case "plugins":
+                Plugins = json.Deserialize<Plugin[]>(GoJson.Options) ?? [];
+                break;
+            case "account":
+                var account = json.Deserialize<Account>(GoJson.Options)!;
+                Accounts = [.. Accounts.Where(known => known.Provider != account.Provider), account];
                 break;
             case "status":
                 Status = json.RootElement.TryGetProperty("word", out _) ? GoJson.Say(json.RootElement) : null;
