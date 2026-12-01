@@ -293,9 +293,11 @@ sealed class Node
         ["kind"] = Kind,
         ["platform"] = OperatingSystem.IsWindows() ? "windows" : "linux",
         // A computer with Bluetooth can be another device's keyboard, mouse
-        // and touchscreen; Go says which devices it can be one for.
+        // and touchscreen, and an iPhone's doorbell; Go says which devices it
+        // can be one for.
         ["buddy"] = Radio.Present,
         ["touch"] = Radio.Present,
+        ["doorbell"] = Radio.Present,
         ["zone"] = Zone(),
         ["model"] = model,
         ["tools"] = Tools.Names,

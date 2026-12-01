@@ -1,6 +1,6 @@
-<!-- The objects xenon serves BlueZ to be a Bluetooth LE keyboard and mouse:
-     its GATT application, its advertisement and its pairing agent. BlueZ
-     reads their properties from GetManagedObjects and the advertisement's
+<!-- The objects xenon serves BlueZ to be a Bluetooth LE keyboard and mouse
+     and a doorbell: their GATT applications and advertisements. BlueZ
+     reads their properties from GetManagedObjects and the advertisements'
      GetAll, and hears new values from PropertiesChanged. -->
 <node>
   <interface name="org.freedesktop.DBus.ObjectManager">
@@ -35,20 +35,5 @@
     <property name="Appearance" type="q" access="read"/>
     <property name="LocalName" type="s" access="read"/>
     <property name="Discoverable" type="b" access="read"/>
-  </interface>
-  <interface name="org.bluez.Agent1">
-    <method name="Release"/>
-    <method name="RequestConfirmation">
-      <arg name="device" type="o" direction="in"/>
-      <arg name="passkey" type="u" direction="in"/>
-    </method>
-    <method name="RequestAuthorization">
-      <arg name="device" type="o" direction="in"/>
-    </method>
-    <method name="AuthorizeService">
-      <arg name="device" type="o" direction="in"/>
-      <arg name="uuid" type="s" direction="in"/>
-    </method>
-    <method name="Cancel"/>
   </interface>
 </node>

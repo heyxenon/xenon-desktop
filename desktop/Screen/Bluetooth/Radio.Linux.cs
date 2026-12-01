@@ -5,22 +5,23 @@ using Xenon.DBus;
 namespace Xenon;
 
 // Radio makes this computer another device's Bluetooth keyboard and mouse
-// for Go's buddy, through BlueZ. It is a Bluetooth LE keyboard: a classic one
-// needs the Bluetooth ports BlueZ's input plugin keeps for the keyboards of
-// this computer, and iPhones take LE keyboards and mice. An LE keyboard waits
-// for the device to connect, so pairing waits for its person to tap this
-// computer in its Bluetooth settings.
+// for Go's buddy, through BlueZ, and serves a doorbell for iPhones. It is a
+// Bluetooth LE keyboard: a classic one needs the Bluetooth ports BlueZ's
+// input plugin keeps for the keyboards of this computer, and iPhones take LE
+// keyboards and mice. People pair with it once in the device's own Bluetooth
+// settings, and this computer's own agent answers any question it asks.
 sealed class Radio
 {
-    record Op(string Do, string Name, byte[]? Descriptor, Report[]? Reports);
+    record Op(string Do, string Device, byte[]? Descriptor, Report[]? Reports, string? Bell, string? Answer);
 
     record Report(byte Id, byte[] Data);
 
     record Device(string Path, string Name, bool Paired, bool Connected);
 
     const string adapterInterface = "org.bluez.Adapter1", deviceInterface = "org.bluez.Device1";
+    const string advertised = "/dev/xenon/advertisement";
 
-    static readonly TimeSpan pairing = TimeSpan.FromMinutes(2), linking = TimeSpan.FromSeconds(30);
+    static readonly TimeSpan linking = TimeSpan.FromSeconds(30);
     static readonly TimeSpan polling = TimeSpan.FromMilliseconds(250);
 
     DBusConnection? bus;
@@ -29,6 +30,7 @@ sealed class Radio
     bool powered;
     Keyboard? keyboard;
     Advertisement? advertisement;
+    Doorbell? doorbell;
     Device? linked;
 
     BlueZ BlueZ => new(bus!);
@@ -37,12 +39,11 @@ sealed class Radio
     public static bool Present => Directory.Exists("/sys/class/bluetooth") && Directory.EnumerateFileSystemEntries("/sys/class/bluetooth").Any();
 
     // Run does op as Go's Host.Radio gives it, a control.Op as JSON, and
-    // returns once done. {"do":"pair","name":"iPhone","descriptor":"BQEJ…"}
-    // pairs with the device with that Bluetooth name: one paired already, or
-    // one whose person taps this computer in its Bluetooth settings and
-    // accepts within 2 minutes. link waits up to 30 s for that paired device
-    // to connect and subscribe to the keyboard's reports, send sends it
-    // reports, unlink lets it go, and forget also removes the pairing.
+    // returns once done. {"do":"show","descriptor":"BQEJ…"} serves the
+    // doorbell, and the keyboard for devices to pair with. ring rings the
+    // doorbell for device, and know also names the paired device that answers
+    // device. link waits up to 30 s for that device to connect and subscribe
+    // to the keyboard's reports, send sends it reports, and unlink lets it go.
     public async Task Run(string json)
     {
         var op = JsonSerializer.Deserialize<Op>(json, GoJson.Options)!;
@@ -52,27 +53,30 @@ sealed class Radio
         }
         switch (op.Do)
         {
-            case "pair":
-                await Pair(op.Name, op.Descriptor);
+            case "show":
+                await Show(op.Descriptor);
+                break;
+            case "ring":
+                await Ring(op);
+                break;
+            case "know":
+                await Know(op);
                 break;
             case "link":
-                await Link(op.Name, op.Descriptor);
+                await Link(op.Device, op.Descriptor);
                 break;
             case "send":
-                await Send(op.Name, op.Reports ?? []);
+                await Send(op.Device, op.Reports ?? []);
                 break;
             case "unlink":
-                await Unlink(op.Name);
-                break;
-            case "forget":
-                await Forget(op.Name);
+                await Unlink(op.Device);
                 break;
             default:
                 throw Failure("bluetooth.cant_be_keyboard");
         }
     }
 
-    // Close lets go of the device linked now, when Go stops.
+    // Close lets go of the device linked now and closes the doorbell, when Go stops.
     public async Task Close()
     {
         if (bus == null)
@@ -82,6 +86,10 @@ sealed class Radio
         try
         {
             await LetGo(linked);
+            if (doorbell != null)
+            {
+                await doorbell.Close();
+            }
         }
         catch (DBusExceptionBase)
         {
@@ -89,34 +97,39 @@ sealed class Radio
         }
     }
 
-    async Task Pair(string name, byte[]? descriptor)
+    // Show serves the doorbell, and while no device is linked the keyboard,
+    // discoverable so a device can pair with it in its Bluetooth settings.
+    async Task Show(byte[]? descriptor)
     {
-        if (await Paired(name) != null)
+        await ServeDoorbell();
+        if (linked == null)
         {
-            return;
-        }
-        await Serve(descriptor);
-        // The device connects to pair, so the one that bonds now is it, whatever its own name.
-        var before = (await Devices()).Where(device => device.Paired).Select(device => device.Path).ToHashSet();
-        async Task<Device?> Bonded() => (await Devices()).FirstOrDefault(device => device.Paired && !before.Contains(device.Path));
-        Device? bonded = null;
-        var agent = await PairingAgent.Start(bus!);
-        try
-        {
+            await Serve(descriptor);
             await Advertise(discoverable: true);
-            if (!await Until(pairing, async () => await Bonded() != null))
-            {
-                throw Failure("bluetooth.didnt_pair", new { device = name, computer = alias });
-            }
-            bonded = await Bonded();
-            await BlueZ.Rename(bonded!.Path, name);
         }
-        finally
+    }
+
+    // Ring rings the doorbell for op's device and returns the BlueZ path of
+    // the device that answered.
+    async Task<string> Ring(Op op)
+    {
+        await ServeDoorbell();
+        return await doorbell!.Ring(op.Bell ?? "", op.Answer ?? "", op.Device);
+    }
+
+    // Know rings op's device and names the paired device that answers after
+    // it, on this computer only, as its links find it. An older pairing of
+    // the same name gets its own name back, so the name finds one device.
+    async Task Know(Op op)
+    {
+        var answered = await Ring(op);
+        var devices = await Devices();
+        var device = devices.FirstOrDefault(known => known.Path == answered && known.Paired) ?? throw Failure("bluetooth.not_paired", new { device = op.Device });
+        foreach (var older in devices.Where(known => known.Paired && known.Name == op.Device && known.Path != device.Path))
         {
-            await agent.Stop();
-            // It connected to pair; it has its own keyboard back until a press links it.
-            await LetGo(bonded);
+            await BlueZ.Rename(older.Path, "");
         }
+        await BlueZ.Rename(device.Path, op.Device);
     }
 
     // Link takes device as linked once it subscribes to a keyboard served
@@ -124,7 +137,7 @@ sealed class Radio
     // tells that the device went away.
     async Task Link(string name, byte[]? descriptor)
     {
-        var device = await Paired(name) ?? throw Failure("bluetooth.forgotten", new { device = name });
+        var device = await Known(name) ?? throw Failure("bluetooth.forgotten", new { device = name });
         if (linked?.Path == device.Path && keyboard!.Subscribed && device.Connected)
         {
             return;
@@ -156,18 +169,8 @@ sealed class Radio
     {
         if (linked == null || linked.Name == name)
         {
-            await LetGo(await Paired(name));
+            await LetGo(await Known(name));
         }
-    }
-
-    async Task Forget(string name)
-    {
-        if (await Paired(name) is not { } device)
-        {
-            return;
-        }
-        await LetGo(device);
-        await BlueZ.Remove(adapter, device.Path);
     }
 
     // Open connects to BlueZ once and reads this computer's adapter.
@@ -209,6 +212,23 @@ sealed class Radio
         }
     }
 
+    async Task ServeDoorbell()
+    {
+        if (!powered)
+        {
+            throw Failure("bluetooth.off");
+        }
+        doorbell ??= new Doorbell(bus!, adapter);
+        try
+        {
+            await doorbell.Serve();
+        }
+        catch (DBusErrorReplyException)
+        {
+            throw Failure("bluetooth.cant_be_keyboard"); // e.g. an adapter without Bluetooth LE
+        }
+    }
+
     // StopServing ends the link too, which was to this keyboard.
     async Task StopServing()
     {
@@ -223,7 +243,7 @@ sealed class Radio
     async Task Advertise(bool discoverable)
     {
         await StopAdvertising();
-        advertisement = await Advertisement.Start(bus!, adapter, alias, discoverable);
+        advertisement = await Advertisement.Start(bus!, adapter, advertised, Gatt.Uuid(0x1812), alias, discoverable);
     }
 
     async Task StopAdvertising()
@@ -247,9 +267,9 @@ sealed class Radio
         await StopServing();
     }
 
-    // Paired is the paired device Pair named name: going by its own Bluetooth
+    // Known is the paired device Know named name: going by its own Bluetooth
     // name would take another phone of the same name.
-    async Task<Device?> Paired(string name) => (await Devices()).FirstOrDefault(device => device.Paired && device.Name == name);
+    async Task<Device?> Known(string name) => (await Devices()).FirstOrDefault(device => device.Paired && device.Name == name);
 
     async Task<Device[]> Devices() =>
         [.. from o in await BlueZ.Objects()
@@ -276,7 +296,7 @@ sealed class Radio
     }
 
     // Failure is why an op failed, as a word Go hands on to whoever asked.
-    static InvalidOperationException Failure(string word, object? args = null) => new(GoJson.Word(word, args));
+    public static InvalidOperationException Failure(string word, object? args = null) => new(GoJson.Word(word, args));
 }
 
 // BlueZ is the calls Radio makes of BlueZ itself.
@@ -319,8 +339,6 @@ readonly struct BlueZ(DBusConnection bus)
         }
     }
 
-    // Rename names device on this computer only, as its links find it.
+    // Rename names device on this computer only, as its links find it; "" gives it its own name back.
     public Task Rename(string device, string name) => service.CreateDevice1(device).SetAliasAsync(name);
-
-    public Task Remove(string adapter, string device) => service.CreateAdapter1(adapter).RemoveDeviceAsync(device);
 }

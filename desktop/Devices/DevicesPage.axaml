@@ -35,6 +35,7 @@
             <TextBlock x:Name="alone" Classes="quiet" Margin="10,6" Text="{x:Static design:Words+Devices.Alone}" />
           </StackPanel>
         </Border>
+        <TextBlock Classes="caption" Margin="4,0" TextWrapping="Wrap" Text="{x:Static design:Words+Control.PairHelp}" />
       </StackPanel>
 
       <StackPanel Spacing="6" HorizontalAlignment="Left">

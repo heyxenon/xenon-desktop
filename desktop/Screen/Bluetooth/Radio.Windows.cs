@@ -2,22 +2,21 @@ using System.Runtime.InteropServices.WindowsRuntime;
 using System.Text.Json;
 using Windows.Devices.Bluetooth;
 using Windows.Devices.Bluetooth.GenericAttributeProfile;
-using Windows.Devices.Enumeration;
 using Windows.Devices.Radios;
 using P = Windows.Devices.Bluetooth.GenericAttributeProfile.GattCharacteristicProperties;
 
 namespace Xenon;
 
 // Radio makes this computer another device's Bluetooth keyboard and mouse
-// for Go's buddy. It is a Bluetooth LE keyboard (HID over GATT), since
-// Windows keeps the classic keyboard for itself, and a nameless one, since
-// Windows keeps an advertisement's name and appearance for itself: Android
-// lists it, iPhones don't. The device's person taps it in its Bluetooth
-// settings to pair, and once paired the device connects by itself while the
-// keyboard is shown.
+// for Go's buddy, and serves a doorbell for iPhones. It is a Bluetooth LE
+// keyboard (HID over GATT), since Windows keeps the classic keyboard for
+// itself, and a nameless one, since Windows keeps an advertisement's name and
+// appearance for itself: Android lists it, iPhones don't. People pair with it
+// once in the device's own Bluetooth settings, and once paired the device
+// connects by itself while the keyboard is shown.
 sealed class Radio
 {
-    record Op(string Do, string Name, byte[]? Descriptor, Report[]? Reports);
+    record Op(string Do, string Device, byte[]? Descriptor, Report[]? Reports, string? Bell, string? Answer);
 
     record Report(byte Id, byte[] Data);
 
@@ -33,16 +32,16 @@ sealed class Radio
     static readonly byte[] information = [0x11, 0x01, 0x00, 0x02];
     const byte reportProtocol = 1, inputReport = 1;
 
-    static readonly TimeSpan pairing = TimeSpan.FromMinutes(2), linking = TimeSpan.FromSeconds(30);
-    static readonly TimeSpan starting = TimeSpan.FromSeconds(5), answer = TimeSpan.FromSeconds(3), polling = TimeSpan.FromMilliseconds(250);
+    static readonly TimeSpan linking = TimeSpan.FromSeconds(30), starting = TimeSpan.FromSeconds(5), answer = TimeSpan.FromSeconds(3), polling = TimeSpan.FromMilliseconds(250);
 
     // Windows can't rename a device it pairs with, so Radio keeps the
-    // address of each device Pair took, by the name Go gave it.
+    // address of each device Know took, by the name Go gave it.
     static readonly string namesFile = Path.Combine(Node.Home, "bluetooth.json");
 
     GattServiceProvider? keyboard;
     readonly Dictionary<byte, GattLocalCharacteristic> reports = [];
     readonly Dictionary<string, ulong> names = Load();
+    readonly Doorbell doorbell = new();
     Linked? linked;
 
     // Present says this computer's Bluetooth can be a Bluetooth LE keyboard.
@@ -62,68 +61,79 @@ sealed class Radio
     }
 
     // Run does op as Go's Host.Radio gives it, a control.Op as JSON, and
-    // returns once done. {"do":"pair","name":"pixel","descriptor":"BQEJ…"}
-    // takes the device whose person taps this computer in its Bluetooth
-    // settings and accepts within 2 minutes, under that name. link waits up
-    // to 30 s for that device to connect and subscribe to the keyboard's
-    // reports, send sends it reports, and forget removes the pairing.
+    // returns once done. {"do":"show","descriptor":"BQEJ…"} serves the
+    // doorbell, and the keyboard for devices to pair with. ring rings the
+    // doorbell for device, and know also takes the paired device that answers
+    // as device. link waits up to 30 s for that device to connect and
+    // subscribe to the keyboard's reports, and send sends it reports.
     public async Task Run(string json)
     {
         var op = JsonSerializer.Deserialize<Op>(json, GoJson.Options)!;
         switch (op.Do)
         {
-            case "pair":
-                await Pair(op.Name, op.Descriptor);
+            case "show":
+                await Show(op.Descriptor);
+                break;
+            case "ring":
+                await Ring(op);
+                break;
+            case "know":
+                await Know(op);
                 break;
             case "link":
-                await Link(op.Name, op.Descriptor);
+                await Link(op.Device, op.Descriptor);
                 break;
             case "send":
-                await Send(op.Name, op.Reports ?? []);
+                await Send(op.Device, op.Reports ?? []);
                 break;
             case "unlink":
                 // The keyboard stays shown: a device that finds no keyboard
                 // where it paired one stops connecting to it.
                 linked = null;
                 break;
-            case "forget":
-                await Forget(op.Name);
-                break;
             default:
                 throw Failure("bluetooth.cant_be_keyboard");
         }
     }
 
-    // Close stops showing the keyboard, when Go stops.
+    // Close stops showing the keyboard and the doorbell, when Go stops.
     public void Close()
     {
         keyboard?.StopAdvertising();
+        doorbell.Close();
     }
 
-    async Task Pair(string name, byte[]? descriptor)
+    // Ring rings the doorbell for op's device and returns the GATT session
+    // of the device that answered.
+    async Task<string> Ring(Op op)
     {
-        if (await Paired(name) != null)
+        await On();
+        await doorbell.Serve();
+        return await doorbell.Ring(op.Bell ?? "", op.Answer ?? "", op.Device);
+    }
+
+    // Know rings op's device and takes the paired device that answers as it.
+    async Task Know(Op op)
+    {
+        using var device = await BluetoothLEDevice.FromIdAsync(await Ring(op));
+        if (device == null || !await Bonded(device.BluetoothAddress))
         {
-            return;
+            throw Failure("bluetooth.not_paired", new { device = op.Device });
         }
-        await Show(descriptor);
-        // The device connects to pair, so the one that bonds now is it, whatever its own name.
-        var before = (await Bonded()).ToHashSet();
-        ulong bonded = 0;
-        async Task<bool> Bonds() => (bonded = (await Bonded()).FirstOrDefault(address => !before.Contains(address))) != 0;
-        if (!await Until(pairing, Bonds))
-        {
-            throw Failure("bluetooth.didnt_pair", new { device = name, computer = Environment.MachineName });
-        }
-        names[name] = bonded;
+        names[op.Device] = device.BluetoothAddress;
         Save();
     }
 
     async Task Link(string name, byte[]? descriptor)
     {
-        var address = await Paired(name) ?? throw Failure("bluetooth.forgotten", new { device = name });
+        var address = await Known(name) ?? throw Failure("bluetooth.forgotten", new { device = name });
+        string? session = await SessionOf(address);
+        if (session != null)
+        {
+            linked = new(name, session); // linked already: a phone holding the link can stop the advertisement
+            return;
+        }
         await Show(descriptor);
-        string? session = null;
         if (!await Until(linking, async () => (session = await SessionOf(address)) != null))
         {
             throw Failure("bluetooth.didnt_answer", new { device = name });
@@ -155,37 +165,16 @@ sealed class Radio
         }
     }
 
-    async Task Forget(string name)
-    {
-        if (linked?.Name == name)
-        {
-            linked = null;
-        }
-        if (!names.Remove(name, out var address))
-        {
-            return;
-        }
-        Save();
-        using var device = await BluetoothLEDevice.FromBluetoothAddressAsync(address);
-        if (device?.DeviceInformation.Pairing is { IsPaired: true } bond)
-        {
-            await bond.UnpairAsync();
-        }
-    }
-
-    // Show checks that Bluetooth is on and shows the keyboard with Go's
-    // descriptor, until Close. Windows takes a service away when it stops
-    // advertising it, so it advertises while xenon runs.
+    // Show checks that Bluetooth is on and shows the doorbell, and the
+    // keyboard with Go's descriptor, until Close. Windows takes a service
+    // away when it stops advertising it, so it advertises while xenon runs.
     async Task Show(byte[]? descriptor)
     {
-        var adapter = await BluetoothAdapter.GetDefaultAsync();
-        if (adapter is not { IsPeripheralRoleSupported: true } || descriptor is not { Length: > 0 })
+        await On();
+        await doorbell.Serve();
+        if (descriptor is not { Length: > 0 })
         {
             throw Failure("bluetooth.cant_be_keyboard");
-        }
-        if ((await adapter.GetRadioAsync())?.State != RadioState.On)
-        {
-            throw Failure("bluetooth.off");
         }
         keyboard ??= await Keyboard(descriptor);
         // Windows refuses to start an advertisement that is on already.
@@ -194,6 +183,19 @@ sealed class Radio
             keyboard.StartAdvertising(new() { IsConnectable = true, IsDiscoverable = true });
         }
         if (!await Until(starting, () => Task.FromResult(keyboard.AdvertisementStatus is GattServiceProviderAdvertisementStatus.Started or GattServiceProviderAdvertisementStatus.StartedWithoutAllAdvertisementData)))
+        {
+            throw Failure("bluetooth.off");
+        }
+    }
+
+    static async Task On()
+    {
+        var adapter = await BluetoothAdapter.GetDefaultAsync();
+        if (adapter is not { IsPeripheralRoleSupported: true })
+        {
+            throw Failure("bluetooth.cant_be_keyboard");
+        }
+        if ((await adapter.GetRadioAsync())?.State != RadioState.On)
         {
             throw Failure("bluetooth.off");
         }
@@ -236,7 +238,7 @@ sealed class Radio
         return made.Characteristic;
     }
 
-    static void Check(BluetoothError error)
+    public static void Check(BluetoothError error)
     {
         if (error != BluetoothError.Success)
         {
@@ -263,24 +265,24 @@ sealed class Radio
     static GattSubscribedClient? Subscribed(GattLocalCharacteristic input, string session) =>
         input.SubscribedClients.FirstOrDefault(client => client.Session.DeviceId.Id == session && client.Session.SessionStatus == GattSessionStatus.Active);
 
-    // Paired is the address of the device Pair took under name while it is
+    // Known is the address of the device Know took under name while it is
     // still paired: going by its own Bluetooth name would take another phone
     // of the same name.
-    async Task<ulong?> Paired(string name) =>
-        names.TryGetValue(name, out var address) && (await Bonded()).Contains(address) ? address : null;
+    async Task<ulong?> Known(string name) =>
+        names.TryGetValue(name, out var address) && await Bonded(address) ? address : null;
 
-    static async Task<List<ulong>> Bonded()
+    // Bonded says whether the device at address is paired with this computer,
+    // over Bluetooth LE or classic: a dual-mode phone that paired from its
+    // Bluetooth settings may have bonded over classic only.
+    static async Task<bool> Bonded(ulong address)
     {
-        var addresses = new List<ulong>();
-        foreach (var info in await DeviceInformation.FindAllAsync(BluetoothLEDevice.GetDeviceSelectorFromPairingState(true)))
+        using var le = await BluetoothLEDevice.FromBluetoothAddressAsync(address);
+        if (le?.DeviceInformation.Pairing.IsPaired == true)
         {
-            using var device = await BluetoothLEDevice.FromIdAsync(info.Id);
-            if (device != null)
-            {
-                addresses.Add(device.BluetoothAddress);
-            }
+            return true;
         }
-        return addresses;
+        using var classic = await BluetoothDevice.FromBluetoothAddressAsync(address);
+        return classic?.DeviceInformation.Pairing.IsPaired == true;
     }
 
     static Dictionary<string, ulong> Load()
@@ -291,7 +293,7 @@ sealed class Radio
         }
         catch (Exception e) when (e is IOException or JsonException)
         {
-            return []; // none paired yet
+            return []; // none known yet
         }
     }
 
@@ -316,5 +318,5 @@ sealed class Radio
     }
 
     // Failure is why an op failed, as a word Go hands on to whoever asked.
-    static InvalidOperationException Failure(string word, object? args = null) => new(GoJson.Word(word, args));
+    public static InvalidOperationException Failure(string word, object? args = null) => new(GoJson.Word(word, args));
 }
