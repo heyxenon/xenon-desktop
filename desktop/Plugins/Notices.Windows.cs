@@ -3,7 +3,7 @@ using CommunityToolkit.WinUI.Notifications;
 namespace Xenon;
 
 // On Windows, notices are toasts. Each button and the reply carry the plugin
-// in their arguments, so an answer needs nothing kept here.
+// and the notice's ID in their arguments, so an answer needs nothing kept here.
 static partial class Notices
 {
     // A toast always takes a reply box.
@@ -20,14 +20,18 @@ static partial class Notices
             ToastNotificationManagerCompat.OnActivated += activated => Activated(node, activated);
         }
         // Buttons take the toast's own arguments, and add theirs.
-        var toast = new ToastContentBuilder().AddArgument("plugin", notice.Plugin ?? "").AddText(notice.Title).AddText(notice.Text);
+        var toast = new ToastContentBuilder()
+            .AddArgument("plugin", notice.Plugin ?? "")
+            .AddArgument("notice", notice.Id)
+            .AddText(GoJson.Say(notice.Title))
+            .AddText(GoJson.Say(notice.Text));
         foreach (var label in notice.Buttons ?? [])
         {
-            toast.AddButton(new ToastButton().SetContent(label).AddArgument("button", label));
+            toast.AddButton(new ToastButton().SetContent(GoJson.Say(label)).AddArgument("button", label));
         }
         if (notice.Reply != null)
         {
-            toast.AddInputTextBox("text", notice.Reply);
+            toast.AddInputTextBox("text", GoJson.Say(notice.Reply));
             toast.AddButton(new ToastButton().SetContent(Words.Plugins.Reply).AddArgument("reply").SetTextBoxId("text"));
         }
         toast.Show();
@@ -38,13 +42,17 @@ static partial class Notices
     {
         var arguments = ToastArguments.Parse(activated.Argument);
         arguments.TryGetValue("plugin", out var plugin);
+        if (!arguments.TryGetValue("notice", out var notice))
+        {
+            return;
+        }
         if (arguments.TryGetValue("button", out var button))
         {
-            Answer(node, plugin, button, null);
+            Answer(node, plugin, notice, button, null);
         }
         else if (arguments.Contains("reply") && activated.UserInput.TryGetValue("text", out var text))
         {
-            Answer(node, plugin, null, text as string);
+            Answer(node, plugin, notice, null, text as string);
         }
     }
 }
