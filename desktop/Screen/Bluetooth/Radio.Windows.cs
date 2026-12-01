@@ -171,7 +171,8 @@ sealed class Radio
     async Task Show(byte[]? descriptor)
     {
         await On();
-        await doorbell.Serve();
+        // The keyboard is shown even when the doorbell can't be.
+        var served = doorbell.Serve();
         if (descriptor is not { Length: > 0 })
         {
             throw Failure("bluetooth.cant_be_keyboard");
@@ -186,6 +187,7 @@ sealed class Radio
         {
             throw Failure("bluetooth.off");
         }
+        await served;
     }
 
     static async Task On()

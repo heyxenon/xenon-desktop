@@ -101,12 +101,15 @@ sealed class Radio
     // discoverable so a device can pair with it in its Bluetooth settings.
     async Task Show(byte[]? descriptor)
     {
-        await ServeDoorbell();
+        // The keyboard is shown even when the doorbell can't be, as on an
+        // adapter with one advertisement.
+        var served = ServeDoorbell();
         if (linked == null)
         {
             await Serve(descriptor);
             await Advertise(discoverable: true);
         }
+        await served;
     }
 
     // Ring rings the doorbell for op's device and returns the BlueZ path of

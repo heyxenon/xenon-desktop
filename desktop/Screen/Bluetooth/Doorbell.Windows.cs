@@ -6,11 +6,12 @@ using P = Windows.Devices.Bluetooth.GenericAttributeProfile.GattCharacteristicPr
 
 namespace Xenon;
 
-// Doorbell is a small Bluetooth LE service on this computer for an iPhone's
-// xenon, which iOS pauses once it isn't in front: xenon there subscribes to
-// the bell, iOS wakes it at each ring, and it writes its answer back. Go
-// signs each ring and its answer with a secret of the pairing, so the
-// service itself trusts no one, and unpaired iPhones can subscribe.
+// Doorbell is a small Bluetooth LE service on this computer that xenon on
+// the devices nearby listens to: on an iPhone, which iOS pauses once xenon
+// isn't in front, iOS wakes xenon at each ring, and it writes its answer
+// back. Go signs each ring and its answer with the secret it keeps for the
+// listener, so the service itself trusts no one, and unpaired devices can
+// subscribe.
 sealed class Doorbell
 {
     static readonly Guid service = new("C7971390-1DA0-4F59-9690-138E1A4FACC4"), bellUuid = new("369E7DCB-08B1-42DE-B212-8A8842BBE7BB");
