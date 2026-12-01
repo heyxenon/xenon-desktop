@@ -5,6 +5,7 @@ GetWindowLong
 GetWindowText
 GetWindowTextLength
 GetWindowThreadProcessId
+LockWorkStation
 RegisterHotKey
 SetLayeredWindowAttributes
 SetWindowDisplayAffinity
