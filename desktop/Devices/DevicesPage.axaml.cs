@@ -125,8 +125,8 @@ sealed partial class DevicesPage : UserControl
         leaveText.Text = Words.Leave.Leaving;
         try
         {
+            // Go then says "removed", which starts xenon again to sign in.
             await Task.Run(() => xenon.Call<JsonElement>("leave", new { anyway }));
-            node.Restart();
             return;
         }
         catch (InvalidOperationException failure)

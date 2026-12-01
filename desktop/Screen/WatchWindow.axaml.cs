@@ -65,10 +65,10 @@ sealed partial class WatchWindow : Window
             askedToShare = true;
             ShowNote();
         };
-        notShared.Tick += async (_, _) =>
+        notShared.Tick += (_, _) =>
         {
             End(Words.Watching.DidntArrive(Shown));
-            await screen.Close();
+            screen.Close();
         };
         asking.Start();
         notShared.Start();
@@ -79,8 +79,12 @@ sealed partial class WatchWindow : Window
         area.PointerWheelChanged += OnWheel;
         area.DoubleTapped += (_, _) => FullScreen(WindowState != WindowState.FullScreen);
         deviceName.PointerPressed += (_, e) => BeginMoveDrag(e); // the name always moves the window
-        Opened += (_, _) => Place(16.0 / 9);
-        PositionChanged += (_, _) => Remember();
+        Opened += (_, _) =>
+        {
+            Place(16.0 / 9);
+            // Only from now, so where Windows first put it isn't taken for where the person left it.
+            PositionChanged += (_, _) => Remember();
+        };
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, OnKey, RoutingStrategies.Tunnel);
         AddHandler(TextInputEvent, OnText, RoutingStrategies.Tunnel);
@@ -88,7 +92,12 @@ sealed partial class WatchWindow : Window
         {
             End(problem);
         }
-        else if (screen.Control || controlNext.Remove(Device))
+        else if (screen.Control)
+        {
+            controlling = true; // Go takes it for the tool, and says "released" if it can't
+            ShowControl();
+        }
+        else if (controlNext.Remove(Device))
         {
             _ = TakeControl();
         }
@@ -112,10 +121,12 @@ sealed partial class WatchWindow : Window
         ended.IsVisible = true;
     }
 
-    // Released is Go saying control ended, from either side.
-    void Released()
+    // Released is Go saying control ended, from either side, or never started.
+    void Released(string? why)
     {
         controlling = false;
+        controlWord = why != null ? GoJson.Say(why) : null;
+        ShowNote();
         ShowControl();
     }
 
@@ -220,13 +231,13 @@ sealed partial class WatchWindow : Window
 
     void OnClose(object? sender, RoutedEventArgs e) => Close();
 
-    protected override async void OnClosed(EventArgs e)
+    protected override void OnClosed(EventArgs e)
     {
         base.OnClosed(e);
         barTimer.Stop();
         asking.Stop();
         notShared.Stop();
-        await screen.Close();
+        screen.Close();
     }
 
     // Where the pointer is across the picture, 0..1, leaving out the bars

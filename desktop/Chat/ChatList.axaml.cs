@@ -69,15 +69,13 @@ sealed partial class ChatList : UserControl
     void Fill()
     {
         list.ItemsSource = chats.Select(listed => new ChatRow(listed, open()?.IsAnswering(listed.Id) == true, listed.Id == renaming)).ToArray();
-        PickOpen();
+        Repick();
     }
 
-    // A new chat appears in the list once its first message is stored, which
-    // can be before or after send returns.
-    public void PickOpen() => Pick(Rows()?.FirstOrDefault(row => row.Chat.Id == open()?.Id));
-
-    // Unpicks the chat, so picking even the open one goes back to it.
-    public void Unpick() => Pick(null);
+    // Repick picks the open chat while it shows, and none while another page
+    // does, so picking even the open one goes back to it. A new chat appears
+    // in the list once its first message is stored, before or after send returns.
+    public void Repick() => Pick(open() is { } chat && TopLevel.GetTopLevel(chat) != null ? Rows()?.FirstOrDefault(row => row.Chat.Id == chat.Id) : null);
 
     void Pick(ChatRow? row)
     {
