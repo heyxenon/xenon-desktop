@@ -3,24 +3,30 @@ using System.Text.Json;
 namespace Xenon;
 
 // Voice is talking with xenon on this computer. Go hears through the
-// computer's own mic; this turns the wake word and talking on and off, and
-// holds what the screens show of it, on the UI thread. changed comes with
-// each change.
+// computer's own mic; this turns the wake word, talking and teaching on and
+// off, and holds what the screens show of it, on the UI thread. changed
+// comes with each change.
 sealed class Voice(Action changed)
 {
     static readonly string wakeFile = Path.Combine(Node.Home, "wake");
+    static readonly string anyoneFile = Path.Combine(Node.Home, "anyone");
 
     Bind? xenon;
     string? chat; // the chat on screen, which talking and a wake talk in
 
     public bool Wake { get; private set; } = File.Exists(wakeFile);
+    public bool OnlyMine { get; private set; } = !File.Exists(anyoneFile);
     public bool Talking { get; private set; }
+    public bool Teaching { get; private set; }
 
     // Heard is what the person is saying, as Go hears it.
     public string Heard { get; private set; } = "";
 
     // Line is how hearing gets ready, or why xenon can't hear.
     public string? Line { get; private set; }
+
+    // Taught is how teaching xenon the person's voice goes.
+    public string? Taught { get; private set; }
 
     // Woke comes with the chat a wake talks in.
     public event Action<string>? Woke;
@@ -52,17 +58,30 @@ sealed class Voice(Action changed)
     public void SetWake(bool on)
     {
         Wake = on;
+        Remember(wakeFile, on);
+        changed();
+        TellHearing();
+    }
+
+    public void SetOnlyMine(bool on)
+    {
+        OnlyMine = on;
+        Remember(anyoneFile, !on);
+        changed();
+        TellHearing();
+    }
+
+    static void Remember(string file, bool on)
+    {
         Directory.CreateDirectory(Node.Home);
         if (on)
         {
-            File.WriteAllText(wakeFile, "");
+            File.WriteAllText(file, "");
         }
         else
         {
-            File.Delete(wakeFile);
+            File.Delete(file);
         }
-        changed();
-        TellHearing();
     }
 
     public async void Talk(bool on)
@@ -70,6 +89,18 @@ sealed class Voice(Action changed)
         if (await Call("talk", new { chat = chat ?? "", on }) == null)
         {
             Talked(on);
+        }
+    }
+
+    // Teach starts teaching xenon the person's voice over, or stops, then
+    // saying after.
+    public async void Teach(bool on, string? after = null)
+    {
+        if (await Call("teach", new { on }) == null)
+        {
+            Teaching = on;
+            Taught = on ? Words.Voice.TeachSay : after;
+            changed();
         }
     }
 
@@ -101,6 +132,26 @@ sealed class Voice(Action changed)
                     Woke?.Invoke(wokeIn);
                 }
                 return;
+            case "taught":
+                var takes = body.GetProperty("takes").GetInt32();
+                var of = body.GetProperty("of").GetInt32();
+                if (body.TryGetProperty("why", out var notKept))
+                {
+                    Line = GoJson.Say(notKept); // the take wasn't kept
+                }
+                if (takes >= of)
+                {
+                    Teach(false, Words.Voice.Taught);
+                    if (Wake)
+                    {
+                        TellHearing(); // the wake word waited for the person's voice
+                    }
+                    return;
+                }
+                Taught = body.TryGetProperty("read", out var read)
+                    ? Words.Voice.TeachRead + "\n" + GoJson.Say(read)
+                    : Words.Voice.TeachAgain(takes.ToString(), of.ToString());
+                break;
         }
         changed();
     }
@@ -112,21 +163,42 @@ sealed class Voice(Action changed)
         changed();
     }
 
-    // TellHearing tells Go whether the wake word is on and the chat it talks
-    // in; Go opens this computer's mic itself, so it knows the mic doesn't
-    // cancel echo.
-    void TellHearing() => _ = Call("hearing", new { wake = Wake, chat = chat ?? "" });
+    // TellHearing tells Go whether the wake word is on, the chat it talks
+    // in, and whether anyone's voice is answered; Go opens this computer's
+    // mic itself, so it knows the mic doesn't cancel echo. With only the
+    // person's voice answered, Go waits to wake until it knows their voice,
+    // so the wake switch teaches it first.
+    async void TellHearing()
+    {
+        if (xenon == null)
+        {
+            return; // Joined tells it
+        }
+        var why = await Call("hearing", new { wake = Wake, chat = chat ?? "", anyone = !OnlyMine }, quietly: true);
+        if (why?.Contains("voice.teach_first") == true)
+        {
+            if (!Teaching)
+            {
+                Teach(true);
+            }
+        }
+        else if (why != null)
+        {
+            Line = GoJson.Say(why);
+            changed();
+        }
+    }
 
     // Call runs a Go call off the UI thread, and answers why Go refused, or
-    // null; the refusal shows in Line.
-    async Task<string?> Call(string name, object args)
+    // null; unless quietly, the refusal shows in Line.
+    async Task<string?> Call(string name, object args, bool quietly = false)
     {
         if (xenon == null)
         {
             return "";
         }
         var why = await xenon.CallAsync(name, args);
-        if (why != null)
+        if (why != null && !quietly)
         {
             Line = GoJson.Say(why);
             changed();

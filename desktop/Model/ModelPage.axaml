@@ -27,12 +27,14 @@
 
       <ContentControl x:Name="another" />
 
-      <!-- Voice, after onboarding: the wake word. -->
+      <!-- Voice, after onboarding: the wake word, and teaching xenon the person's voice. -->
       <StackPanel x:Name="voice" Spacing="12">
         <TextBlock Classes="section" Text="{x:Static design:Words+Voice.Title}" />
         <Border Classes="card">
           <StackPanel Spacing="12">
             <ToggleSwitch x:Name="wake" Content="{x:Static design:Words+Voice.Wake}" OnContent="" OffContent="" Click="OnWake" />
+            <ToggleSwitch x:Name="onlyMine" Content="{x:Static design:Words+Voice.OnlyMine}" OnContent="" OffContent="" Click="OnOnlyMine" />
+            <ToggleSwitch x:Name="teach" Content="{x:Static design:Words+Voice.Teach}" OnContent="" OffContent="" Click="OnTeach" />
             <TextBlock x:Name="voiceLine" Classes="caption" TextWrapping="Wrap" IsVisible="False" AutomationProperties.LiveSetting="Polite" />
           </StackPanel>
         </Border>

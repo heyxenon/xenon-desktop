@@ -50,11 +50,17 @@ sealed partial class ModelPage : UserControl
         addModel.IsVisible = node.Sources.Length > 0 && adding.Content == null;
         next.IsEnabled = node.HasModel;
         wake.IsChecked = node.Voice.Wake;
-        voiceLine.Text = node.Voice.Line;
+        onlyMine.IsChecked = node.Voice.OnlyMine;
+        teach.IsChecked = node.Voice.Teaching;
+        voiceLine.Text = node.Voice.Line ?? node.Voice.Taught;
         voiceLine.IsVisible = voiceLine.Text != null;
     }
 
     void OnWake(object? sender, RoutedEventArgs e) => node.Voice.SetWake(wake.IsChecked == true);
+
+    void OnOnlyMine(object? sender, RoutedEventArgs e) => node.Voice.SetOnlyMine(onlyMine.IsChecked == true);
+
+    void OnTeach(object? sender, RoutedEventArgs e) => node.Voice.Teach(teach.IsChecked == true);
 
     ChoiceRow Row(Source source)
     {
