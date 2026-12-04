@@ -10,12 +10,14 @@ sealed class Voice(Action changed)
 {
     static readonly string wakeFile = Path.Combine(Node.Home, "wake");
     static readonly string anyoneFile = Path.Combine(Node.Home, "anyone");
+    static readonly string naturalFile = Path.Combine(Node.Home, "natural");
 
     Bind? xenon;
     string? chat; // the chat on screen, which talking and a wake talk in
 
     public bool Wake { get; private set; } = File.Exists(wakeFile);
     public bool OnlyMine { get; private set; } = !File.Exists(anyoneFile);
+    public bool Natural { get; private set; } = File.Exists(naturalFile);
     public bool Talking { get; private set; }
     public bool Teaching { get; private set; }
 
@@ -67,6 +69,14 @@ sealed class Voice(Action changed)
     {
         OnlyMine = on;
         Remember(anyoneFile, !on);
+        changed();
+        TellHearing();
+    }
+
+    public void SetNatural(bool on)
+    {
+        Natural = on;
+        Remember(naturalFile, on);
         changed();
         TellHearing();
     }
@@ -164,7 +174,8 @@ sealed class Voice(Action changed)
     }
 
     // TellHearing tells Go whether the wake word is on, the chat it talks
-    // in, and whether anyone's voice is answered; Go opens this computer's
+    // in, whether anyone's voice is answered, and whether xenon speaks in
+    // the natural voice; Go opens this computer's
     // mic itself, so it knows the mic doesn't cancel echo. With only the
     // person's voice answered, Go waits to wake until it knows their voice,
     // so the wake switch teaches it first.
@@ -174,7 +185,7 @@ sealed class Voice(Action changed)
         {
             return; // Joined tells it
         }
-        var why = await Call("hearing", new { wake = Wake, chat = chat ?? "", anyone = !OnlyMine }, quietly: true);
+        var why = await Call("hearing", new { wake = Wake, chat = chat ?? "", anyone = !OnlyMine, natural = Natural }, quietly: true);
         if (why?.Contains("voice.teach_first") == true)
         {
             if (!Teaching)

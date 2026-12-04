@@ -52,6 +52,7 @@ sealed partial class ModelPage : UserControl
         wake.IsChecked = node.Voice.Wake;
         onlyMine.IsChecked = node.Voice.OnlyMine;
         teach.IsChecked = node.Voice.Teaching;
+        natural.IsChecked = node.Voice.Natural;
         voiceLine.Text = node.Voice.Line ?? node.Voice.Taught;
         voiceLine.IsVisible = voiceLine.Text != null;
     }
@@ -61,6 +62,8 @@ sealed partial class ModelPage : UserControl
     void OnOnlyMine(object? sender, RoutedEventArgs e) => node.Voice.SetOnlyMine(onlyMine.IsChecked == true);
 
     void OnTeach(object? sender, RoutedEventArgs e) => node.Voice.Teach(teach.IsChecked == true);
+
+    void OnNatural(object? sender, RoutedEventArgs e) => node.Voice.SetNatural(natural.IsChecked == true);
 
     ChoiceRow Row(Source source)
     {
