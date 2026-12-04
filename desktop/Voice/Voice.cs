@@ -60,6 +60,9 @@ sealed class Voice(Action changed)
     // Woke comes with the chat a wake talks in.
     public event Action<string>? Woke;
 
+    // TalksIn comes with the chat talk turned on in, which Go names.
+    public event Action<string>? TalksIn;
+
     // TeachAsked comes when the wake word waits for the person's voice.
     public event Action? TeachAsked;
 
@@ -199,9 +202,9 @@ sealed class Voice(Action changed)
                     Line = GoJson.Say(why.GetString() ?? ""); // the turn heard didn't go
                     changed();
                 }
-                if (topic == "woke" && talkChat is { Length: > 0 })
+                if (on && talkChat is { Length: > 0 })
                 {
-                    Woke?.Invoke(talkChat);
+                    (topic == "woke" ? Woke : TalksIn)?.Invoke(talkChat);
                 }
                 return;
             case "speaking":
