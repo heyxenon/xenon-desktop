@@ -167,7 +167,7 @@ sealed class Voice(Action changed)
     {
         switch (topic)
         {
-            case "hearing" when body.TryGetProperty("why", out var failed) && failed.GetRawText().Contains("voice.no_natural"):
+            case "hearing" when body.TryGetProperty("natural", out _) && body.TryGetProperty("why", out var failed):
                 NoNatural = GoJson.Say(failed);
                 break;
             case "hearing":
