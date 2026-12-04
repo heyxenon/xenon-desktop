@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 
@@ -17,6 +18,7 @@ sealed partial class ModelPage : UserControl
         footer.IsVisible = onboarding != null;
         voice.IsVisible = onboarding == null;
         another.Content = new AnotherDevice(node);
+        add.Content = new AddSections(node, Open, Close);
         // The first tab is where the chats are answered now.
         tabs.SelectedIndex = node.Model?.ThinkOn == null ? 0 : 1;
         tabs.SelectionChanged += (_, _) => ShowTab();
@@ -37,17 +39,15 @@ sealed partial class ModelPage : UserControl
     void Show()
     {
         sources.Children.Clear();
-        foreach (var source in node.Sources)
+        // One not downloaded yet shows with the models to download.
+        foreach (var source in node.Sources.Where(source => !source.NotDownloaded))
         {
-            sources.Children.Add(Row(source));
+            ChoiceRow.AddTo(sources, Row(source));
         }
-        sourcesCard.IsVisible = node.Sources.Length > 0;
-        // The ways to add a model show from the start while there's none.
-        if (node.Sources.Length == 0 && adding.Content == null)
+        if (sources.Children.Count == 0)
         {
-            adding.Content = new AddSections(node, cancel: null, picked: CloseAdding);
+            sources.Children.Add(new TextBlock { Classes = { "quiet" }, Margin = new Thickness(10, 12), Text = Words.Model.NoneYet });
         }
-        addModel.IsVisible = node.Sources.Length > 0 && adding.Content == null;
         next.IsEnabled = node.HasModel;
         wake.IsChecked = node.Voice.Wake;
         onlyMine.IsChecked = node.Voice.OnlyMine;
@@ -67,14 +67,16 @@ sealed partial class ModelPage : UserControl
 
     ChoiceRow Row(Source source)
     {
-        var row = new ChoiceRow(source.Name, Detail(source), Mark(source), failed: source.Failed);
-        row.Click += (_, _) => Use(source);
-        // The model on this computer starts or stops with a click on it.
-        if (source == node.Local && node.Model?.ThinkOn == null)
+        var row = new ChoiceRow(Title(source), Detail(source), Mark(source), failed: source.Failed).Lead(source.Kind switch
         {
-            var start = source.State is "stopped" or "failed";
-            row.ShowAction(start ? Words.Common.Start : Words.Common.Stop);
-            row.Click += (_, _) => Run(start);
+            "account" => "IconPerson",
+            "cloud" => "IconKey",
+            _ => "IconChip",
+        });
+        row.Click += (_, _) => Use(source);
+        if (source == node.Local && StartStop(source) is { } button)
+        {
+            row.Trailing(button);
         }
         // Go refuses to remove the one in use.
         if (!source.InUse)
@@ -86,72 +88,109 @@ sealed partial class ModelPage : UserControl
         return row;
     }
 
+    // Start or Stop by the rules every page shares, or null for nothing.
+    Button? StartStop(Source source)
+    {
+        if (source.Run(whileRunning: true) is not { } run)
+        {
+            return null;
+        }
+        var (name, start) = run;
+        var button = new Button { Content = name };
+        button.Classes.Set("accent", start);
+        button.Click += (_, e) =>
+        {
+            e.Handled = true; // not a click on the row
+            Run(start);
+        };
+        return button;
+    }
+
     // A check on the one answering, only while this computer answers.
     ChoiceMark Mark(Source source) =>
         source.State == "ready" && source.InUse && node.Model?.ThinkOn == null ? ChoiceMark.Chosen : ChoiceMark.None;
 
-    // Why it failed, how a model on this computer starts, the account's
-    // email, or the model a provider answers with.
+    // The model an account or a provider answers with, else its name.
+    string Title(Source source) => source.Kind != "local" && source.Model != "" ? node.ModelName(source.Model) : source.Name;
+
+    // Why it failed, that a model on this computer starts, where it runs and
+    // its size, or whose account or key answers.
     string? Detail(Source source)
     {
-        if (source.State == "starting")
-        {
-            return source.Downloaded is { } percent ? Words.Model.Downloading(percent.ToString()) : Words.Model.Starting;
-        }
-        if (source.State == "stopped")
-        {
-            return Words.Model.Stopped;
-        }
         if (source.Failed)
         {
             return source.Why == null ? null : GoJson.Say(source.Why);
         }
-        if (source.Email != null)
+        if (source.State == "starting")
         {
-            return source.Email;
+            return Words.Model.Starting;
         }
-        return source.Kind == "cloud" && source.Model != "" ? node.ModelName(source.Model) : null;
+        return source.Kind switch
+        {
+            "local" => node.WithSize(source.Model, Words.Model.OnThisComputer),
+            "account" when source.Model != "" => Words.Model.AccountOf(source.Name),
+            "account" => source.Email,
+            _ when source.Model != "" => Words.Model.KeyOf(source.Name),
+            _ => Words.Model.Key,
+        };
     }
 
-    void OnAddModel(object? sender, RoutedEventArgs e)
+    // Open shows a way to add a model on its own page, in place of the Model page.
+    void Open(string name, Control content)
     {
-        adding.Content = new AddSections(node, cancel: CloseAdding, picked: CloseAdding);
-        Show();
+        pageTitle.Text = name;
+        pageContent.Content = content;
+        page.IsVisible = true;
+        title.IsVisible = tabs.IsVisible = here.IsVisible = footer.IsVisible = false;
     }
 
-    void CloseAdding()
+    void Close()
     {
-        adding.Content = null;
-        Show();
+        pageContent.Content = null;
+        page.IsVisible = false;
+        title.IsVisible = tabs.IsVisible = true;
+        footer.IsVisible = onboarding != null;
+        ShowTab();
     }
+
+    void OnBack(object? sender, RoutedEventArgs e) => Close();
 
     // The one in use only brings the chats back here.
     async void Use(Source source)
     {
-        if (source.InUse && node.Model?.ThinkOn == null)
+        if (!source.InUse)
         {
-            return;
+            await Choose(source);
         }
-        failed.IsVisible = false;
+        else if (node.Model is { ThinkOn: not null } model)
+        {
+            await Answer(model with { ThinkOn = null });
+        }
+    }
+
+    // Choose has source answer with the model Go says it used last, else the
+    // first its provider lists; with no model listed yet, nothing changes.
+    async Task Choose(Source source)
+    {
         await node.ListProviders();
+        var name = source.Model != "" ? source.Model : node.FirstModelOf(source.Provider);
+        if (name != null)
+        {
+            await Answer(new Choice(source.Provider, name));
+        }
+    }
+
+    async Task Answer(Choice model)
+    {
+        failed.IsVisible = false;
         try
         {
-            await node.UseModel(source.InUse ? node.Model! with { ThinkOn = null } : new Choice(source.Provider, ModelOf(source)));
+            await node.UseModel(model);
         }
         catch (InvalidOperationException failure)
         {
             Fail(failure.Message);
         }
-    }
-
-    // An account or a provider with its model in use, else its first.
-    string ModelOf(Source source)
-    {
-        if (source.Model != "")
-        {
-            return source.Model;
-        }
-        return node.Providers.First(provider => provider.Id == source.Provider).Models[0].Id;
     }
 
     async void Run(bool start)
@@ -169,14 +208,10 @@ sealed partial class ModelPage : UserControl
 
     async void Remove(Source source)
     {
-        if (node.Xenon is not { } xenon)
-        {
-            return;
-        }
         failed.IsVisible = false;
         try
         {
-            await Task.Run(() => xenon.Call<System.Text.Json.JsonElement>("source.remove", new { id = source.Id }));
+            await node.RemoveSource(source);
         }
         catch (InvalidOperationException failure)
         {
@@ -186,7 +221,7 @@ sealed partial class ModelPage : UserControl
 
     void Fail(string why)
     {
-        failed.Text = GoJson.Say(why);
+        failed.Text = why;
         failed.IsVisible = true;
     }
 

@@ -23,7 +23,7 @@ sealed partial class DevicesPage : UserControl
 
     public void Update()
     {
-        thisDevice.Text = Words.Devices.This(node.Name ?? "");
+        thisDevice.Text = Words.Devices.This(Node.Label);
         thisIcon.Data = Icon(Node.Kind, "");
         devices.Children.Clear();
         foreach (var peer in node.Peers)
@@ -35,32 +35,49 @@ sealed partial class DevicesPage : UserControl
         showingText.Text = Words.Share.ShowingComputer(string.Join(", ", screens.Watchers));
     }
 
-    // A device online that shows its screen opens here, controlled when
-    // something can press on it. The others are only listed.
+    // A device online that shows its screen can be watched here, and
+    // controlled too when something can press on it. Any device can be
+    // removed, online or not, such as a lost phone.
     ChoiceRow Row(Peer peer)
     {
         var status = peer.Online ? Words.Devices.StatusOnline : Words.Devices.StatusOffline;
         var row = new ChoiceRow(peer.Shown, status, ChoiceMark.None, Icon(peer.State?.Kind ?? "", peer.OS), peer.Online);
         if (peer.Online && peer.ShowsScreen)
         {
-            var control = node.CanPress(peer.Name);
-            row.ShowAction(control ? Words.Control.Take : Words.Control.Watch);
-            row.Click += (_, _) => Open(peer.Name, control);
+            row.AddAction(Words.Control.Watch, () => _ = screens.Watch(peer.Name));
+            if (node.CanPress(peer.Name))
+            {
+                row.AddAction(Words.Control.Take, () => Control(peer.Name));
+            }
         }
-        else
-        {
-            row.IsHitTestVisible = row.Focusable = false;
-        }
+        row.AddAction(Words.Common.Remove, () => _ = Remove(peer));
         return row;
     }
 
-    void Open(string device, bool control)
+    void Control(string device)
     {
-        if (control)
-        {
-            WatchWindow.ControlNext(device);
-        }
+        WatchWindow.ControlNext(device);
         _ = screens.Watch(device);
+    }
+
+    async Task Remove(Peer peer)
+    {
+        if (node.Xenon is not { } xenon || TopLevel.GetTopLevel(this) is not Window owner)
+        {
+            return;
+        }
+        if (!await Dialog.Ask(owner, Words.Devices.RemoveAsk(peer.Shown), Words.Devices.RemoveAbout, Words.Common.Remove))
+        {
+            return;
+        }
+        try
+        {
+            await Task.Run(() => xenon.Call<JsonElement>("devices.remove", new { device = peer.Name }));
+        }
+        catch (InvalidOperationException failure)
+        {
+            Dialog.Tell(failure.Message);
+        }
     }
 
     // Falls back to the device's system when it didn't say its kind.
@@ -108,8 +125,8 @@ sealed partial class DevicesPage : UserControl
         leaveText.Text = Words.Leave.Leaving;
         try
         {
+            // Go then says "removed", which starts xenon again to sign in.
             await Task.Run(() => xenon.Call<JsonElement>("leave", new { anyway }));
-            node.Restart();
             return;
         }
         catch (InvalidOperationException failure)
@@ -120,6 +137,14 @@ sealed partial class DevicesPage : UserControl
             {
                 await Leave(owner, anyway: true);
             }
+        }
+    }
+
+    void OnAddDevice(object? sender, RoutedEventArgs e)
+    {
+        if (node.Xenon is { } xenon && TopLevel.GetTopLevel(this) is Window owner)
+        {
+            AddDevice.Ask(owner, xenon);
         }
     }
 

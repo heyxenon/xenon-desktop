@@ -8,6 +8,10 @@
     <Style Selector="ListBoxItem:selected TextBlock">
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
+    <!-- Else a screen reader reads the row's record, every field of it. -->
+    <Style Selector="ListBoxItem" x:DataType="local:ChatRow">
+      <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+    </Style>
   </UserControl.Styles>
 
   <Panel>

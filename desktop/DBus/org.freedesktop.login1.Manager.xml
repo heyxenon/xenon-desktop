@@ -1,0 +1,9 @@
+<!-- The part of systemd-logind's manager interface that xenon calls, to find its session's own path. -->
+<node>
+  <interface name="org.freedesktop.login1.Manager">
+    <method name="GetSession">
+      <arg name="session_id" type="s" direction="in"/>
+      <arg name="object_path" type="o" direction="out"/>
+    </method>
+  </interface>
+</node>

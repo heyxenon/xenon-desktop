@@ -5,9 +5,30 @@
              xmlns:design="clr-namespace:Xenon.Design"
              x:Class="Xenon.ModelPage"
              AutomationProperties.Name="{x:Static design:Words+Model.Label}">
+  <UserControl.Styles>
+    <!-- A section's name over its card. -->
+    <Style Selector="TextBlock.section">
+      <Setter Property="FontSize" Value="{StaticResource TextSizeCaption}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource Quiet}" />
+      <Setter Property="Margin" Value="4,0" />
+    </Style>
+    <Style Selector="Button.icon">
+      <Setter Property="Width" Value="36" />
+      <Setter Property="Height" Value="36" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ComboBox, TextBox">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
+  </UserControl.Styles>
+
   <ScrollViewer>
     <StackPanel MaxWidth="640" Margin="24" Spacing="24">
-      <TextBlock Classes="title" Text="{x:Static design:Words+Model.Label}" />
+      <TextBlock x:Name="title" Classes="title" Text="{x:Static design:Words+Model.Label}" />
 
       <TabStrip x:Name="tabs" HorizontalAlignment="Center">
         <TabStripItem Content="{x:Static design:Words+Devices.ThisDevice}" />
@@ -15,14 +36,26 @@
       </TabStrip>
 
       <!-- This computer's models; Remove is in a row's menu. -->
-      <StackPanel x:Name="here" Spacing="12">
-        <Border x:Name="sourcesCard" Classes="card" Padding="6">
+      <StackPanel x:Name="here" Spacing="8">
+        <TextBlock Classes="section" Text="{x:Static design:Words+Model.YourModels}" />
+        <Border Classes="card" Padding="6">
           <StackPanel x:Name="sources" Spacing="2" />
         </Border>
-        <TextBlock x:Name="failed" Classes="fail" TextWrapping="Wrap" IsVisible="False" />
-        <Button x:Name="addModel" Classes="text" Foreground="{DynamicResource Link}"
-                Content="{x:Static design:Words+Model.AddModel}" Click="OnAddModel" />
-        <ContentControl x:Name="adding" />
+        <TextBlock x:Name="failed" Classes="fail" Margin="4,0" TextWrapping="Wrap" IsVisible="False" />
+        <TextBlock Classes="section" Margin="4,16,4,0" Text="{x:Static design:Words+Model.AddModel}" />
+        <ContentControl x:Name="add" />
+      </StackPanel>
+
+      <!-- A way to add a model, on its own page. -->
+      <StackPanel x:Name="page" Spacing="16" IsVisible="False">
+        <Button Classes="text" Click="OnBack" AutomationProperties.Name="{x:Static design:Words+Common.Back}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{StaticResource IconBack}" Width="14" Height="14" />
+            <TextBlock Text="{x:Static design:Words+Model.Label}" />
+          </StackPanel>
+        </Button>
+        <TextBlock x:Name="pageTitle" Classes="title" />
+        <ContentControl x:Name="pageContent" />
       </StackPanel>
 
       <ContentControl x:Name="another" />
