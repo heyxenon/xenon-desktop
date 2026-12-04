@@ -65,6 +65,19 @@ sealed partial class App : Application
         {
             return await Signal.Send(node, signal);
         }
+#if DEBUG
+        // For tests: `Xenon.Desktop talk on|off`, as the mic button, and
+        // `Xenon.Desktop hear <file>`, a 16 kHz WAV, by its full path, heard
+        // as if from the mic.
+        switch (args)
+        {
+            case ["talk", var on]:
+                Dispatcher.UIThread.Post(() => node.Voice.Talk(on == "on"));
+                return null;
+            case ["hear", var path] when node.Xenon is { } xenon:
+                return await xenon.CallAsync("hear_file", new { path });
+        }
+#endif
         if (!args.Contains(Startup.Background))
         {
             Open();
