@@ -129,6 +129,7 @@ sealed class Voice(Action changed)
     // Talk turns talk on or off, in the chat on screen unless inChat says.
     public async void Talk(bool on, string? inChat = null)
     {
+        Line = null;
         var why = await Call("talk", new { chat = inChat ?? chat ?? "", on }, quietly: true);
         if (why == null)
         {
@@ -180,6 +181,10 @@ sealed class Voice(Action changed)
                 break;
             case "heard":
                 Heard = body.GetProperty("words").GetString() ?? "";
+                if (Heard.Length > 0)
+                {
+                    Line = null; // it hears again
+                }
                 break;
             case "not_owner" when Talking:
                 Heard = Words.Voice.NotYou; // in place of the turn that was dropped
@@ -187,12 +192,13 @@ sealed class Voice(Action changed)
             case "woke":
             case "talk":
                 var on = topic == "woke" || body.GetProperty("on").GetBoolean();
+                var talkChat = body.TryGetProperty("chat", out var named) ? named.GetString() : null;
+                Talked(on, on ? talkChat : null);
                 if (body.TryGetProperty("why", out var why))
                 {
                     Line = GoJson.Say(why.GetString() ?? ""); // the turn heard didn't go
+                    changed();
                 }
-                var talkChat = body.TryGetProperty("chat", out var named) ? named.GetString() : null;
-                Talked(on, on ? talkChat : null);
                 if (topic == "woke" && talkChat is { Length: > 0 })
                 {
                     Woke?.Invoke(talkChat);
@@ -234,8 +240,14 @@ sealed class Voice(Action changed)
         }
     }
 
+    // Talked shows talking on or off, whoever turned it; turned on, an old
+    // line no longer holds.
     void Talked(bool on, string? inChat)
     {
+        if (on && !Talking)
+        {
+            Line = null;
+        }
         Talking = on;
         TalkingIn = inChat;
         Heard = "";
