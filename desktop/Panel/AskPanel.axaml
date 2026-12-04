@@ -23,19 +23,6 @@
       <Setter Property="Width" Value="14" />
       <Setter Property="Height" Value="14" />
     </Style>
-    <!-- The orb breathes in the work colour while a turn runs. -->
-    <Style Selector="Ellipse.breathing">
-      <Style.Animations>
-        <Animation Duration="{StaticResource MotionBreathe}" IterationCount="Infinite" PlaybackDirection="Alternate">
-          <KeyFrame Cue="0%">
-            <Setter Property="Opacity" Value="0.15" />
-          </KeyFrame>
-          <KeyFrame Cue="100%">
-            <Setter Property="Opacity" Value="0.8" />
-          </KeyFrame>
-        </Animation>
-      </Style.Animations>
-    </Style>
   </Window.Styles>
 
   <Border x:Name="frame" Background="{DynamicResource Container}" CornerRadius="{StaticResource RadiusPanel}" Padding="12"
@@ -58,15 +45,19 @@
         </StackPanel>
       </StackPanel>
 
-      <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
-        <Panel x:Name="orb" Width="28" Height="28" VerticalAlignment="Center">
-          <Ellipse x:Name="glow" Fill="{DynamicResource Work}" Opacity="0" />
-          <local:Mark x:Name="mark" Margin="3" Opacity="0.5" />
-        </Panel>
+      <!-- While talking: how hearing is, or the newest words heard. -->
+      <TextBlock x:Name="heard" TextTrimming="LeadingCharacterEllipsis" IsVisible="False"
+                 AutomationProperties.LiveSetting="Polite" />
+
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8">
+        <local:Orb x:Name="orb" Width="28" Height="28" VerticalAlignment="Center" />
         <TextBox x:Name="box" Grid.Column="1" VerticalAlignment="Center" PlaceholderText="{x:Static design:Words+Chat.Ask}"
                  AutomationProperties.Name="{x:Static design:Words+Chat.AskLabel}" />
         <TextBlock x:Name="meta" Grid.Column="2" Classes="caption" VerticalAlignment="Center" />
-        <Panel Grid.Column="3" VerticalAlignment="Center">
+        <Button x:Name="mic" Grid.Column="3" Classes="round" VerticalAlignment="Center" Click="OnMic">
+          <PathIcon Data="{StaticResource IconMic}" />
+        </Button>
+        <Panel Grid.Column="4" VerticalAlignment="Center">
           <Button x:Name="stop" Classes="round accent" IsVisible="False" Click="OnStop"
                   ToolTip.Tip="{x:Static design:Words+Chat.StopShortcut}" AutomationProperties.Name="{x:Static design:Words+Common.Stop}">
             <PathIcon Data="{StaticResource IconStop}" />

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -30,7 +31,7 @@ sealed partial class AskPanel : Window
         this.openInChat = openInChat;
         this.chooseModel = chooseModel;
         node.Chatted += OnChatted;
-        node.Changed += () => chooseWhere.IsVisible = node.Status != null || !node.HasModel;
+        node.Changed += Follow;
         // Tunnel, so Enter sends and Esc steps back before the box sees them.
         box.AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
         clock.Tick += (_, _) => ShowMeta();
@@ -49,7 +50,7 @@ sealed partial class AskPanel : Window
     // box's usual placeholder this once.
     public void Open(string? hint = null)
     {
-        chooseWhere.IsVisible = node.Status != null || !node.HasModel;
+        Follow();
         box.PlaceholderText = hint ?? Words.Chat.Ask;
         Appear();
         Activate();
@@ -61,6 +62,7 @@ sealed partial class AskPanel : Window
     public void ShowRunning(string chat)
     {
         following = chat;
+        Follow();
         ShowActivated = false;
         Appear();
         ShowActivated = true;
@@ -228,13 +230,13 @@ sealed partial class AskPanel : Window
             written = "";
             toolCalls = 0;
             answer.IsVisible = false;
-            Breathe(true);
+            Glow();
             clock.Start();
         }
         else if (since is { } started)
         {
             since = null;
-            Breathe(false);
+            Glow();
             clock.Stop();
             Answer(turn.State == "failed" ? Words.Chat.Failed(GoJson.Say(turn.Error ?? "")) : written);
             meta.Text = ChatView.Clock(DateTime.Now - started);
@@ -262,13 +264,26 @@ sealed partial class AskPanel : Window
         }
     }
 
-    // With less motion, the glow holds still.
-    void Breathe(bool working)
+    // Follow shows who answers and how talk is: a talk the panel didn't
+    // start is followed too, and the words heard show while talking.
+    void Follow()
     {
-        mark.Opacity = working ? 1 : 0.5;
-        glow.Opacity = working && Motion.Reduced ? 0.5 : 0;
-        glow.Classes.Set("breathing", working && !Motion.Reduced);
+        chooseWhere.IsVisible = node.Status != null || !node.HasModel;
+        var voice = node.Voice;
+        following ??= voice.TalkingIn;
+        heard.Text = voice.Talking ? voice.Shown : null;
+        heard.IsVisible = heard.Text != null;
+        mic.IsVisible = node.HasModel;
+        mic.Classes.Set("accent", voice.Talking);
+        var talk = voice.Talking ? Words.Voice.StopTalking : Words.Voice.Talk;
+        AutomationProperties.SetName(mic, talk);
+        ToolTip.SetTip(mic, talk);
+        Glow();
     }
+
+    void Glow() => orb.Show(since != null ? Glowing.Working : node.Voice.Talking ? Glowing.Hearing : Glowing.Idle);
+
+    void OnMic(object? sender, RoutedEventArgs e) => node.Voice.Talk(!node.Voice.Talking, currentChat() ?? following);
 
     void OnStop(object? sender, RoutedEventArgs e) => Stop();
 

@@ -377,7 +377,7 @@ sealed partial class ChatView : UserControl
         statusLine.IsVisible = status != null && !empty.IsVisible;
         runModelLine.IsVisible = run != null && !empty.IsVisible;
         var voice = node.Voice;
-        heardLine.Text = voice.Line ?? (voice.Heard.Length > 0 ? voice.Heard : voice.Talking ? Words.Voice.Listening : null);
+        heardLine.Text = voice.Shown;
         heardLine.IsVisible = heardLine.Text != null;
         var talk = voice.Talking ? Words.Voice.StopTalking : Words.Voice.Talk;
         AutomationProperties.SetName(mic, talk);

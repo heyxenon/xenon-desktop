@@ -1,0 +1,97 @@
+<!-- Teaching xenon the person's voice: what it takes, then each take, then
+     done. Go listens for each take by itself. -->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Xenon"
+        xmlns:design="clr-namespace:Xenon.Design"
+        x:Class="Xenon.TeachWindow"
+        Title="{x:Static design:Words+Voice.Teach}"
+        Width="520" Height="600" CanResize="False" WindowStartupLocation="CenterOwner">
+  <Window.Styles>
+    <Style Selector="Button.wide">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="MinHeight" Value="40" />
+    </Style>
+    <Style Selector="TextBlock">
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <!-- A take: taken, now, or still to come. -->
+    <Style Selector="Border.take">
+      <Setter Property="Width" Value="14" />
+      <Setter Property="Height" Value="4" />
+      <Setter Property="CornerRadius" Value="2" />
+      <Setter Property="Background" Value="{DynamicResource Rule}" />
+    </Style>
+    <Style Selector="Border.take.taken">
+      <Setter Property="Background" Value="{DynamicResource Ink}" />
+    </Style>
+    <Style Selector="Border.take.now">
+      <Setter Property="Background" Value="{DynamicResource Hear}" />
+    </Style>
+    <!-- A take kept, and teaching done. -->
+    <Style Selector="Border.tick">
+      <Setter Property="Width" Value="128" />
+      <Setter Property="Height" Value="128" />
+      <Setter Property="CornerRadius" Value="{StaticResource RadiusRound}" />
+      <Setter Property="Background" Value="{DynamicResource Ok}" />
+    </Style>
+    <Style Selector="Border.tick PathIcon">
+      <Setter Property="Width" Value="56" />
+      <Setter Property="Height" Value="56" />
+      <Setter Property="Foreground" Value="{DynamicResource Canvas}" />
+    </Style>
+    <!-- "Hey xenon" big in the middle; a sentence to read, left as text is read. -->
+    <Style Selector="TextBlock#say">
+      <Setter Property="FontSize" Value="{StaticResource TextSizeSay}" />
+      <Setter Property="TextAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock#say.reading">
+      <Setter Property="FontSize" Value="{StaticResource TextSizeDisplay}" />
+      <Setter Property="TextAlignment" Value="Left" />
+    </Style>
+  </Window.Styles>
+
+  <Panel Margin="32,0,32,24">
+    <StackPanel x:Name="intro" Spacing="16" VerticalAlignment="Center">
+      <local:Mark Width="64" Height="64" HorizontalAlignment="Center" />
+      <TextBlock Classes="title" TextAlignment="Center" Text="{x:Static design:Words+Voice.Teach}" />
+      <TextBlock TextAlignment="Center" Text="{x:Static design:Words+Voice.TeachSay}" />
+      <TextBlock Classes="quiet" TextAlignment="Center" Text="{x:Static design:Words+Voice.TeachQuiet}" />
+      <Button x:Name="start" Classes="accent wide" IsDefault="True" Content="{x:Static design:Words+Common.Start}" Click="OnStart" />
+      <TextBlock Classes="caption" TextAlignment="Center" Text="{x:Static design:Words+Voice.TeachPrivate}" />
+    </StackPanel>
+
+    <Grid x:Name="taking" RowDefinitions="Auto,*,Auto,*,Auto" IsVisible="False">
+      <Panel Height="56">
+        <StackPanel Orientation="Horizontal" Spacing="14" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    AutomationProperties.AccessibilityView="Raw">
+          <StackPanel x:Name="phrases" Orientation="Horizontal" Spacing="4" />
+          <StackPanel x:Name="sentences" Orientation="Horizontal" Spacing="4" />
+        </StackPanel>
+        <TextBlock x:Name="count" Classes="quiet" HorizontalAlignment="Right" VerticalAlignment="Center" />
+      </Panel>
+      <StackPanel Grid.Row="2" Spacing="12">
+        <TextBlock x:Name="label" Classes="quiet" Text="{x:Static design:Words+Voice.TeachRead}" />
+        <TextBlock x:Name="say" />
+        <Panel Width="128" Height="128" HorizontalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
+          <local:Orb x:Name="orb" Width="56" Height="56" />
+          <Border x:Name="tick" Classes="tick" IsVisible="False">
+            <PathIcon Data="{StaticResource IconCheck}" />
+          </Border>
+        </Panel>
+        <TextBlock x:Name="status" Classes="quiet" TextAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+      </StackPanel>
+      <Button x:Name="again" Grid.Row="4" Classes="accent wide" IsVisible="False" Content="{x:Static design:Words+Common.TryAgain}" Click="OnStart" />
+    </Grid>
+
+    <StackPanel x:Name="done" Spacing="16" VerticalAlignment="Center" IsVisible="False">
+      <Border Classes="tick" HorizontalAlignment="Center">
+        <PathIcon Data="{StaticResource IconCheck}" />
+      </Border>
+      <TextBlock Classes="title" TextAlignment="Center" Text="{x:Static design:Words+Voice.Taught}" AutomationProperties.LiveSetting="Polite" />
+      <TextBlock x:Name="tryIt" TextAlignment="Center" Text="{x:Static design:Words+Voice.TryIt}" />
+      <Button x:Name="finish" Classes="accent wide" IsDefault="True" Content="{x:Static design:Words+Common.Done}" Click="OnDone" />
+    </StackPanel>
+  </Panel>
+</Window>

@@ -8,12 +8,18 @@ namespace Xenon;
 // comes with each change.
 sealed class Voice(Action changed)
 {
+    // Teaching takes "Hey xenon" this many times, then this many sentences
+    // read out, as the word teach_say says.
+    public const int Phrases = 3, Sentences = 2;
+
     static readonly string wakeFile = Path.Combine(Node.Home, "wake");
     static readonly string anyoneFile = Path.Combine(Node.Home, "anyone");
     static readonly string naturalFile = Path.Combine(Node.Home, "natural");
+    static readonly string knownFile = Path.Combine(Node.Home, "voice-taught");
 
     Bind? xenon;
     string? chat; // the chat on screen, which talking and a wake talk in
+    bool wakeWhenTaught; // the wake word waits for teaching to end
 
     public bool Wake { get; private set; } = File.Exists(wakeFile);
     public bool OnlyMine { get; private set; } = !File.Exists(anyoneFile);
@@ -21,24 +27,44 @@ sealed class Voice(Action changed)
     public bool Talking { get; private set; }
     public bool Teaching { get; private set; }
 
+    // Known says xenon was taught the person's voice.
+    public bool Known { get; private set; } = File.Exists(knownFile);
+
+    // Ready says hearing is ready; Failed, that it couldn't get ready.
+    public bool Ready { get; private set; }
+    public bool Failed { get; private set; }
+
+    // TalkingIn is the chat talk is on in.
+    public string? TalkingIn { get; private set; }
+
     // Heard is what the person is saying, as Go hears it.
     public string Heard { get; private set; } = "";
 
     // Line is how hearing gets ready, or why xenon can't hear.
     public string? Line { get; private set; }
 
-    // Taught is how teaching xenon the person's voice goes.
-    public string? Taught { get; private set; }
+    // Takes is how many takes teaching kept; Read, the sentence to read out
+    // next, once the phrases are taught.
+    public int Takes { get; private set; }
+    public string? Read { get; private set; }
+
+    // Shown is the line under a chat: how hearing is, the words heard, or
+    // that xenon listens.
+    public string? Shown => Line ?? (Heard.Length > 0 ? Heard : Talking ? Words.Voice.Listening : null);
 
     // Woke comes with the chat a wake talks in.
     public event Action<string>? Woke;
+
+    // TeachAsked comes when the wake word waits for the person's voice.
+    public event Action? TeachAsked;
 
     // Joined takes a new Go, which isn't talking yet, and tells it the wake
     // word as the person left it.
     public void Joined(Bind joined)
     {
         xenon = joined;
-        Talked(false);
+        Ready = Failed = false;
+        Talked(false, null);
         TellHearing();
     }
 
@@ -94,22 +120,34 @@ sealed class Voice(Action changed)
         }
     }
 
-    public async void Talk(bool on)
+    // Talk turns talk on or off, in the chat on screen unless inChat says.
+    public async void Talk(bool on, string? inChat = null)
     {
-        if (await Call("talk", new { chat = chat ?? "", on }) == null)
+        if (await Call("talk", new { chat = inChat ?? chat ?? "", on }) == null)
         {
-            Talked(on);
+            Talked(on, on ? inChat ?? chat : null);
         }
     }
 
-    // Teach starts teaching xenon the person's voice over, or stops, then
-    // saying after.
-    public async void Teach(bool on, string? after = null)
+    // Teach starts teaching xenon the person's voice over, which forgets the
+    // voice taught before, or stops.
+    public async void Teach(bool on)
     {
+        wakeWhenTaught &= on;
+        if (!on && !Teaching)
+        {
+            return;
+        }
+        if (on)
+        {
+            Takes = 0;
+            Read = null;
+            Known = false;
+            Remember(knownFile, false);
+        }
         if (await Call("teach", new { on }) == null)
         {
             Teaching = on;
-            Taught = on ? Words.Voice.TeachSay : after;
             changed();
         }
     }
@@ -119,7 +157,11 @@ sealed class Voice(Action changed)
         switch (topic)
         {
             case "hearing":
-                Line = body.GetProperty("state").GetString() switch
+                var state = body.GetProperty("state").GetString();
+                // Failing once ready is about speaking, or hearing that stopped.
+                Ready = state == "ready" || (Ready && state == "failed");
+                Failed = state == "failed" && !Ready;
+                Line = state switch
                 {
                     "getting_ready" => Words.Voice.GettingReady(body.GetProperty("percent").GetInt32().ToString()),
                     "failed" => GoJson.Say(body.GetProperty("why")),
@@ -129,6 +171,9 @@ sealed class Voice(Action changed)
             case "heard":
                 Heard = body.GetProperty("words").GetString() ?? "";
                 break;
+            case "not_owner" when Talking:
+                Heard = Words.Voice.NotYou; // in place of the turn that was dropped
+                break;
             case "woke":
             case "talk":
                 var on = topic == "woke" || body.GetProperty("on").GetBoolean();
@@ -136,49 +181,54 @@ sealed class Voice(Action changed)
                 {
                     Line = GoJson.Say(why.GetString() ?? ""); // the turn heard didn't go
                 }
-                Talked(on);
-                if (topic == "woke" && body.TryGetProperty("chat", out var woke) && woke.GetString() is { Length: > 0 } wokeIn)
+                var talkChat = body.TryGetProperty("chat", out var named) ? named.GetString() : null;
+                Talked(on, on ? talkChat : null);
+                if (topic == "woke" && talkChat is { Length: > 0 })
                 {
-                    Woke?.Invoke(wokeIn);
+                    Woke?.Invoke(talkChat);
                 }
                 return;
             case "taught":
-                var takes = body.GetProperty("takes").GetInt32();
-                var of = body.GetProperty("of").GetInt32();
-                if (body.TryGetProperty("why", out var notKept))
+                Takes = body.GetProperty("takes").GetInt32();
+                Read = body.TryGetProperty("read", out var read) ? GoJson.Say(read) : null;
+                Line = body.TryGetProperty("why", out var notKept) ? GoJson.Say(notKept) : null;
+                if (Takes >= body.GetProperty("of").GetInt32())
                 {
-                    Line = GoJson.Say(notKept); // the take wasn't kept
+                    Taught();
                 }
-                if (takes >= of)
-                {
-                    Teach(false, Words.Voice.Taught);
-                    if (Wake)
-                    {
-                        TellHearing(); // the wake word waited for the person's voice
-                    }
-                    return;
-                }
-                Taught = body.TryGetProperty("read", out var read)
-                    ? Words.Voice.TeachRead + "\n" + GoJson.Say(read)
-                    : Words.Voice.TeachAgain(takes.ToString(), of.ToString());
                 break;
         }
         changed();
     }
 
-    void Talked(bool on)
+    // Taught ends teaching, and tells Go the wake word again, which waited
+    // for the person's voice.
+    void Taught()
+    {
+        Known = true;
+        Remember(knownFile, true);
+        var wake = Wake || wakeWhenTaught;
+        Teach(false);
+        if (wake)
+        {
+            SetWake(true);
+        }
+    }
+
+    void Talked(bool on, string? inChat)
     {
         Talking = on;
+        TalkingIn = inChat;
         Heard = "";
         changed();
     }
 
     // TellHearing tells Go whether the wake word is on, the chat it talks
     // in, whether anyone's voice is answered, and whether xenon speaks in
-    // the natural voice; Go opens this computer's
-    // mic itself, so it knows the mic doesn't cancel echo. With only the
-    // person's voice answered, Go waits to wake until it knows their voice,
-    // so the wake switch teaches it first.
+    // the natural voice; Go opens this computer's mic itself, so it knows
+    // the mic doesn't cancel echo. With only the person's voice answered, Go
+    // waits to wake until it knows their voice: the wake word goes off until
+    // teaching ends, and TeachAsked asks for it.
     async void TellHearing()
     {
         if (xenon == null)
@@ -188,10 +238,12 @@ sealed class Voice(Action changed)
         var why = await Call("hearing", new { wake = Wake, chat = chat ?? "", anyone = !OnlyMine, natural = Natural }, quietly: true);
         if (why?.Contains("voice.teach_first") == true)
         {
-            if (!Teaching)
-            {
-                Teach(true);
-            }
+            Wake = Known = false;
+            Remember(wakeFile, false);
+            Remember(knownFile, false);
+            wakeWhenTaught = true;
+            changed();
+            TeachAsked?.Invoke();
         }
         else if (why != null)
         {

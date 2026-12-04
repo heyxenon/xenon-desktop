@@ -25,7 +25,12 @@ sealed partial class ModelPage : UserControl
         ShowTab();
         Show();
         node.Changed += Show;
-        DetachedFromVisualTree += (_, _) => node.Changed -= Show;
+        node.Voice.TeachAsked += Teach;
+        DetachedFromVisualTree += (_, _) =>
+        {
+            node.Changed -= Show;
+            node.Voice.TeachAsked -= Teach;
+        };
         _ = node.ListProviders(); // for the models' names
         _ = node.ListSources();
     }
@@ -49,11 +54,19 @@ sealed partial class ModelPage : UserControl
             sources.Children.Add(new TextBlock { Classes = { "quiet" }, Margin = new Thickness(10, 12), Text = Words.Model.NoneYet });
         }
         next.IsEnabled = node.HasModel;
-        wake.IsChecked = node.Voice.Wake;
-        onlyMine.IsChecked = node.Voice.OnlyMine;
-        teach.IsChecked = node.Voice.Teaching;
-        natural.IsChecked = node.Voice.Natural;
-        voiceLine.Text = node.Voice.Line ?? node.Voice.Taught;
+        ShowVoice(node.Voice);
+    }
+
+    void ShowVoice(Voice voice)
+    {
+        wake.IsChecked = voice.Wake;
+        wakeLine.Text = voice.Wake ? Words.Voice.ListeningForWake : voice.OnlyMine && !voice.Known ? Words.Voice.TeachFirst : null;
+        wakeLine.IsVisible = wakeLine.Text != null;
+        onlyMine.IsChecked = voice.OnlyMine;
+        teaching.IsVisible = voice.OnlyMine;
+        teach.Content = voice.Known ? Words.Voice.TeachRedo : Words.Voice.Teach;
+        natural.IsChecked = voice.Natural;
+        voiceLine.Text = voice.Line;
         voiceLine.IsVisible = voiceLine.Text != null;
     }
 
@@ -61,7 +74,9 @@ sealed partial class ModelPage : UserControl
 
     void OnOnlyMine(object? sender, RoutedEventArgs e) => node.Voice.SetOnlyMine(onlyMine.IsChecked == true);
 
-    void OnTeach(object? sender, RoutedEventArgs e) => node.Voice.Teach(teach.IsChecked == true);
+    void OnTeach(object? sender, RoutedEventArgs e) => Teach();
+
+    void Teach() => TeachWindow.Open(node, TopLevel.GetTopLevel(this) as Window);
 
     void OnNatural(object? sender, RoutedEventArgs e) => node.Voice.SetNatural(natural.IsChecked == true);
 

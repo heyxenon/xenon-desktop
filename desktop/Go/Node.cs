@@ -413,6 +413,7 @@ sealed class Node
             case "woke":
             case "talk":
             case "taught":
+            case "not_owner":
                 Voice.OnEvent(topic, json.RootElement);
                 return;
             case "tool":
