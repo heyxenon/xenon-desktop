@@ -81,8 +81,6 @@ sealed class Node
     // Voice is talking with xenon here; it changes as the rest does.
     public Voice Voice { get; }
 
-    public Node() => Voice = new(() => Changed?.Invoke());
-
     // Providers are Go's "models", read once.
     public Provider[] Providers { get; private set; } = [];
 
@@ -117,6 +115,7 @@ sealed class Node
     // The watches for plugins' events run for the app's life and tell whichever Bind is in use.
     public Node()
     {
+        Voice = new(() => Changed?.Invoke());
         Heard.Start(Tell);
         _ = Task.Run(TellGo);
     }
