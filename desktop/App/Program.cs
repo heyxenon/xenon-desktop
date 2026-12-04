@@ -45,6 +45,8 @@ sealed partial class App : Application
             screens.Opened += screen => new WatchWindow(screen, node).Show();
             // "Hey xenon" opens the quick-ask panel on the chat it talks in.
             node.Voice.Woke += chat => Panel().ShowRunning(chat);
+            // Wake or talk that waits for the person's voice opens teaching.
+            node.Voice.TeachAsked += () => TeachWindow.Open(node, window);
             // The tray icon and the node's events keep the Tray alive.
             new Tray(node, screens, Open, () => Ask(), NewChat, () => desktop.Shutdown());
             _ = Instance.Listen(Take);
