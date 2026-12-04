@@ -96,10 +96,12 @@ sealed class Voice(Action changed)
 
     public async void Talk(bool on)
     {
-        if (await Call("talk", new { chat = chat ?? "", on }) == null)
+        var why = await Call("talk", new { chat = chat ?? "", on }, quietly: true);
+        if (why == null)
         {
             Talked(on);
         }
+        TeachFirst(why);
     }
 
     // Teach starts teaching xenon the person's voice over, or stops, then
@@ -176,16 +178,21 @@ sealed class Voice(Action changed)
     // TellHearing tells Go whether the wake word is on, the chat it talks
     // in, whether anyone's voice is answered, and whether xenon speaks in
     // the natural voice; Go opens this computer's
-    // mic itself, so it knows the mic doesn't cancel echo. With only the
-    // person's voice answered, Go waits to wake until it knows their voice,
-    // so the wake switch teaches it first.
+    // mic itself, so it knows the mic doesn't cancel echo.
     async void TellHearing()
     {
         if (xenon == null)
         {
             return; // Joined tells it
         }
-        var why = await Call("hearing", new { wake = Wake, chat = chat ?? "", anyone = !OnlyMine, natural = Natural }, quietly: true);
+        TeachFirst(await Call("hearing", new { wake = Wake, chat = chat ?? "", anyone = !OnlyMine, natural = Natural }, quietly: true));
+    }
+
+    // TeachFirst shows why Go refused, if it did; with only the person's
+    // voice answered, Go waits to wake or talk until it knows their voice,
+    // so the wake switch or the mic button teaches it first.
+    void TeachFirst(string? why)
+    {
         if (why?.Contains("voice.teach_first") == true)
         {
             if (!Teaching)
