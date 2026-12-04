@@ -61,6 +61,7 @@ sealed partial class ModelPage : UserControl
         teaching.IsVisible = voice.OnlyMine;
         teach.Content = voice.Known ? Words.Voice.TeachRedo : Words.Voice.Teach;
         natural.IsChecked = voice.Natural;
+        naturalAbout.Text = voice.NoNatural ?? Words.Voice.NaturalAbout;
         voiceLine.Text = voice.Line;
         voiceLine.IsVisible = voiceLine.Text != null;
     }

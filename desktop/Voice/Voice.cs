@@ -15,7 +15,6 @@ sealed class Voice(Action changed)
     static readonly string wakeFile = Path.Combine(Node.Home, "wake");
     static readonly string anyoneFile = Path.Combine(Node.Home, "anyone");
     static readonly string naturalFile = Path.Combine(Node.Home, "natural");
-    static readonly string knownFile = Path.Combine(Node.Home, "voice-taught");
 
     Bind? xenon;
     string? chat; // the chat on screen, which talking and a wake talk in
@@ -27,8 +26,11 @@ sealed class Voice(Action changed)
     public bool Talking { get; private set; }
     public bool Teaching { get; private set; }
 
-    // Known says xenon was taught the person's voice.
-    public bool Known { get; private set; } = File.Exists(knownFile);
+    // Speaking is on while the person hears xenon, or will, as Go says.
+    public bool Speaking { get; private set; }
+
+    // Known says xenon knows the person's voice, as Go says.
+    public bool Known { get; private set; }
 
     // Ready says hearing is ready; Failed, that it couldn't get ready.
     public bool Ready { get; private set; }
@@ -43,14 +45,17 @@ sealed class Voice(Action changed)
     // Line is how hearing gets ready, or why xenon can't hear.
     public string? Line { get; private set; }
 
+    // NoNatural is why the natural voice doesn't speak.
+    public string? NoNatural { get; private set; }
+
     // Takes is how many takes teaching kept; Read, the sentence to read out
     // next, once the phrases are taught.
     public int Takes { get; private set; }
     public string? Read { get; private set; }
 
-    // Shown is the line under a chat: how hearing is, the words heard, or
-    // that xenon listens.
-    public string? Shown => Line ?? (Heard.Length > 0 ? Heard : Talking ? Words.Voice.Listening : null);
+    // Shown is the line under a chat: how hearing is, the words heard, that
+    // the person can cut in, or that xenon listens.
+    public string? Shown => Line ?? (Heard.Length > 0 ? Heard : !Talking ? null : Speaking ? Words.Voice.CutIn : Words.Voice.Listening);
 
     // Woke comes with the chat a wake talks in.
     public event Action<string>? Woke;
@@ -102,6 +107,7 @@ sealed class Voice(Action changed)
     public void SetNatural(bool on)
     {
         Natural = on;
+        NoNatural = null;
         Remember(naturalFile, on);
         changed();
         TellHearing();
@@ -144,8 +150,7 @@ sealed class Voice(Action changed)
         {
             Takes = 0;
             Read = null;
-            Known = false;
-            Remember(knownFile, false);
+            Known = false; // until Go says so again
         }
         if (await Call("teach", new { on }) == null)
         {
@@ -158,6 +163,9 @@ sealed class Voice(Action changed)
     {
         switch (topic)
         {
+            case "hearing" when body.TryGetProperty("why", out var failed) && failed.GetRawText().Contains("voice.no_natural"):
+                NoNatural = GoJson.Say(failed);
+                break;
             case "hearing":
                 var state = body.GetProperty("state").GetString();
                 // Failing once ready is about speaking, or hearing that stopped.
@@ -190,27 +198,36 @@ sealed class Voice(Action changed)
                     Woke?.Invoke(talkChat);
                 }
                 return;
+            case "speaking":
+                Speaking = body.GetProperty("on").GetBoolean();
+                break;
+            case "owner":
+                Known = body.GetProperty("taught").GetBoolean();
+                if (Teaching)
+                {
+                    Takes = body.GetProperty("takes").GetInt32();
+                    if (Known)
+                    {
+                        Taught();
+                    }
+                }
+                break;
             case "taught":
-                Takes = body.GetProperty("takes").GetInt32();
                 Read = body.TryGetProperty("read", out var read) ? GoJson.Say(read) : null;
                 Line = body.TryGetProperty("why", out var notKept) ? GoJson.Say(notKept) : null;
-                if (Takes >= body.GetProperty("of").GetInt32())
-                {
-                    Taught();
-                }
                 break;
         }
         changed();
     }
 
-    // Taught ends teaching, and tells Go the wake word again, which waited
-    // for the person's voice.
+    // Taught ends teaching, at once so the hearing told next doesn't end it
+    // again, and tells Go the wake word again, which waited for the person's
+    // voice.
     void Taught()
     {
-        Known = true;
-        Remember(knownFile, true);
         var wake = Wake || wakeWhenTaught;
         Teach(false);
+        Teaching = false;
         if (wake)
         {
             SetWake(true);
@@ -246,9 +263,8 @@ sealed class Voice(Action changed)
         if (why?.Contains("voice.teach_first") == true)
         {
             wakeWhenTaught |= Wake;
-            Wake = Known = false;
+            Wake = false;
             Remember(wakeFile, false);
-            Remember(knownFile, false);
             changed();
             TeachAsked?.Invoke();
         }
