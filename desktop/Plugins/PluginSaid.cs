@@ -45,7 +45,7 @@ static class PluginSaid
     // Summary is the one line under a plugin's name: why it isn't running, or what sets it off.
     public static string Summary(Plugin plugin, bool paused) =>
         paused ? Words.Plugins.Paused
-        : plugin.Problem != null ? Words.Plugins.SummaryFailed(When(plugin.Ran))
+        : plugin.Problem != null ? (plugin.Ran is { } ran ? Words.Plugins.SummaryFailed(When(ran)) : Words.Plugins.SummaryCouldntRun)
         : string.Join(" · ", plugin.When.Select(Trigger));
 
     public static string When(DateTimeOffset? at) => at?.ToLocalTime().ToString("g") ?? "";

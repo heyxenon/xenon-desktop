@@ -3,27 +3,31 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using System.Text.Json;
 
 namespace Xenon;
 
-// draftChat opens a new chat with text for the person to send, and seeChats shows the chats.
+// draftChat opens a new chat with text for the person to send; chatOf finds the chat with a title, and seeChat opens it.
 sealed partial class PluginsPage : UserControl
 {
     readonly Node node;
     readonly Action<string> draftChat;
-    readonly Action seeChats;
+    readonly Func<string, string?> chatOf;
+    readonly Action<string> seeChat;
     readonly Control list;
 
     // The latest listing, and the plugin opened from it, as its device and name.
     Everywhere? latest;
     (string Device, string Name)? opened;
+    string? shown; // what the open page was built from, so it is only built again when that changes
 
-    public PluginsPage(Node node, Action<string> draftChat, Action seeChats)
+    public PluginsPage(Node node, Action<string> draftChat, Func<string, string?> chatOf, Action<string> seeChat)
     {
         InitializeComponent();
         this.node = node;
         this.draftChat = draftChat;
-        this.seeChats = seeChats;
+        this.chatOf = chatOf;
+        this.seeChat = seeChat;
         list = (Control)Content!;
         Load();
         node.PluginsChanged += Load;
@@ -77,7 +81,14 @@ sealed partial class PluginsPage : UserControl
             return;
         }
         var target = at == everywhere.Devices[0] ? null : at.Device;
-        Content = new PluginDetail(plugin, target, everywhere.Paused, Label(at.Device), node, Close, Try, draftChat, seeChats);
+        var chat = target == null && plugin.Prompt != null ? chatOf(plugin.Title) : null;
+        var built = JsonSerializer.Serialize((plugin, everywhere.Paused, chat));
+        if (Content is PluginDetail && built == shown)
+        {
+            return;
+        }
+        shown = built;
+        Content = new PluginDetail(plugin, target, everywhere.Paused, node, Close, Try, draftChat, chat == null ? null : () => seeChat(chat));
     }
 
     void Open(string device, string name)
@@ -89,6 +100,7 @@ sealed partial class PluginsPage : UserControl
     void Close()
     {
         opened = null;
+        shown = null;
         Content = list;
     }
 

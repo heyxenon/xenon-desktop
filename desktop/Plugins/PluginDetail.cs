@@ -20,8 +20,8 @@ sealed class PluginDetail : UserControl
     PluginRun[] ran = [];
     int shown = RunsPage;
 
-    public PluginDetail(Plugin plugin, string? target, bool paused, string device, Node node, Action back,
-        Func<string, object, Task<string?>> attempt, Action<string> draftChat, Action seeChats)
+    public PluginDetail(Plugin plugin, string? target, bool paused, Node node, Action back,
+        Func<string, object, Task<string?>> attempt, Action<string> draftChat, Action? seeChats)
     {
         this.plugin = plugin;
         this.target = target;
@@ -29,7 +29,7 @@ sealed class PluginDetail : UserControl
         this.attempt = attempt;
         var page = new StackPanel { MaxWidth = 640, Margin = new(24), Spacing = 24 };
         page.Children.Add(Back(back));
-        page.Children.Add(Header(paused, device));
+        page.Children.Add(Header(paused));
         if (plugin.Problem != null)
         {
             page.Children.Add(Fix(draftChat));
@@ -37,7 +37,7 @@ sealed class PluginDetail : UserControl
         page.Children.Add(Switch());
         page.Children.Add(Facts());
         page.Children.Add(Runs());
-        if (plugin.Prompt != null)
+        if (seeChats != null)
         {
             page.Children.Add(Button(Words.Plugins.SeeChats, seeChats));
         }
@@ -63,16 +63,21 @@ sealed class PluginDetail : UserControl
         return button;
     }
 
-    // Its glyph, name and what it does, and whether Pause all holds it or it is on another device.
-    Control Header(bool paused, string device)
+    // Its glyph, name and what it does, with the line a row says under its name.
+    Control Header(bool paused)
     {
         var badge = new Border { Classes = { "badge" }, Child = new PathIcon { Data = PluginSaid.Glyph(plugin) } };
         badge.Classes.Set("online", plugin.On && !paused);
         badge.Classes.Set("fail", plugin.Problem != null);
-        var where = new[] { paused ? Words.Plugins.Paused : "", target == null ? "" : Words.Plugins.OnDevice(device) }.Where(part => part != "");
+        var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        title.Children.Add(new TextBlock { Text = plugin.Title, Classes = { "title" }, TextWrapping = TextWrapping.Wrap });
+        if (plugin.Prompt != null)
+        {
+            title.Children.Add(new Border { Classes = { "tag" }, Child = new TextBlock { Text = Words.Plugins.Thinks, Classes = { "caption" } } });
+        }
         var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(new TextBlock { Text = plugin.Title, Classes = { "title" }, TextWrapping = TextWrapping.Wrap });
-        text.Children.Add(Caption(string.Join(" · ", where.Append(plugin.Prompt != null ? Words.Plugins.Thinks : Words.Plugins.RunsCode))));
+        text.Children.Add(title);
+        text.Children.Add(Caption(PluginSaid.Summary(plugin, paused)));
         text.Children.Add(new TextBlock { Text = plugin.About, TextWrapping = TextWrapping.Wrap });
         var header = new Grid { ColumnDefinitions = new("Auto,*"), ColumnSpacing = 12, Children = { badge, text } };
         Grid.SetColumn(text, 1);
@@ -102,7 +107,10 @@ sealed class PluginDetail : UserControl
     Control Facts()
     {
         var facts = new StackPanel { Spacing = 4 };
-        facts.Children.Add(Caption(plugin.Ran is { } last ? Words.Plugins.Ran(PluginSaid.When(last)) : Words.Plugins.NeverRan));
+        if (plugin.Ran is { } last)
+        {
+            facts.Children.Add(Caption(Words.Plugins.Ran(PluginSaid.When(last))));
+        }
         if (plugin.Next is { } next)
         {
             facts.Children.Add(Caption(Words.Plugins.Next(PluginSaid.When(next))));

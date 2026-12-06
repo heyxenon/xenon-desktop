@@ -195,7 +195,7 @@ sealed partial class MainWindow : Window
 
     void OnPermissions(object? sender, RoutedEventArgs e) => ShowPage(new PermissionsPage(node, screens));
 
-    void OnPlugins(object? sender, RoutedEventArgs e) => ShowPage(new PluginsPage(node, NewChat, ShowChat));
+    void OnPlugins(object? sender, RoutedEventArgs e) => ShowPage(new PluginsPage(node, NewChat, title => chatList.IdOf(title), OpenChat));
 
     void OnGeneral(object? sender, RoutedEventArgs e) => ShowPage(new GeneralPage(update));
 

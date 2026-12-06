@@ -42,6 +42,8 @@ sealed partial class ChatList : UserControl
         }
     }
 
+    public string? IdOf(string title) => chats.FirstOrDefault(chat => chat.Title == title)?.Id;
+
     public void List(Chat[] listed)
     {
         var openId = open()?.Id;
