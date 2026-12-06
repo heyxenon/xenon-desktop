@@ -14,6 +14,8 @@ sealed partial class KeyForm : UserControl
         InitializeComponent();
         this.node = node;
         this.picked = picked;
+        entry.Edited += () => entry.CanSave = Ready();
+        entry.Saved += OnSave;
         _ = List();
     }
 
@@ -35,31 +37,30 @@ sealed partial class KeyForm : UserControl
         keyFields.IsVisible = ChosenProvider != null;
         modelBox.ItemsSource = ChosenProvider?.Models.Select(model => model.Name).ToArray();
         modelBox.SelectedIndex = 0;
-        keyBox.PlaceholderText = KeySaved ? Words.Model.KeyEmptyKeeps : Words.Model.KeyPaste;
-        save.IsEnabled = Ready();
+        entry.Placeholder = KeySaved ? Words.Model.KeyEmptyKeeps : Words.Model.KeyPaste;
+        entry.CanSave = Ready();
     }
 
-    void OnModelOrKeyChanged(object? sender, RoutedEventArgs e) => save.IsEnabled = Ready();
+    void OnModelChanged(object? sender, SelectionChangedEventArgs e) => entry.CanSave = Ready();
 
-    bool Ready() => ChosenProvider != null && modelBox.SelectedIndex >= 0 && (KeySaved || !string.IsNullOrWhiteSpace(keyBox.Text));
+    bool Ready() => ChosenProvider != null && modelBox.SelectedIndex >= 0 && (KeySaved || entry.Typed != null);
 
-    async void OnSave(object? sender, RoutedEventArgs e)
+    async void OnSave()
     {
         var provider = ChosenProvider!;
-        var typed = keyBox.Text?.Trim();
-        save.IsEnabled = false;
+        entry.CanSave = false;
         refused.IsVisible = false;
         try
         {
-            await node.UseModel(new Choice(provider.Id, provider.Models[modelBox.SelectedIndex].Id, string.IsNullOrEmpty(typed) ? null : typed));
+            await node.UseModel(new Choice(provider.Id, provider.Models[modelBox.SelectedIndex].Id, entry.Typed));
         }
         catch (InvalidOperationException failure)
         {
             Refuse(failure.Message);
-            save.IsEnabled = Ready();
+            entry.CanSave = Ready();
             return;
         }
-        keyBox.Text = "";
+        entry.Clear();
         picked();
     }
 

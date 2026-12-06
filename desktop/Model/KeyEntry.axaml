@@ -1,0 +1,11 @@
+<!-- The field for an API key, and Save. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:design="clr-namespace:Xenon.Design"
+             x:Class="Xenon.KeyEntry">
+  <StackPanel Spacing="12">
+    <TextBox x:Name="keyBox" PasswordChar="•" AutomationProperties.Name="{x:Static design:Words+Model.Key}" TextChanged="OnTextChanged" />
+    <Button x:Name="save" Classes="accent" HorizontalAlignment="Right" IsEnabled="False"
+            Content="{x:Static design:Words+Common.Save}" Click="OnSave" />
+  </StackPanel>
+</UserControl>

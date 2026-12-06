@@ -55,7 +55,7 @@ sealed partial class ModelPage : UserControl
         var row = new ChoiceRow(Title(source), Detail(source), Mark(source), failed: source.Failed).Lead(source.Kind switch
         {
             "account" => "IconPerson",
-            "cloud" => "IconKey",
+            "cloud" or "endpoint" => "IconKey",
             _ => "IconChip",
         });
         row.Click += (_, _) => Use(source);
@@ -115,6 +115,7 @@ sealed partial class ModelPage : UserControl
             "local" => node.WithSize(source.Model, Words.Model.OnThisComputer),
             "account" when source.Model != "" => Words.Model.AccountOf(source.Name),
             "account" => source.Email,
+            "endpoint" => Words.Model.EndpointOf(source.Name),
             _ when source.Model != "" => Words.Model.KeyOf(source.Name),
             _ => Words.Model.Key,
         };
