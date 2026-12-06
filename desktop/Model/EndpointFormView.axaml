@@ -7,6 +7,7 @@
   <Border Classes="card">
     <StackPanel Spacing="12">
       <ComboBox x:Name="presetBox" AutomationProperties.Name="{x:Static design:Words+Model.EndpointPreset}" SelectionChanged="OnPresetChanged" />
+      <TextBox x:Name="nameBox" Watermark="{x:Static design:Words+Model.EndpointName}" AutomationProperties.Name="{x:Static design:Words+Model.EndpointName}" TextChanged="OnNameChanged" />
       <TextBox x:Name="urlBox" Watermark="http://localhost:11434/v1" AutomationProperties.Name="{x:Static design:Words+Model.EndpointUrlLabel}" TextChanged="OnServerChanged" />
       <ComboBox x:Name="protocolBox" AutomationProperties.Name="{x:Static design:Words+Model.EndpointProtocolLabel}" SelectionChanged="OnServerChanged">
         <ComboBoxItem>OpenAI</ComboBoxItem>

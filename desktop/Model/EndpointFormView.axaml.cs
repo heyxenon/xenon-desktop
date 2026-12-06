@@ -35,19 +35,22 @@ sealed partial class EndpointFormView : UserControl
     string Model => (listedBox.IsVisible ? listedBox.SelectedItem as string : modelBox.Text)?.Trim() ?? "";
 
     // Go keeps the key of each server listed, so an empty field keeps it.
-    bool KeySaved => Preset is { } preset && node.Sources.Any(source => source.Kind == "endpoint" && source.Name == preset.Name);
+    bool KeySaved => nameBox.Text?.Trim() is { Length: > 0 } name && node.Sources.Any(source => source.Kind == "endpoint" && source.Name == name);
 
-    EndpointForm Form() => new(Preset?.Name ?? "", urlBox.Text?.Trim() ?? "", Protocol, Model, entry.Typed);
+    EndpointForm Form() => new(nameBox.Text?.Trim() ?? "", urlBox.Text?.Trim() ?? "", Protocol, Model, entry.Typed);
 
     void OnPresetChanged(object? sender, SelectionChangedEventArgs e)
     {
+        nameBox.Text = Preset?.Name ?? "";
         if (Preset is { } preset)
         {
             urlBox.Text = preset.Url;
             protocolBox.SelectedIndex = preset.Protocol == "anthropic" ? 1 : 0;
         }
-        entry.Placeholder = KeySaved ? Words.Model.KeyEmptyKeeps : Words.Model.EndpointKeyOptional;
     }
+
+    void OnNameChanged(object? sender, TextChangedEventArgs e) =>
+        entry.Placeholder = KeySaved ? Words.Model.KeyEmptyKeeps : Words.Model.EndpointKeyOptional;
 
     // A different server lists different models.
     void OnServerChanged(object? sender, RoutedEventArgs e)
@@ -65,6 +68,7 @@ sealed partial class EndpointFormView : UserControl
             var listed = await node.EndpointModels(Form());
             if (listed.Length == 0)
             {
+                Refuse(Words.Model.EndpointNoList);
                 return;
             }
             listedBox.ItemsSource = listed;
