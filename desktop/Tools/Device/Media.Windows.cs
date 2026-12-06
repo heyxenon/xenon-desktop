@@ -10,14 +10,14 @@ static partial class Media
     {
         var doing = args.GetProperty("do").GetString();
         var sessions = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
-        var session = sessions.GetCurrentSession() ?? throw new InvalidOperationException(silent);
+        var session = sessions.GetCurrentSession() ?? throw new InvalidOperationException(Words.Tools.MediaSilent);
         var done = doing switch
         {
             "play" => await session.TryPlayAsync(),
             "pause" => await session.TryPauseAsync(),
             "next" => await session.TrySkipNextAsync(),
             "previous" => await session.TrySkipPreviousAsync(),
-            _ => throw new ArgumentException(Unknown(doing)),
+            _ => throw new ArgumentException(Words.Tools.MediaUnknown(doing ?? "")),
         };
         if (!done)
         {

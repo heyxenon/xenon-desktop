@@ -72,7 +72,7 @@ sealed partial class DevicesPage : UserControl
         }
         try
         {
-            await Task.Run(() => xenon.Call<JsonElement>("devices.remove", new { device = peer.Name }));
+            await xenon.CallAsync<JsonElement>("devices.remove", new { device = peer.Name });
         }
         catch (InvalidOperationException failure)
         {
@@ -104,10 +104,15 @@ sealed partial class DevicesPage : UserControl
     }
 
     // The only device loses its chats for good, so the question says so.
-    async void OnLeave(object? sender, RoutedEventArgs e)
+    void OnLeave(object? sender, RoutedEventArgs e) => Safe.Run(AskLeave);
+
+    async Task AskLeave()
     {
+        if (TopLevel.GetTopLevel(this) is not Window owner)
+        {
+            return;
+        }
         var alone = node.Peers.Length == 0;
-        var owner = (Window)TopLevel.GetTopLevel(this)!;
         if (await Dialog.Ask(owner, Words.Leave.Ask, alone ? Words.Leave.Alone : Words.Leave.Kept, Words.Common.Leave))
         {
             await Leave(owner, anyway: alone);
@@ -126,7 +131,7 @@ sealed partial class DevicesPage : UserControl
         try
         {
             // Go then says "removed", which starts xenon again to sign in.
-            await Task.Run(() => xenon.Call<JsonElement>("leave", new { anyway }));
+            await xenon.CallAsync<JsonElement>("leave", new { anyway });
             return;
         }
         catch (InvalidOperationException failure)

@@ -31,7 +31,7 @@ sealed partial class PluginsPage : UserControl
         }
         try
         {
-            Show(await Task.Run(() => xenon.Call<Everywhere>("plugins.everywhere", new { })));
+            Show(await xenon.CallAsync<Everywhere>("plugins.everywhere", new { }));
         }
         catch (InvalidOperationException failure)
         {
@@ -175,7 +175,7 @@ sealed partial class PluginsPage : UserControl
         }
         try
         {
-            var ran = await Task.Run(() => xenon.Call<PluginRun[]>("plugin.runs", new { device, name }));
+            var ran = await xenon.CallAsync<PluginRun[]>("plugin.runs", new { device, name });
             if (ran.Length == 0)
             {
                 runs.Children.Add(Caption(Words.Plugins.NeverRan));
@@ -255,7 +255,7 @@ sealed partial class PluginsPage : UserControl
         failed.IsVisible = false;
         try
         {
-            await Task.Run(() => xenon.Call<System.Text.Json.JsonElement>(name, args));
+            await xenon.CallAsync<System.Text.Json.JsonElement>(name, args);
         }
         catch (InvalidOperationException failure)
         {

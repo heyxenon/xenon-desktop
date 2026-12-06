@@ -35,7 +35,7 @@ static partial class Notices
     // Watching starts with the first notice, on the UI thread, so only once.
     static Task? watching;
 
-    public static async void Show(Node node, Notice notice)
+    public static async Task Show(Node node, Notice notice)
     {
         try
         {
@@ -52,7 +52,7 @@ static partial class Notices
             var id = await Server.NotifyAsync(Words.App.Name, 0, "", GoJson.Say(notice.Title), GoJson.Say(notice.Text), [.. actions], hints, -1);
             posted[id] = notice;
         }
-        catch (DBusExceptionBase)
+        catch (Exception)
         {
             watching = null; // a server may come later
         }

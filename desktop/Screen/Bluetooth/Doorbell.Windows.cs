@@ -74,19 +74,26 @@ sealed class Doorbell
     async void OnWrite(GattLocalCharacteristic sender, GattWriteRequestedEventArgs args)
     {
         using var deferral = args.GetDeferral();
-        var request = await args.GetRequestAsync();
-        if (request == null)
+        try
         {
-            return; // Windows refused the device access
+            var request = await args.GetRequestAsync();
+            if (request == null)
+            {
+                return; // Windows refused the device access
+            }
+            var value = Encoding.UTF8.GetString(request.Value.ToArray());
+            if (request.Option == GattWriteOption.WriteWithResponse)
+            {
+                request.Respond();
+            }
+            if (waiting.TryGetValue(value, out var waiter))
+            {
+                waiter.TrySetResult(args.Session.DeviceId.Id);
+            }
         }
-        var value = Encoding.UTF8.GetString(request.Value.ToArray());
-        if (request.Option == GattWriteOption.WriteWithResponse)
+        catch (Exception failure)
         {
-            request.Respond();
-        }
-        if (waiting.TryGetValue(value, out var waiter))
-        {
-            waiter.TrySetResult(args.Session.DeviceId.Id);
+            Console.Error.WriteLine($"doorbell write failed: {failure}");
         }
     }
 }
