@@ -1,5 +1,5 @@
 <!-- The ways to add a model, each opening on its own: signing in to ChatGPT
-     until it's signed in, a cloud service's API key, or a model to download. -->
+     until it's signed in, a cloud service's API key, your own server, or a model to download. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:design="clr-namespace:Xenon.Design"
