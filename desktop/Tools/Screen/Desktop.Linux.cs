@@ -294,7 +294,7 @@ static class Desktop
         var front = await Front();
         if (front == null)
         {
-            throw new InvalidOperationException(Elements.NoWindow);
+            throw new InvalidOperationException(Words.Tools.NoWindow);
         }
         await foreach (var (node, seen) in Walk(front.Value.Window))
         {
@@ -303,7 +303,7 @@ static class Desktop
                 return node;
             }
         }
-        throw new InvalidOperationException(Elements.NoTextField);
+        throw new InvalidOperationException(Words.Tools.NoTextField);
     }
 
     // Insert inserts text at the caret and moves the caret past it.
@@ -346,7 +346,7 @@ static class Desktop
         {
             return await FromStream(() => ScreenStream.Area());
         }
-        return X11.ActiveWindow() ?? throw new InvalidOperationException(Elements.NoWindow);
+        return X11.ActiveWindow() ?? throw new InvalidOperationException(Words.Tools.NoWindow);
     }
 
     // Capture takes a picture of the box.
@@ -405,8 +405,7 @@ static class Desktop
         }
         catch (InvalidOperationException) when (Portal.OnWayland)
         {
-            throw new InvalidOperationException(
-                $"Wayland doesn't let xenon bring “{title}” to the front. Open its app again with open_app, or ask the person to click it.");
+            throw new InvalidOperationException(Words.Tools.WaylandFront(title));
         }
     }
 

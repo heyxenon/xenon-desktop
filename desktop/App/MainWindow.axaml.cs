@@ -87,7 +87,7 @@ sealed partial class MainWindow : Window
         ShowIntro();
     }
 
-    void ShowPermissions() => intro.Content = new PermissionsPage(screens, FinishFirstRun);
+    void ShowPermissions() => intro.Content = new PermissionsPage(node, screens, FinishFirstRun);
 
     // FirstRunFinished is raised when the person reaches the chat for the first time.
     public event Action? FirstRunFinished;
@@ -193,7 +193,7 @@ sealed partial class MainWindow : Window
 
     void OnDevices(object? sender, RoutedEventArgs e) => ShowPage(new DevicesPage(node, screens));
 
-    void OnPermissions(object? sender, RoutedEventArgs e) => ShowPage(new PermissionsPage(screens));
+    void OnPermissions(object? sender, RoutedEventArgs e) => ShowPage(new PermissionsPage(node, screens));
 
     void OnPlugins(object? sender, RoutedEventArgs e) => ShowPage(new PluginsPage(node));
 
