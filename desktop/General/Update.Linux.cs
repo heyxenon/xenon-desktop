@@ -20,18 +20,18 @@ sealed partial class Update
 
     string? file;
 
-    public static bool Can => platform != null;
+    static bool Installed => platform != null;
 
     static string? Platform()
     {
-        var arch = RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "arm64" : "amd64";
+        var arch = RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "arm64" : "x86_64";
         if (appImage != null)
         {
             return $"linux-{arch}-appimage";
         }
         if (AppContext.BaseDirectory == "/usr/lib/xenon/" && File.Exists("/var/lib/dpkg/info/xenon.list"))
         {
-            return $"linux-{arch}-deb";
+            return $"linux-{arch}";
         }
         return null;
     }
@@ -42,7 +42,7 @@ sealed partial class Update
         {
             return null;
         }
-        var ask = new { platform, build = Running.Revision, metered = Metered(), charging = Charging, now };
+        var ask = new { platform, build = Build, metered = Metered(), charging = Charging, now };
         var found = await Task.Run(() => xenon.Call<Found>("update", ask));
         file = found.File;
         return found.Version;

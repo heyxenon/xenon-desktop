@@ -1,3 +1,4 @@
+using System.Reflection;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 
@@ -10,8 +11,12 @@ sealed partial class Update
 {
     readonly Node node;
 
-    // Running is this build's version; its fourth part is the build number.
-    public static readonly Version Running = typeof(Update).Assembly.GetName().Version!;
+    // Running is this build's version, as people see it.
+    public static readonly string Running = typeof(Update).Assembly.GetName().Version!.ToString(3);
+
+    // Build is this build's number, which the update list compares.
+    static readonly long Build = long.TryParse(
+        typeof(Update).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(meta => meta.Key == "Build")?.Value, out var build) ? build : 1;
 
     // Status is the line under Check for updates: checking, up to date, or
     // what went wrong, which Failed marks.
@@ -20,6 +25,13 @@ sealed partial class Update
 
     // Ready is the version downloaded and waiting for a restart.
     public string? Ready { get; private set; }
+
+    // Debug builds stay as built.
+#if DEBUG
+    public static bool Can => false;
+#else
+    public static bool Can => Installed;
+#endif
 
     // Busy is true while a check the person started or an install runs.
     public bool Busy { get; private set; }

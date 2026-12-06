@@ -14,12 +14,16 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationIcon>Assets/app-icon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <!-- Build counts releases, for the Linux update list; set it with -p:Build=7.
-         It rides in the version's fourth part. -->
+    <!-- Build counts releases, for the update list: the release commit's time
+         in minutes, set with -p:Build=. Too big for a version part, so it
+         rides as assembly metadata. -->
     <Version>0.1.0</Version>
     <Build Condition="'$(Build)' == ''">1</Build>
-    <AssemblyVersion>$(Version).$(Build)</AssemblyVersion>
   </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="Build" Value="$(Build)" />
+  </ItemGroup>
 
   <ItemGroup>
     <Using Include="Xenon.Design" />

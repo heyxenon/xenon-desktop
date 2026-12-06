@@ -27,6 +27,7 @@ sealed partial class MainWindow : Window
         chatList.OpenDeleted += NewChat;
         chatsPane.Content = chatList;
         joining.Done += OnJoined;
+        joining.General += () => intro.Content = new GeneralPage(update, ShowJoining);
         node.Started += OnStarted;
         node.Changed += OnChanged;
         node.Chatted += OnChatted;
@@ -69,6 +70,13 @@ sealed partial class MainWindow : Window
             // Hidden controls can't take the focus, so it goes in once shown.
             Dispatcher.UIThread.Post(FocusInput, DispatcherPriority.Loaded);
         }
+    }
+
+    // Back from General to the sign-in, which catches up on what changed meanwhile.
+    void ShowJoining()
+    {
+        intro.Content = joining;
+        joining.Update(node);
     }
 
     // On the network: the first run goes on to who answers, then the

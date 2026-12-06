@@ -6,6 +6,12 @@
   <!-- One card per setting group; later ones go under the update card. -->
   <ScrollViewer>
     <StackPanel MaxWidth="640" Margin="24" Spacing="24">
+      <Button x:Name="back" Classes="text" IsVisible="False" Click="OnBack" AutomationProperties.Name="{x:Static design:Words+Common.Back}">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <PathIcon Data="{StaticResource IconBack}" Width="14" Height="14" />
+          <TextBlock Text="{x:Static design:Words+Common.Back}" />
+        </StackPanel>
+      </Button>
       <TextBlock Classes="title" Text="{x:Static design:Words+General.Title}" />
 
       <Border Classes="card" Padding="6">

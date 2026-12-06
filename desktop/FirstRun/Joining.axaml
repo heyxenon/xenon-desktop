@@ -37,6 +37,9 @@
           </StackPanel>
         </Panel>
       </Border>
+      <!-- Updates must not wait for joining, which may be what an update fixes. -->
+      <Button Classes="text" HorizontalAlignment="Center" Foreground="{DynamicResource Link}"
+              Content="{x:Static design:Words+General.Title}" Click="OnGeneral" />
     </StackPanel>
   </ScrollViewer>
 </UserControl>

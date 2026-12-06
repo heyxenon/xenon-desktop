@@ -13,6 +13,9 @@ sealed partial class Joining : UserControl
     // Done is raised once the device is on the network.
     public event Action? Done;
 
+    // General is raised when the person opens the General page.
+    public event Action? General;
+
     public Joining()
     {
         InitializeComponent();
@@ -75,6 +78,8 @@ sealed partial class Joining : UserControl
             ShowOnly(network, joining);
         }
     }
+
+    void OnGeneral(object? sender, RoutedEventArgs e) => General?.Invoke();
 
     static void ShowOnly(Panel parts, Control part)
     {
