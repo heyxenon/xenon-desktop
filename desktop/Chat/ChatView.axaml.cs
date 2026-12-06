@@ -21,7 +21,6 @@ sealed partial class ChatView : UserControl
     readonly List<Waiting> sending = []; // until the queue or send's answer has them
     bool loading;
     (string Headline, string Why)? trouble; // why a call failed, until the next one
-    string? continueIn; // the chat whose turn lacked access, until Continue is sent
 
     // When the open chat's turn started and its first line, so the current tool
     // isn't taken from an earlier turn.
@@ -41,6 +40,7 @@ sealed partial class ChatView : UserControl
         this.xenon = xenon;
         this.node = node;
         history.ItemsSource = lines;
+        needSlot.Content = new NeedCard(node);
         // Tunnel, so Enter sends before the box adds a new line.
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
         input.TextChanged += (_, _) => Show();
@@ -161,7 +161,6 @@ sealed partial class ChatView : UserControl
         {
             var turn = body.Deserialize<Turn>(GoJson.Options)!;
             turns[chat] = turn;
-            NoteLackedAccess(turn);
         }
         if (chat != Id)
         {
@@ -191,16 +190,6 @@ sealed partial class ChatView : UserControl
         if (atEnd)
         {
             ScrollToEnd();
-        }
-    }
-
-    // A device runs one turn at a time, so a tool that lacked access ran in the
-    // turn that just ended here.
-    void NoteLackedAccess(Turn turn)
-    {
-        if (!turn.Running && Here(turn.Device) && Tools.TakeLackedAccess())
-        {
-            continueIn = turn.Chat;
         }
     }
 
@@ -302,7 +291,6 @@ sealed partial class ChatView : UserControl
         note.IsVisible = note.Text != null;
         var shownTrouble = trouble ?? (turn?.State == "failed" ? (Words.Chat.CouldntFinish, GoJson.Say(turn.Error ?? "")) : null);
         ShowTrouble(shownTrouble);
-        continueButton.IsVisible = Id != null && Id == continueIn && !running;
         empty.IsVisible = lines.Count == 0 && queued.Length + sending.Count == 0 && !running && !loading && shownTrouble == null;
         ShowButtons(running);
         ShowAnswers();

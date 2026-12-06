@@ -17,6 +17,9 @@ record Peer(string Name, bool Online, string OS, PeerState? State)
 // Model is the ID of the model the device answers with, or "" with none;
 // Presses says it can press on itself now, so it can be controlled;
 // BuddyFor are the devices it presses on as their Bluetooth keyboard.
+// Need is Go's "Needs your OK" card: the access a tool waits for, or nulls for none.
+record Need(string? Id, string? Access);
+
 record PeerState(string Label, string Kind, string? Model, string Platform = "", bool Presses = false, string[]? BuddyFor = null);
 
 // Node is this computer on the network. It runs xenon and answers tool calls
@@ -55,6 +58,7 @@ sealed class Node
     // The tool calls under way, by id, so Go can cancel one. Only the UI thread uses it.
     readonly Dictionary<string, CancellationTokenSource> runningTools = [];
     public string? Name { get; private set; }
+    public Need? Need { get; private set; }
     public Peer[] Peers { get; private set; } = [];
 
     // Shown is how device's row shows it: its label, else its network name.
@@ -406,6 +410,13 @@ sealed class Node
             case "tool":
                 _ = Answer(json.RootElement.Clone());
                 return;
+            case "need":
+                Need = json.Deserialize<Need>(GoJson.Options);
+                if (global::Xenon.Access.Named(Need?.Access) is { } access)
+                {
+                    _ = access.NotifyIfAway();
+                }
+                break;
             case "notify":
                 Notices.Show(this, json.Deserialize<Notice>(GoJson.Options)!);
                 return;

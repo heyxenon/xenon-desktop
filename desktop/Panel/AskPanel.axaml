@@ -41,6 +41,8 @@
   <Border x:Name="frame" Background="{DynamicResource Container}" CornerRadius="{StaticResource RadiusPanel}" Padding="12"
           PointerPressed="OnDrag">
     <StackPanel Spacing="12">
+      <ContentControl x:Name="needSlot" />
+
       <!-- With no model, the one card: where to choose who answers. -->
       <Grid x:Name="chooseWhere" ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="False">
         <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{x:Static design:Words+Panel.ChooseWhere}" />
