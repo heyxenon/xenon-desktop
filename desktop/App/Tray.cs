@@ -117,8 +117,9 @@ sealed class Tray
         stop.Header = Words.Chat.StopTitle(answering != null && titles.TryGetValue(answering, out var title) ? title : Words.Chat.New);
     }
 
-    // A failed stop needs no message: the chat shows how the turn went on.
-    async void Stop()
+    void Stop() => Safe.Run(StopAnswer);
+
+    async Task StopAnswer()
     {
         if (answering is not { } chat || node.Xenon is not { } xenon)
         {
@@ -126,10 +127,11 @@ sealed class Tray
         }
         try
         {
-            await Task.Run(() => xenon.Call<JsonElement>("stop", new { chat }));
+            await xenon.CallAsync<JsonElement>("stop", new { chat });
         }
-        catch (InvalidOperationException)
+        catch (InvalidOperationException failure)
         {
+            Dialog.Tell(Words.Chat.StopFailed(failure.Message));
         }
     }
 }
