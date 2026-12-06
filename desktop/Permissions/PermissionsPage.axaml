@@ -41,6 +41,16 @@
               <PathIcon x:Name="openAtLoginOn" Grid.Column="2" HorizontalAlignment="Right" Data="{StaticResource IconCheck}" Width="14" Height="14" Foreground="{DynamicResource Ok}" />
             </Grid>
           </Button>
+          <Button Classes="row" Click="OnShareUsage" AutomationProperties.Name="{x:Static design:Words+Permissions.ShareUsage}">
+            <Grid Classes="permission" ColumnDefinitions="Auto,*,48" ColumnSpacing="12">
+              <PathIcon Classes="lead" Data="{StaticResource IconPermissions}" />
+              <StackPanel Grid.Column="1">
+                <TextBlock Text="{x:Static design:Words+Permissions.ShareUsage}" />
+                <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static design:Words+Permissions.ShareUsageAbout}" />
+              </StackPanel>
+              <PathIcon x:Name="shareUsageOn" Grid.Column="2" HorizontalAlignment="Right" Data="{StaticResource IconCheck}" Width="14" Height="14" Foreground="{DynamicResource Ok}" />
+            </Grid>
+          </Button>
         </StackPanel>
       </Border>
       <Button x:Name="next" Classes="accent" HorizontalAlignment="Right" IsVisible="False"

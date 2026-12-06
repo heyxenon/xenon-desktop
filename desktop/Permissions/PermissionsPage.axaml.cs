@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -9,12 +10,14 @@ sealed partial class PermissionsPage : UserControl
 {
     readonly Action? onContinue;
     readonly Screens screens;
+    readonly Node node;
 
     // With onContinue, the page is the first run's last step, which never
     // blocks: Continue is always there.
-    public PermissionsPage(Screens screens, Action? onContinue = null)
+    public PermissionsPage(Node node, Screens screens, Action? onContinue = null)
     {
         InitializeComponent();
+        this.node = node;
         this.screens = screens;
         this.onContinue = onContinue;
         if (onContinue != null)
@@ -23,6 +26,7 @@ sealed partial class PermissionsPage : UserControl
             next.IsVisible = true;
         }
         openAtLoginOn.IsVisible = Startup.Enabled;
+        shareUsageOn.IsVisible = SharesUsage();
         AttachedToVisualTree += async (_, _) =>
         {
             if (TopLevel.GetTopLevel(this) is Window window)
@@ -113,5 +117,14 @@ sealed partial class PermissionsPage : UserControl
             Startup.Enable();
         }
         openAtLoginOn.IsVisible = Startup.Enabled;
+    }
+
+    // Go keeps the choice, so every start of xenon on this computer hears it.
+    bool SharesUsage() => node.Xenon?.Call<JsonElement>("usage", new { }).GetProperty("share").GetBoolean() ?? false;
+
+    void OnShareUsage(object? sender, RoutedEventArgs e)
+    {
+        node.Xenon?.Call<JsonElement>("usage.share", new { on = !SharesUsage() });
+        shareUsageOn.IsVisible = SharesUsage();
     }
 }
