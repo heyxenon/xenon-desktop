@@ -26,7 +26,7 @@ sealed partial class PermissionsPage : UserControl
             next.IsVisible = true;
         }
         openAtLoginOn.IsVisible = Startup.Enabled;
-        shareUsageOn.IsVisible = SharesUsage();
+        shareUsage.IsChecked = node.Xenon?.Call<JsonElement>("usage", new { }).GetProperty("share").GetBoolean() ?? false;
         AttachedToVisualTree += async (_, _) =>
         {
             if (TopLevel.GetTopLevel(this) is Window window)
@@ -120,11 +120,6 @@ sealed partial class PermissionsPage : UserControl
     }
 
     // Go keeps the choice, so every start of xenon on this computer hears it.
-    bool SharesUsage() => node.Xenon?.Call<JsonElement>("usage", new { }).GetProperty("share").GetBoolean() ?? false;
-
-    void OnShareUsage(object? sender, RoutedEventArgs e)
-    {
-        node.Xenon?.Call<JsonElement>("usage.share", new { on = !SharesUsage() });
-        shareUsageOn.IsVisible = SharesUsage();
-    }
+    void OnShareUsage(object? sender, RoutedEventArgs e) =>
+        node.Xenon?.Call<JsonElement>("usage.share", new { on = shareUsage.IsChecked == true });
 }
