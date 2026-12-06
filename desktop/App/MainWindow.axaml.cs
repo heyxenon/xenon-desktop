@@ -10,13 +10,15 @@ sealed partial class MainWindow : Window
 {
     readonly Node node;
     readonly Screens screens;
+    readonly Update update;
     ChatView? chat;
     readonly ChatList chatList;
     readonly Joining joining = new();
 
-    public MainWindow(Node node, Screens screens)
+    public MainWindow(Node node, Screens screens, Update update)
     {
         this.screens = screens;
+        this.update = update;
         InitializeComponent();
         Icon = new WindowIcon(typeof(MainWindow).Assembly.GetManifestResourceStream("app-icon-256.png")!);
         this.node = node;
@@ -186,6 +188,8 @@ sealed partial class MainWindow : Window
     void OnPermissions(object? sender, RoutedEventArgs e) => ShowPage(new PermissionsPage(screens));
 
     void OnPlugins(object? sender, RoutedEventArgs e) => ShowPage(new PluginsPage(node));
+
+    void OnGeneral(object? sender, RoutedEventArgs e) => ShowPage(new GeneralPage(update));
 
     void OnNewChat(object? sender, RoutedEventArgs e) => NewChat();
 
