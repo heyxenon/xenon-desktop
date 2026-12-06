@@ -1,0 +1,16 @@
+<!-- Go's "Needs your OK" card: a tool waits for an access the person grants outside xenon. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:design="clr-namespace:Xenon.Design"
+             x:Class="Xenon.NeedCard" IsVisible="False">
+  <Border Classes="card" AutomationProperties.LiveSetting="Assertive">
+    <StackPanel Spacing="8">
+      <TextBlock Classes="caption" Text="{x:Static design:Words+Access.NeedsOk}" />
+      <TextBlock x:Name="title" FontWeight="SemiBold" TextWrapping="Wrap" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="notNow" Classes="text" Content="{x:Static design:Words+Common.NotNow}" Click="OnNotNow" />
+        <Button x:Name="allow" Classes="accent" Content="{x:Static design:Words+Common.Allow}" Click="OnAllow" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

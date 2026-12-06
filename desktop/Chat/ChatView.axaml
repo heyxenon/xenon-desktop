@@ -126,7 +126,7 @@
           <TextBlock x:Name="troubleHeadline" Classes="fail" TextWrapping="Wrap" />
           <TextBlock x:Name="troubleWhy" Classes="caption" TextWrapping="Wrap" />
         </StackPanel>
-        <Button x:Name="continueButton" Classes="accent" Content="{x:Static design:Words+Common.Continue}" Click="OnContinue" IsVisible="False" />
+        <ContentControl x:Name="needSlot" />
 
         <ItemsControl x:Name="waiting" AutomationProperties.Name="{x:Static design:Words+Chat.Waiting}">
           <ItemsControl.ItemsPanel>
