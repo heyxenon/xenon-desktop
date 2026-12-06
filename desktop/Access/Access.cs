@@ -1,5 +1,3 @@
-using System.Diagnostics;
-using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 #if !WINDOWS
 using Tmds.DBus.Protocol;
@@ -9,31 +7,42 @@ using Xenon.DBus;
 namespace Xenon;
 
 // Access is something a tool needs that the person grants outside xenon.
-// Missing is the sentence the model relays when it isn't granted; Settings
-// is the page that grants it, where there is one.
-sealed record Access(Func<Task<bool>> Granted, string Missing, string? Settings = null)
+// What names it for the model and Go; Title asks the person for it; Granted
+// never asks; Ask opens what grants it.
+sealed record Access(string What, string Title, Func<Task<bool>> Granted, Func<Task> Ask)
 {
     // Apps show their elements to the screen tools only while the desktop's accessibility is on.
-    public static readonly Access Accessibility = new(Desktop.Readable, Words.Access.AccessibilityOff);
+    public static readonly Access Accessibility = new("accessibility", Words.Permissions.TurnOnReadWindows, Readable, Desktop.TurnOnReading);
 
     // On Wayland, the person allows xenon to drive the mouse and keyboard and
     // to see the screen, both in one dialog of the desktop's own; elsewhere
     // this is always granted.
-    public static readonly Access RemoteDesktop = new(Input.Allowed, Words.Access.AllowScreenAndInput);
+    public static readonly Access RemoteDesktop = new("screen and input", Words.Permissions.TurnOnClickAndType, () => Task.FromResult(Input.AllowedNow), Input.Allowed);
 
-    // Ask opens the settings that grant it when xenon is in front, or posts a
-    // notification when it isn't, and returns what to tell the person.
-    public async Task<string> Ask()
+    static readonly Access[] all = [Accessibility, RemoteDesktop];
+
+    public static Access? Named(string? what) => all.FirstOrDefault(access => access.What == what);
+
+    // A desktop with no accessibility service counts as off.
+    static async Task<bool> Readable()
     {
-        if (XenonInFront())
+        try
         {
-            OpenSettings();
+            return await Desktop.Readable();
         }
-        else
+        catch (Exception)
         {
-            await Notify(Missing);
+            return false;
         }
-        return Missing;
+    }
+
+    // The card shows in xenon's windows, so a notification leads there when none is in front.
+    public async Task NotifyIfAway()
+    {
+        if (!XenonInFront())
+        {
+            await Notify(Title);
+        }
     }
 
     // XenonInFront is whether one of xenon's windows is active. Xenon can run with none open.
@@ -44,16 +53,6 @@ sealed record Access(Func<Task<bool>> Granted, string Missing, string? Settings 
             return false;
         }
         return desktop.Windows.Any(window => window.IsActive);
-    }
-
-    void OpenSettings()
-    {
-        if (Settings == null)
-        {
-            return;
-        }
-        var page = new ProcessStartInfo(Settings) { UseShellExecute = true };
-        Process.Start(page)?.Dispose();
     }
 
 #if WINDOWS
@@ -68,11 +67,11 @@ sealed record Access(Func<Task<bool>> Granted, string Missing, string? Settings 
         try
         {
             // A new notification (0), no icon, no actions or hints, and the server's usual timeout (-1).
-            await notifications.NotifyAsync(Words.App.Name, 0, "", Words.Access.Needs, text, [], [], -1);
+            await notifications.NotifyAsync(Words.App.Name, 0, "", Words.Access.NeedsOk, text, [], [], -1);
         }
         catch (DBusExceptionBase)
         {
-            // No notification server; the model still relays the sentence.
+            // No notification server; the card still waits in xenon's window.
         }
     }
 #endif
