@@ -315,19 +315,19 @@ sealed class Node
 
     // EndpointPresets are the servers xenon fills the form in for, such as Ollama.
     public async Task<EndpointPreset[]> EndpointPresets() =>
-        Xenon is { } xenon ? await Task.Run(() => xenon.Call<EndpointPreset[]>("endpoint.presets", new { })) : [];
+        Xenon is { } xenon ? await xenon.CallAsync<EndpointPreset[]>("endpoint.presets", new { }) : [];
 
     // EndpointModels are the models the server lists, none when it doesn't. Go's
     // reason for a wrong URL or key comes back as the exception's message.
     public async Task<string[]> EndpointModels(EndpointForm form) =>
-        Xenon is { } xenon ? await Task.Run(() => xenon.Call<string[]>("endpoint.models", form)) : [];
+        Xenon is { } xenon ? await xenon.CallAsync<string[]>("endpoint.models", form) : [];
 
     // AddEndpoint has Go check and keep the server, then answers with its model.
     public async Task AddEndpoint(EndpointForm form)
     {
         if (Xenon is { } xenon)
         {
-            var added = await Task.Run(() => xenon.Call<AddedEndpoint>("endpoint.add", form));
+            var added = await xenon.CallAsync<AddedEndpoint>("endpoint.add", form);
             await UseModel(new Choice(added.Provider, added.Model));
         }
     }
