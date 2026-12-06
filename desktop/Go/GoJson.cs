@@ -20,6 +20,19 @@ static class GoJson
         }
     }
 
+    // CallAsync runs a call off the calling thread; whatever fails comes back as the one InvalidOperationException.
+    public static async Task<T> CallAsync<T>(this Bind bind, string name, object args)
+    {
+        try
+        {
+            return await Task.Run(() => bind.Call<T>(name, args));
+        }
+        catch (Exception failure) when (failure is not InvalidOperationException)
+        {
+            throw new InvalidOperationException(failure.Message, failure);
+        }
+    }
+
     // CallAsync runs a call off the calling thread, and answers null, or why Go refused.
     public static async Task<string?> CallAsync(this Bind bind, string name, object args)
     {
@@ -28,7 +41,7 @@ static class GoJson
             await Task.Run(() => bind.Call(name, JsonSerializer.Serialize(args, Options)));
             return null;
         }
-        catch (InvalidOperationException failure)
+        catch (Exception failure)
         {
             return failure.Message;
         }
@@ -53,6 +66,10 @@ static class GoJson
             return text;
         }
     }
+
+    // Word is a word as Go hands it on, e.g. {"word":"bluetooth.off"}, for a
+    // device that may show it in another language.
+    public static string Word(string key, object? args = null) => JsonSerializer.Serialize(new { word = key, args }, Options);
 
     public static string Say(JsonElement word)
     {

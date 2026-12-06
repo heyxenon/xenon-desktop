@@ -49,8 +49,8 @@ sealed class PluginDetail : UserControl
 
     static Button Back(Action back)
     {
-        var button = new Button { Classes = { "text" }, HorizontalAlignment = HorizontalAlignment.Left, Content = new PathIcon { Data = PluginSaid.Icon("IconBack"), Width = 16, Height = 16 } };
-        AutomationProperties.SetName(button, Words.Plugins.Title);
+        var button = ChoiceRow.IconButton("IconBack", Words.Plugins.Title);
+        button.HorizontalAlignment = HorizontalAlignment.Left;
         button.Click += (_, _) => back();
         return button;
     }
@@ -133,7 +133,7 @@ sealed class PluginDetail : UserControl
         }
         try
         {
-            ran = await Task.Run(() => xenon.Call<PluginRun[]>("plugin.runs", new { device = target, name = plugin.Name }));
+            ran = await xenon.CallAsync<PluginRun[]>("plugin.runs", new { device = target, name = plugin.Name });
             ShowRuns();
         }
         catch (InvalidOperationException failure)

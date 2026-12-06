@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Threading;
 
 namespace Xenon;
 
@@ -23,18 +24,18 @@ sealed class Tray
         this.node = node;
         this.screens = screens;
         // Who sees or controls this computer always shows, with the way to end it.
-        stopShowing.Click += (_, _) => _ = screens.StopShowing();
-        stopControl.Click += (_, _) => _ = screens.StopControl();
+        OnClick(stopShowing, () => _ = screens.StopShowing());
+        OnClick(stopControl, () => _ = screens.StopControl());
         var openItem = new NativeMenuItem(Words.App.Open);
-        openItem.Click += (_, _) => open();
+        OnClick(openItem, open);
         var askItem = new NativeMenuItem(Words.Chat.AskLabel);
-        askItem.Click += (_, _) => ask();
+        OnClick(askItem, ask);
         var newChatItem = new NativeMenuItem(Words.Chat.New);
-        newChatItem.Click += (_, _) => newChat();
+        OnClick(newChatItem, newChat);
         var quitItem = new NativeMenuItem(Words.App.Quit);
-        quitItem.Click += (_, _) => quit();
-        status.Click += (_, _) => open();
-        stop.Click += (_, _) => Stop();
+        OnClick(quitItem, quit);
+        OnClick(status, open);
+        OnClick(stop, Stop);
         icon = new TrayIcon
         {
             Icon = new WindowIcon(typeof(Tray).Assembly.GetManifestResourceStream("tray-icon.png")!),
@@ -51,6 +52,10 @@ sealed class Tray
         ShowScreen();
     }
 
+    // OnClick runs act once the menu has closed: on Windows, a window
+    // activated while the menu closes loses the focus to the app before it.
+    static void OnClick(NativeMenuItem item, Action act) => item.Click += (_, _) => Dispatcher.UIThread.Post(act);
+
     // ShowScreen names the devices watching this screen, and the one
     // controlling it; clicking either ends it.
     void ShowScreen()
@@ -58,7 +63,7 @@ sealed class Tray
         showing.IsVisible = stopShowing.IsVisible = screens.Watchers.Length > 0;
         showing.Header = Words.Share.ShowingComputer(string.Join(", ", screens.Watchers));
         controlled.IsVisible = stopControl.IsVisible = node.ControlledBy != null;
-        controlled.Header = Words.Control.ControlledBy(node.ControlledBy ?? "");
+        controlled.Header = Words.Control.ControlledBy(node.Shown(node.ControlledBy ?? ""));
     }
 
     // Same order as Joining.ShowNetwork, so the tray and the window agree.
@@ -112,8 +117,9 @@ sealed class Tray
         stop.Header = Words.Chat.StopTitle(answering != null && titles.TryGetValue(answering, out var title) ? title : Words.Chat.New);
     }
 
-    // A failed stop needs no message: the chat shows how the turn went on.
-    async void Stop()
+    void Stop() => Safe.Run(StopAnswer);
+
+    async Task StopAnswer()
     {
         if (answering is not { } chat || node.Xenon is not { } xenon)
         {
@@ -121,10 +127,11 @@ sealed class Tray
         }
         try
         {
-            await Task.Run(() => xenon.Call<JsonElement>("stop", new { chat }));
+            await xenon.CallAsync<JsonElement>("stop", new { chat });
         }
-        catch (InvalidOperationException)
+        catch (InvalidOperationException failure)
         {
+            Dialog.Tell(Words.Chat.StopFailed(failure.Message));
         }
     }
 }

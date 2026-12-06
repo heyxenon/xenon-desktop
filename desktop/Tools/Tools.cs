@@ -52,12 +52,6 @@ static class Tools
 
     public static IEnumerable<string> Names => all.Keys;
 
-    // Set on a tool's thread when it lacks access, so the chat offers Continue after the turn.
-    static int lackedAccess;
-
-    // TakeLackedAccess says whether a tool lacked access since it was last asked.
-    public static bool TakeLackedAccess() => Interlocked.Exchange(ref lackedAccess, 0) == 1;
-
     // Answer runs the call from a "tool" event and returns what Call("result")
     // takes; stop is cancelled once Go no longer waits for it.
     public static async Task<string> Answer(JsonElement call, CancellationToken stop)
@@ -66,13 +60,11 @@ static class Tools
         try
         {
             var name = call.GetProperty("name").GetString()!;
-            // Go asks "allow", e.g. for {"access": "files"}, before it reads or
-            // writes the person's files. Windows and Linux ask no permission
-            // for that, so the answer is always yes. It isn't a tool in Names,
-            // since Go only accepts names its catalogue has.
-            if (name == "allow")
+            // Go asks "granted" {"accesses":[…]} which of them are granted, while it asks the person for them.
+            if (name == "granted")
             {
-                return JsonSerializer.Serialize(new { id, result = new { } }, json);
+                var granted = await Granted(call.GetProperty("arguments").GetProperty("accesses"));
+                return JsonSerializer.Serialize(new { id, result = granted }, json);
             }
             // Go asks "ask" for the person's yes, as before it removes a plugin; it isn't a tool either.
             if (name == "ask")
@@ -124,17 +116,35 @@ static class Tools
     // Asking is the question showing; Go's calls come on the UI thread, so one at a time.
     static CancellationTokenSource? asking;
 
-    // RequireAccess is the one gate before any tool runs: it fails, after asking,
-    // unless all the tool needs is granted.
+    // RequireAccess is the one gate before any tool runs. It fails with what
+    // the tool lacks as {"needs":[…]}, which Go asks the person for.
     static async Task RequireAccess(Tool tool)
     {
+        var lacking = new List<string>();
         foreach (var access in tool.Needs)
         {
             if (!await access.Granted())
             {
-                Interlocked.Exchange(ref lackedAccess, 1);
-                throw new UnauthorizedAccessException(await access.Ask());
+                lacking.Add(access.What);
             }
         }
+        if (lacking.Count > 0)
+        {
+            throw new UnauthorizedAccessException(JsonSerializer.Serialize(new { needs = lacking }));
+        }
+    }
+
+    // Granted answers for the accesses this app knows, by name; Go counts the rest as granted.
+    static async Task<Dictionary<string, bool>> Granted(JsonElement names)
+    {
+        var granted = new Dictionary<string, bool>();
+        foreach (var name in names.EnumerateArray())
+        {
+            if (Access.Named(name.GetString()) is { } access)
+            {
+                granted[access.What] = await access.Granted();
+            }
+        }
+        return granted;
     }
 }

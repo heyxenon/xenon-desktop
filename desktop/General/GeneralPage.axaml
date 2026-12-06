@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:design="clr-namespace:Xenon.Design"
+             x:Class="Xenon.GeneralPage"
+             AutomationProperties.Name="{x:Static design:Words+General.Title}">
+  <ScrollViewer>
+    <StackPanel MaxWidth="640" Margin="24" Spacing="24">
+      <Button x:Name="back" Classes="text" IsVisible="False" Click="OnBack" AutomationProperties.Name="{x:Static design:Words+Common.Back}">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <PathIcon Data="{StaticResource IconBack}" Width="14" Height="14" />
+          <TextBlock Text="{x:Static design:Words+Common.Back}" />
+        </StackPanel>
+      </Button>
+      <TextBlock Classes="title" Text="{x:Static design:Words+General.Title}" />
+
+      <Border Classes="card" Padding="6">
+        <StackPanel x:Name="updateRows" Spacing="2" />
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

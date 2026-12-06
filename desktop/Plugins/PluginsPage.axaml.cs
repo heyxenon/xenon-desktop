@@ -39,7 +39,7 @@ sealed partial class PluginsPage : UserControl
         }
         try
         {
-            Show(await Task.Run(() => xenon.Call<Everywhere>("plugins.everywhere", new { })));
+            Show(await xenon.CallAsync<Everywhere>("plugins.everywhere", new { }));
         }
         catch (InvalidOperationException failure)
         {
@@ -157,7 +157,7 @@ sealed partial class PluginsPage : UserControl
         }
         try
         {
-            await Task.Run(() => xenon.Call<System.Text.Json.JsonElement>(name, args));
+            await xenon.CallAsync<System.Text.Json.JsonElement>(name, args);
             return null;
         }
         catch (InvalidOperationException failure)

@@ -54,21 +54,6 @@ sealed partial class ChatView
         }
     }
 
-    async void OnContinue(object? sender, RoutedEventArgs e)
-    {
-        var at = opened;
-        var chat = continueIn;
-        continueIn = null;
-        Show();
-        var why = await Send(Words.Chat.ContinueMessage);
-        if (why != null && at == opened)
-        {
-            continueIn = chat;
-            trouble = (Words.Chat.ContinueFailed, why);
-            Show();
-        }
-    }
-
     // Returns why it failed, or null. It can take about 20 seconds to reach the
     // device that runs the chat, so the message shows as sending until then.
     async Task<string?> Send(string text)

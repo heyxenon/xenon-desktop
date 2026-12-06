@@ -1,80 +1,11 @@
-<!-- The ways to add a model, each its own section: a ChatGPT plan until it's
-     signed in, a model to run on this computer, or a cloud service's API key. -->
+<!-- The ways to add a model, each opening on its own: signing in to ChatGPT
+     until it's signed in, a cloud service's API key, your own server, or a model to download. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:design="clr-namespace:Xenon.Design"
              x:Class="Xenon.AddSections"
              AutomationProperties.Name="{x:Static design:Words+Model.AddModel}">
-  <UserControl.Styles>
-    <Style Selector="ComboBox, TextBox">
-      <Setter Property="HorizontalAlignment" Value="Stretch" />
-    </Style>
-    <!-- A section's name over its card. -->
-    <Style Selector="TextBlock.section">
-      <Setter Property="FontSize" Value="{StaticResource TextSizeCaption}" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Foreground" Value="{DynamicResource Quiet}" />
-      <Setter Property="Margin" Value="4,0" />
-    </Style>
-    <!-- A line with "or" in its middle, between two ways. -->
-    <Style Selector="TemplatedControl.or">
-      <Setter Property="Template">
-        <ControlTemplate>
-          <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="8">
-            <Rectangle Height="1" Fill="{DynamicResource Rule}" />
-            <TextBlock Grid.Column="1" Classes="caption" Text="{x:Static design:Words+Common.Or}" />
-            <Rectangle Grid.Column="2" Height="1" Fill="{DynamicResource Rule}" />
-          </Grid>
-        </ControlTemplate>
-      </Setter>
-    </Style>
-  </UserControl.Styles>
-
-  <StackPanel Spacing="12">
-    <Grid x:Name="top" ColumnDefinitions="*,Auto" IsVisible="False">
-      <TextBlock Classes="section" VerticalAlignment="Center" Text="{x:Static design:Words+Model.AddModel}" />
-      <Button Grid.Column="1" Classes="text" Content="{x:Static design:Words+Common.Cancel}" Click="OnCancel" />
-    </Grid>
-
-    <StackPanel x:Name="accountSection" Spacing="12" IsVisible="False">
-      <Border Classes="card">
-        <StackPanel Spacing="8">
-          <Button x:Name="signIn" Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OnSignIn" />
-          <Grid x:Name="signingIn" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" IsVisible="False">
-            <ProgressBar IsIndeterminate="True" Width="48" MinWidth="0" VerticalAlignment="Center" />
-            <TextBlock x:Name="signingInText" Grid.Column="1" Classes="quiet" VerticalAlignment="Center"
-                       AutomationProperties.LiveSetting="Polite" />
-            <Button Grid.Column="2" Content="{x:Static design:Words+Common.Cancel}" Click="OnCancelSignIn" />
-          </Grid>
-          <TextBlock x:Name="signInFailed" Classes="fail" TextWrapping="Wrap" IsVisible="False" />
-        </StackPanel>
-      </Border>
-      <TemplatedControl Classes="or" />
-    </StackPanel>
-
-    <!-- The models xenon offers to run on this computer: one click answers
-         with it, which downloads and starts it. -->
-    <StackPanel x:Name="localSection" Spacing="12" IsVisible="False">
-      <TextBlock Classes="section" Text="{x:Static design:Words+Model.OnThisComputer}" />
-      <Border Classes="card" Padding="6">
-        <StackPanel x:Name="localModels" Spacing="2" />
-      </Border>
-    </StackPanel>
-
-    <TextBlock Classes="section" Text="{x:Static design:Words+Model.Key}" />
-    <Border Classes="card">
-      <StackPanel Spacing="12">
-        <ComboBox x:Name="providerBox" PlaceholderText="{x:Static design:Words+Common.Choose}"
-                  AutomationProperties.Name="{x:Static design:Words+Model.Provider}" SelectionChanged="OnProviderChanged" />
-        <StackPanel x:Name="keyFields" Spacing="12" IsVisible="False">
-          <ComboBox x:Name="modelBox" AutomationProperties.Name="{x:Static design:Words+Model.Label}" SelectionChanged="OnModelOrKeyChanged" />
-          <TextBox x:Name="keyBox" PasswordChar="•" AutomationProperties.Name="{x:Static design:Words+Model.Key}" TextChanged="OnModelOrKeyChanged" />
-          <Button x:Name="save" Classes="accent" HorizontalAlignment="Right" IsEnabled="False"
-                  Content="{x:Static design:Words+Common.Save}" Click="OnSave" />
-        </StackPanel>
-        <!-- Why Go refused, such as a key that doesn't work; the model in use stays. -->
-        <TextBlock x:Name="refused" Classes="fail" TextWrapping="Wrap" IsVisible="False" />
-      </StackPanel>
-    </Border>
-  </StackPanel>
+  <Border Classes="card" Padding="6">
+    <StackPanel x:Name="rows" Spacing="2" />
+  </Border>
 </UserControl>

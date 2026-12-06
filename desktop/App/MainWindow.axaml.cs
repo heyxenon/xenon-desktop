@@ -10,13 +10,15 @@ sealed partial class MainWindow : Window
 {
     readonly Node node;
     readonly Screens screens;
+    readonly Update update;
     ChatView? chat;
     readonly ChatList chatList;
     readonly Joining joining = new();
 
-    public MainWindow(Node node, Screens screens)
+    public MainWindow(Node node, Screens screens, Update update)
     {
         this.screens = screens;
+        this.update = update;
         InitializeComponent();
         Icon = new WindowIcon(typeof(MainWindow).Assembly.GetManifestResourceStream("app-icon-256.png")!);
         this.node = node;
@@ -25,6 +27,7 @@ sealed partial class MainWindow : Window
         chatList.OpenDeleted += () => NewChat();
         chatsPane.Content = chatList;
         joining.Done += OnJoined;
+        joining.General += () => intro.Content = new GeneralPage(update, ShowJoining);
         node.Started += OnStarted;
         node.Changed += OnChanged;
         node.Chatted += OnChatted;
@@ -69,6 +72,13 @@ sealed partial class MainWindow : Window
         }
     }
 
+    // The sign-in may have moved on while General was open.
+    void ShowJoining()
+    {
+        intro.Content = joining;
+        joining.Update(node);
+    }
+
     // On the network: the first run goes on to who answers, then the
     // permissions, and signing in again is done.
     void OnJoined()
@@ -77,7 +87,7 @@ sealed partial class MainWindow : Window
         ShowIntro();
     }
 
-    void ShowPermissions() => intro.Content = new PermissionsPage(screens, FinishFirstRun);
+    void ShowPermissions() => intro.Content = new PermissionsPage(node, screens, FinishFirstRun);
 
     // FirstRunFinished is raised when the person reaches the chat for the first time.
     public event Action? FirstRunFinished;
@@ -144,11 +154,10 @@ sealed partial class MainWindow : Window
         }
         var open = chat?.Id;
         chat = new ChatView(xenon, node);
-        chat.ChatStarted += chatList.PickOpen;
+        chat.ChatStarted += chatList.Repick;
         chat.ChooseModel += ShowModelPage;
         _ = chatList.Load(xenon);
         chat.Open(open);
-        chatList.PickOpen();
         ShowChat();
         Dispatcher.UIThread.Post(() => splash.Land(intro.Content == joining ? joining.Mark : sideMark), DispatcherPriority.Loaded);
     }
@@ -158,7 +167,7 @@ sealed partial class MainWindow : Window
     void ShowChat()
     {
         body.Content = chat;
-        chatList.PickOpen();
+        chatList.Repick();
         Dispatcher.UIThread.Post(() => chat?.FocusBox(), DispatcherPriority.Loaded);
     }
 
@@ -178,21 +187,22 @@ sealed partial class MainWindow : Window
 
     void ShowPage(Control page)
     {
-        chatList.Unpick();
         body.Content = page;
+        chatList.Repick();
     }
 
     void OnDevices(object? sender, RoutedEventArgs e) => ShowPage(new DevicesPage(node, screens));
 
-    void OnPermissions(object? sender, RoutedEventArgs e) => ShowPage(new PermissionsPage(screens));
+    void OnPermissions(object? sender, RoutedEventArgs e) => ShowPage(new PermissionsPage(node, screens));
 
     void OnPlugins(object? sender, RoutedEventArgs e) => ShowPage(new PluginsPage(node, NewChat, ShowChat));
+
+    void OnGeneral(object? sender, RoutedEventArgs e) => ShowPage(new GeneralPage(update));
 
     void OnNewChat(object? sender, RoutedEventArgs e) => NewChat();
 
     public void NewChat(string? draft = null)
     {
-        chatList.Unpick();
         chat?.Open(null);
         ShowChat();
         if (draft != null)

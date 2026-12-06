@@ -73,7 +73,7 @@ sealed partial class Screens
         // The long side of the largest picture a watch window shows here.
         if (await Call("watch", new { device, size = 2560 }) is { } why)
         {
-            screen.End(why);
+            End(device, why);
         }
     }
 
@@ -92,11 +92,13 @@ sealed partial class Screens
             }
             screen = watched[device] = new Watched(xenon, device, control);
         }
-        screen.Closed += () =>
+        // Go lets go of a watch it ended itself, and may be watching the device anew.
+        screen.Closed += async () =>
         {
-            lock (watched)
+            if (Forget(screen))
             {
-                watched.Remove(device);
+                await screen.Release();
+                await Call("unwatch", new { device });
             }
         };
         Opened?.Invoke(screen);
@@ -108,6 +110,27 @@ sealed partial class Screens
         lock (watched)
         {
             return watched.GetValueOrDefault(device);
+        }
+    }
+
+    // Forget says whether screen was its device's watch, which it no longer is.
+    bool Forget(Watched screen)
+    {
+        lock (watched)
+        {
+            return watched.GetValueOrDefault(screen.Device) == screen && watched.Remove(screen.Device);
+        }
+    }
+
+    // End ends device's watch with why, or null, and lets go of the device,
+    // as nothing shows to control. Its window stays to say why, and watching
+    // the device again opens a new one.
+    void End(string device, string? why)
+    {
+        if (Find(device) is { } screen && Forget(screen))
+        {
+            screen.End(why);
+            _ = screen.Release();
         }
     }
 
@@ -128,13 +151,13 @@ sealed partial class Screens
                 Changed?.Invoke();
                 break;
             case "unwatched":
-                Find(body.GetProperty("device").GetString()!)?.End(body.TryGetProperty("error", out var error) ? error.GetString() : null);
+                End(body.GetProperty("device").GetString()!, body.TryGetProperty("error", out var error) ? error.GetString() : null);
                 break;
             case "watchOpened":
                 Open(body.GetProperty("device").GetString()!, body.TryGetProperty("control", out var control) && control.GetBoolean());
                 break;
             case "released":
-                Find(body.GetProperty("target").GetString()!)?.OnReleased();
+                Find(body.GetProperty("target").GetString()!)?.OnReleased(body.TryGetProperty("why", out var why) ? why.GetString() : null);
                 break;
         }
     }

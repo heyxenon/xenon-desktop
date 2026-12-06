@@ -33,7 +33,7 @@ sealed partial class ChatList : UserControl
     {
         try
         {
-            List(await Task.Run(() => xenon.Call<Chat[]>("chats", new { })));
+            List(await xenon.CallAsync<Chat[]>("chats", new { }));
         }
         catch (InvalidOperationException)
         {
@@ -69,15 +69,13 @@ sealed partial class ChatList : UserControl
     void Fill()
     {
         list.ItemsSource = chats.Select(listed => new ChatRow(listed, open()?.IsAnswering(listed.Id) == true, listed.Id == renaming)).ToArray();
-        PickOpen();
+        Repick();
     }
 
-    // A new chat appears in the list once its first message is stored, which
-    // can be before or after send returns.
-    public void PickOpen() => Pick(Rows()?.FirstOrDefault(row => row.Chat.Id == open()?.Id));
-
-    // Unpicks the chat, so picking even the open one goes back to it.
-    public void Unpick() => Pick(null);
+    // Repick picks the open chat while it shows, and none while another page
+    // does, so picking even the open one goes back to it. A new chat appears
+    // in the list once its first message is stored, before or after send returns.
+    public void Repick() => Pick(open() is { } chat && TopLevel.GetTopLevel(chat) != null ? Rows()?.FirstOrDefault(row => row.Chat.Id == chat.Id) : null);
 
     void Pick(ChatRow? row)
     {
@@ -158,7 +156,7 @@ sealed partial class ChatList : UserControl
     // Only after a rename by keyboard; a click elsewhere keeps its focus.
     void FocusList() => (list.ContainerFromIndex(Math.Max(list.SelectedIndex, 0)) ?? (Control)list).Focus();
 
-    async void OnRenameKey(object? sender, KeyEventArgs e)
+    void OnRenameKey(object? sender, KeyEventArgs e)
     {
         if (sender is not TextBox { DataContext: ChatRow row } box)
         {
@@ -173,7 +171,7 @@ sealed partial class ChatList : UserControl
                 FocusList();
                 if (title.Length > 0 && title != row.Name)
                 {
-                    await Rename(row.Chat, title);
+                    Safe.Run(() => Rename(row.Chat, title));
                 }
                 break;
             case Key.Escape:
@@ -205,7 +203,7 @@ sealed partial class ChatList : UserControl
         }
         try
         {
-            await Task.Run(() => xenon.Call<JsonElement>("rename", new { chat = renamed.Id, title }));
+            await xenon.CallAsync<JsonElement>("rename", new { chat = renamed.Id, title });
         }
         catch (InvalidOperationException failure)
         {
@@ -213,7 +211,9 @@ sealed partial class ChatList : UserControl
         }
     }
 
-    async void Delete(Chat deleted)
+    void Delete(Chat deleted) => Safe.Run(() => DeleteAsync(deleted));
+
+    async Task DeleteAsync(Chat deleted)
     {
         if (node.Xenon is not { } xenon || TopLevel.GetTopLevel(this) is not Window owner
             || !await Dialog.Ask(owner, Words.Chat.DeleteAsk, Words.Chat.DeleteEverywhere, Words.Common.Delete))
@@ -222,7 +222,7 @@ sealed partial class ChatList : UserControl
         }
         try
         {
-            await Task.Run(() => xenon.Call<JsonElement>("delete", new { chat = deleted.Id }));
+            await xenon.CallAsync<JsonElement>("delete", new { chat = deleted.Id });
         }
         catch (InvalidOperationException failure)
         {

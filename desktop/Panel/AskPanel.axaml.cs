@@ -4,11 +4,6 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
-#if WINDOWS
-using Windows.Win32;
-using Windows.Win32.Foundation;
-using Windows.Win32.UI.WindowsAndMessaging;
-#endif
 
 namespace Xenon;
 
@@ -34,6 +29,7 @@ sealed partial class AskPanel : Window
         this.currentChat = currentChat;
         this.openInChat = openInChat;
         this.chooseModel = chooseModel;
+        needSlot.Content = new NeedCard(node);
         node.Chatted += OnChatted;
         node.Changed += () => chooseWhere.IsVisible = node.Status != null || !node.HasModel;
         // Tunnel, so Enter sends and Esc steps back before the box sees them.
@@ -95,7 +91,6 @@ sealed partial class AskPanel : Window
         {
             frame.CornerRadius = default;
         }
-        HideFromCapture();
     }
 
     // Centred near the top of the main screen, unless the person moved it
@@ -294,20 +289,4 @@ sealed partial class AskPanel : Window
         }
         base.OnClosing(e);
     }
-
-#if WINDOWS
-    // Kept out of screen capture, so xenon's own screen tools never see it.
-    void HideFromCapture()
-    {
-        if (TryGetPlatformHandle() is { } handle)
-        {
-            PInvoke.SetWindowDisplayAffinity(new HWND(handle.Handle), WINDOW_DISPLAY_AFFINITY.WDA_EXCLUDEFROMCAPTURE);
-        }
-    }
-#else
-    // Linux has no way for a window to keep out of screen capture.
-    static void HideFromCapture()
-    {
-    }
-#endif
 }

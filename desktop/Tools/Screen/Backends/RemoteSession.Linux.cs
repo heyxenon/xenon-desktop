@@ -94,7 +94,7 @@ static class RemoteSession
 
     // Request makes a portal request that, refused, says what xenon needs.
     static Task<Dictionary<string, VariantValue>> Request(DBusConnection bus, Func<string, Task<ObjectPath>> ask, CancellationToken cancel) =>
-        Portal.Request(bus, Access.RemoteDesktop.Missing, ask, cancel);
+        Portal.Request(bus, Words.Access.AllowScreenAndInput, ask, cancel);
 
     // Start starts a session on a connection of xenon's own, which it keeps,
     // since the portal ends the session when that connection closes. A start
@@ -144,7 +144,7 @@ static class RemoteSession
 
         if ((started["devices"].GetUInt32() & (keyboard | pointer)) != (keyboard | pointer))
         {
-            throw new UnauthorizedAccessException(Access.RemoteDesktop.Missing);
+            throw new UnauthorizedAccessException(Words.Access.AllowScreenAndInput);
         }
         if (started.TryGetValue("restore_token", out var restoreToken))
         {

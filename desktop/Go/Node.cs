@@ -17,6 +17,9 @@ record Peer(string Name, bool Online, string OS, PeerState? State)
 // Model is the ID of the model the device answers with, or "" with none;
 // Presses says it can press on itself now, so it can be controlled;
 // BuddyFor are the devices it presses on as their Bluetooth keyboard.
+// Need is Go's "Needs your OK" card: the access a tool waits for, or nulls for none.
+record Need(string? Id, string? Access);
+
 record PeerState(string Label, string Kind, string? Model, string Platform = "", bool Presses = false, string[]? BuddyFor = null);
 
 // Node is this computer on the network. It runs xenon and answers tool calls
@@ -55,13 +58,23 @@ sealed class Node
     // The tool calls under way, by id, so Go can cancel one. Only the UI thread uses it.
     readonly Dictionary<string, CancellationTokenSource> runningTools = [];
     public string? Name { get; private set; }
+    public Need? Need { get; private set; }
     public Peer[] Peers { get; private set; } = [];
 
+    // Shown is how device's row shows it: its label, else its network name.
+    public string Shown(string device) => Peers.FirstOrDefault(peer => peer.Name == device)?.Shown ?? device;
+
     // CanPress says something can press on device now, so it can be
-    // controlled: device itself, or an online device paired with it as its keyboard.
+    // controlled: device itself, or this computer or an online device paired
+    // with it as its keyboard.
     public bool CanPress(string device) =>
         Peers.Any(peer => peer.Online && peer.Name == device && peer.State?.Presses == true) ||
+        buddyFor.Contains(device) ||
         Peers.Any(peer => peer.Online && peer.State?.BuddyFor?.Contains(device) == true);
+
+    // Accounts are the sign-ins to model providers, such as ChatGPT, as Go's
+    // "accounts" lists them and its "account" event updates them.
+    public Account[] Accounts { get; private set; } = [];
 
     // Sources are the ways this computer can answer, as Go's "sources" says.
     public Source[] Sources { get; private set; } = [];
@@ -71,6 +84,9 @@ sealed class Node
 
     // Providers are Go's "models", read once.
     public Provider[] Providers { get; private set; } = [];
+
+    // Label is what people call this computer.
+    public static string Label => Environment.MachineName;
 
     // A computer with its own battery counts as a laptop.
     public static string Kind => DeviceState.HasBattery() ? "laptop" : "desktop";
@@ -91,8 +107,11 @@ sealed class Node
     // ControlledBy is the device pressing on this computer now, if any.
     public string? ControlledBy { get; private set; }
 
-    // Own is the part of this device's state the app shows.
-    record Own(string? ControlledBy);
+    // The devices this computer is paired with as their keyboard.
+    string[] buddyFor = [];
+
+    // Own is the part of this device's state the app shows and uses.
+    record Own(string? ControlledBy, string[]? BuddyFor);
 
     // The watches for plugins' events run for the app's life and tell whichever Bind is in use.
     public Node()
@@ -215,9 +234,117 @@ sealed class Node
         Changed?.Invoke();
     }
 
+    // ReloadProviders asks Go for the providers again, as signing in adds an
+    // account's; the list changes only once Go answers, and its error is thrown.
+    async Task ReloadProviders(Bind xenon)
+    {
+        Providers = await Task.Run(() => xenon.Call<Provider[]>("models", new { }));
+        Changed?.Invoke();
+    }
+
     // ModelName is a model's name as its provider lists it, or its ID when unknown.
     public string ModelName(string id) =>
         Providers.SelectMany(provider => provider.Models).FirstOrDefault(model => model.Id == id)?.Name ?? id;
+
+    // FirstModelOf is the first model provider lists, or null before the list is loaded.
+    public string? FirstModelOf(string provider) =>
+        Providers.FirstOrDefault(listed => listed.Id == provider)?.Models.FirstOrDefault()?.Id;
+
+    // WithSize follows text with the size of the model id offered here, if it
+    // has one; a no-break space keeps "6.2 GB" on one line. By hand, as .NET
+    // has no file-size format, like Android's Formatter or Apple's ByteCountFormatter.
+    public string WithSize(string id, string text)
+    {
+        var size = Providers.FirstOrDefault(provider => provider.Id == "local")?.Models.FirstOrDefault(model => model.Id == id)?.Size ?? 0;
+        return size == 0 ? text : Words.Model.WithSize(text, size >= 1_000_000_000 ? $"{size / 1e9:0.0}\u00A0GB" : $"{size / 1e6:0}\u00A0MB");
+    }
+
+    // ListAccounts asks Go for the sign-ins, which its "account" event then keeps current.
+    public async Task ListAccounts()
+    {
+        if (Xenon is not { } xenon)
+        {
+            return;
+        }
+        try
+        {
+            Accounts = await Task.Run(() => xenon.Call<Account[]>("accounts", new { }));
+        }
+        catch (InvalidOperationException)
+        {
+            return; // the key and the download still work
+        }
+        Changed?.Invoke();
+    }
+
+    // UseAccount signs in to provider's account in the browser, which can take
+    // minutes, then answers with the first model its plan offers, which Go
+    // lists only once it's signed in. It throws why it couldn't.
+    public async Task UseAccount(string provider)
+    {
+        if (Xenon is not { } xenon)
+        {
+            return;
+        }
+        var signedIn = await Task.Run(() => xenon.Call<Account>("account.signIn", new { provider }));
+        if (signedIn.Problem is { } why)
+        {
+            throw new InvalidOperationException(GoJson.Say(why));
+        }
+        await ReloadProviders(xenon);
+        if (FirstModelOf(provider) is not { } first)
+        {
+            throw new InvalidOperationException(Words.Account.SignInFailed(signedIn.Name));
+        }
+        await UseModel(new Choice(provider, first));
+    }
+
+    // CancelSignIn ends the sign-in under way, as when the person gives up on
+    // its browser page; it may have ended already.
+    public async Task CancelSignIn(string provider)
+    {
+        if (Xenon is not { } xenon)
+        {
+            return;
+        }
+        try
+        {
+            await Task.Run(() => xenon.Call<JsonElement>("account.cancel", new { provider }));
+        }
+        catch (InvalidOperationException)
+        {
+            // The sign-in had ended already.
+        }
+    }
+
+    // EndpointPresets are the servers xenon fills the form in for, such as Ollama.
+    public async Task<EndpointPreset[]> EndpointPresets() =>
+        Xenon is { } xenon ? await xenon.CallAsync<EndpointPreset[]>("endpoint.presets", new { }) : [];
+
+    // EndpointModels are the models the server lists, none when it doesn't. Go's
+    // reason for a wrong URL or key comes back as the exception's message.
+    public async Task<string[]> EndpointModels(EndpointForm form) =>
+        Xenon is { } xenon ? await xenon.CallAsync<string[]>("endpoint.models", form) : [];
+
+    // AddEndpoint has Go check and keep the server, then answers with its model.
+    public async Task AddEndpoint(EndpointForm form)
+    {
+        if (Xenon is { } xenon)
+        {
+            var added = await xenon.CallAsync<AddedEndpoint>("endpoint.add", form);
+            await UseModel(new Choice(added.Provider, added.Model));
+        }
+    }
+
+    // RemoveSource signs out of an account, forgets a provider's key or server, or
+    // deletes a model downloaded here; Go refuses the one in use.
+    public async Task RemoveSource(Source source)
+    {
+        if (Xenon is { } xenon)
+        {
+            await Task.Run(() => xenon.Call<JsonElement>("source.remove", new { id = source.Id }));
+        }
+    }
 
     // ListSources asks Go for the sources, which its "sources" event then keeps current.
     public async Task ListSources()
@@ -269,12 +396,17 @@ sealed class Node
             case "plugins":
                 PluginsChanged?.Invoke();
                 return;
+            case "account":
+                var account = json.Deserialize<Account>(GoJson.Options)!;
+                Accounts = [.. Accounts.Where(known => known.Provider != account.Provider), account];
+                break;
             case "status":
                 Status = json.RootElement.TryGetProperty("word", out _) ? GoJson.Say(json.RootElement) : null;
                 break;
             case "state":
                 var own = json.Deserialize<Own>(GoJson.Options);
                 ControlledBy = own?.ControlledBy is { Length: > 0 } by ? by : null;
+                buddyFor = own?.BuddyFor ?? [];
                 break;
             case "encode":
             case "keyframe":
@@ -297,6 +429,13 @@ sealed class Node
             case "tool":
                 _ = Answer(json.RootElement.Clone());
                 return;
+            case "need":
+                Need = json.Deserialize<Need>(GoJson.Options);
+                if (global::Xenon.Access.Named(Need?.Access) is { } access)
+                {
+                    _ = access.NotifyIfAway();
+                }
+                break;
             case "notify":
                 Notices.Show(this, json.Deserialize<Notice>(GoJson.Options)!);
                 return;
@@ -331,14 +470,23 @@ sealed class Node
     {
         ["dir"] = Network,
         ["hostname"] = Environment.MachineName.ToLowerInvariant(),
-        ["label"] = Environment.MachineName,
+        ["label"] = Label,
         ["kind"] = Kind,
         ["platform"] = OperatingSystem.IsWindows() ? "windows" : "linux",
+        // A computer with Bluetooth can be another device's keyboard, mouse
+        // and touchscreen, and an iPhone's doorbell; Go says which devices it
+        // can be one for.
+        ["buddy"] = Radio.Present,
+        ["touch"] = Radio.Present,
+        ["doorbell"] = Radio.Present,
         ["zone"] = Zone(),
         ["model"] = model,
         ["tools"] = Tools.Names,
         ["hears"] = Heard.Kinds,
         ["noticeReply"] = Notices.CanReply,
+        ["version"] = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3),
+        ["language"] = System.Globalization.CultureInfo.CurrentUICulture.Name,
+        ["source"] = "direct",
         ["libs"] = AppContext.BaseDirectory, // llama-server for local models, packed next to the app
     }, GoJson.Options);
 

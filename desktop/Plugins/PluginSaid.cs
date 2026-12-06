@@ -1,5 +1,3 @@
-using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Media;
 
 namespace Xenon;
@@ -33,7 +31,7 @@ static class PluginSaid
     };
 
     // Glyph is the icon of a plugin's first trigger kind, the plugin's own when that has none.
-    public static Geometry? Glyph(Plugin plugin) => Icon(plugin.When.FirstOrDefault() switch
+    public static Geometry? Glyph(Plugin plugin) => ChoiceRow.Icon(plugin.When.FirstOrDefault() switch
     {
         { At: not null } => "IconClock",
         { On: "notice" or "notice_removed" } => "IconNotifications",
@@ -43,8 +41,6 @@ static class PluginSaid
         { On: "presence" } => "IconDevices",
         _ => "IconPlugins",
     });
-
-    public static Geometry? Icon(string key) => Application.Current?.FindResource(key) as Geometry;
 
     // Summary is the one line under a plugin's name: why it isn't running, or what sets it off.
     public static string Summary(Plugin plugin, bool paused) =>
