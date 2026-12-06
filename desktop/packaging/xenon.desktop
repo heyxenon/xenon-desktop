@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=xenon
+Comment=Talk to xenon and let it use this computer and your other devices
+Exec=/usr/lib/xenon/Xenon.Desktop
+Icon=xenon
+Terminal=false
+Categories=Utility;

@@ -13,6 +13,10 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
+#if WINDOWS
+        // Velopack runs xenon during install and update to set it up, and quits it after.
+        Velopack.VelopackApp.Build().Run();
+#endif
         if (Instance.Knock(args) is { } answer)
         {
             if (answer.Length > 0)
@@ -29,9 +33,12 @@ static class Program
 sealed partial class App : Application
 {
     readonly Node node = new();
+    readonly Update update;
     MainWindow? window;
     Screens? screens;
     AskPanel? panel;
+
+    public App() => update = new Update(node);
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
@@ -84,7 +91,7 @@ sealed partial class App : Application
     {
         if (window == null)
         {
-            window = new MainWindow(node, screens!);
+            window = new MainWindow(node, screens!, update);
             // Closing it only hides it, but a window closed from outside
             // xenon can't be shown again, so the next open makes a new one.
             window.Closed += (_, _) => window = null;

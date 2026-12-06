@@ -1,0 +1,24 @@
+# The .deb, from the published app in ../publish; package.sh fills in
+# VERSION and ARCH.
+name: xenon
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+maintainer: xenon <hello@heyxenon.com>
+description: Talk to xenon and let it use this computer and your other devices.
+homepage: https://heyxenon.com
+contents:
+  - src: ./publish
+    dst: /usr/lib/xenon
+    type: tree
+  - src: ./packaging/xenon.desktop
+    dst: /usr/share/applications/xenon.desktop
+  - src: ./Assets/app-icon-256.png
+    dst: /usr/share/icons/hicolor/256x256/apps/xenon.png
+overrides:
+  deb:
+    # pkexec installs updates; GStreamer reads Wayland screens; AT-SPI and the
+    # portal read and press on the desktop.
+    depends: [pkexec | policykit-1, libgstreamer1.0-0, libgstreamer-plugins-base1.0-0, at-spi2-core, xdg-desktop-portal, libx11-6, libxi6, libxtst6, libfontconfig1]
+deb:
+  compression: xz
