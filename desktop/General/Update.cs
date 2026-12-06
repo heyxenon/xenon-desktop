@@ -122,7 +122,7 @@ sealed partial class Update
             throw new InvalidOperationException(Words.General.UpdateUnreachable);
         }
         var ask = new { platform, build = Build, metered = Metered(), now };
-        return await Task.Run(() => xenon.Call<Found>("update", ask));
+        return await xenon.CallAsync<Found>("update", ask);
     }
 
     // Shutting down the usual way lets Go leave the network first.
