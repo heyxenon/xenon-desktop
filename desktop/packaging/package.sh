@@ -1,7 +1,6 @@
 #!/bin/sh
 # Builds xenon-linux-<arch>.deb, for this computer's architecture or ARCH=amd64|arm64:
 # VERSION=0.2.0 ARCH=arm64 packaging/package.sh
-# The build number is the release commit's time in minutes, which only grows.
 set -e
 cd "$(dirname "$0")/.."
 export VERSION="${VERSION:-0.1.0}" ARCH="${ARCH:-$(dpkg --print-architecture)}"

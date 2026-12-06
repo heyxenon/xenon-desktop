@@ -14,9 +14,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationIcon>Assets/app-icon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <!-- Build counts releases, for the update list: the release commit's time
-         in minutes, set with -p:Build=. Too big for a version part, so it
-         rides as assembly metadata. -->
+    <!-- Build is the release commit's time in minutes, too big for a version part. -->
     <Version>0.1.0</Version>
     <Build Condition="'$(Build)' == ''">1</Build>
   </PropertyGroup>

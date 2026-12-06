@@ -4,39 +4,36 @@ using Avalonia.Controls.ApplicationLifetimes;
 
 namespace Xenon;
 
-// Update keeps xenon current: it looks for a newer build once Go runs, then
-// once a day, and whenever the person presses Check for updates. Each OS
-// finds and installs it its own way, in Update.Linux.cs and Update.Windows.cs.
+// Update looks for a newer build once Go runs, then daily, and when the person
+// presses Check for updates. Go downloads and checks it; each OS installs it
+// in Update.Linux.cs or Update.Windows.cs.
 sealed partial class Update
 {
     readonly Node node;
 
-    // Running is this build's version, as people see it.
+    // Go's answer; File is null when there is no newer build.
+    record Found(string? Version, string? File, string? Sha256);
+
     public static readonly string Running = typeof(Update).Assembly.GetName().Version!.ToString(3);
 
-    // Build is this build's number, which the update list compares.
-    static readonly long Build = long.TryParse(
-        typeof(Update).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(meta => meta.Key == "Build")?.Value, out var build) ? build : 1;
+    // The release commit's time in minutes, which the update list compares.
+    static readonly long Build = long.Parse(
+        typeof(Update).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().First(meta => meta.Key == "Build").Value!);
 
-    // Status is the line under Check for updates: checking, up to date, or
-    // what went wrong, which Failed marks.
-    public string? Status { get; private set; }
-    public bool Failed { get; private set; }
-
-    // Ready is the version downloaded and waiting for a restart.
-    public string? Ready { get; private set; }
-
-    // Debug builds stay as built.
 #if DEBUG
     public static bool Can => false;
 #else
     public static bool Can => Installed;
 #endif
 
-    // Busy is true while a check the person started or an install runs.
+    // The line under Check for updates; only the person's own check sets it.
+    public string? Status { get; private set; }
+    public bool Failed { get; private set; }
     public bool Busy { get; private set; }
 
-    // Changed comes on the UI thread with each change above.
+    // The version waiting for a restart.
+    public string? Ready { get; private set; }
+
     public event Action? Changed;
 
     public Update(Node node)
@@ -48,7 +45,7 @@ sealed partial class Update
         }
     }
 
-    // The node starts again whenever the model changes; the daily look starts once.
+    // The node starts again whenever the model changes.
     void FirstStart()
     {
         node.Started -= FirstStart;
@@ -65,15 +62,12 @@ sealed partial class Update
         while (await day.WaitForNextTickAsync());
     }
 
-    // Check is the person's own look, which says how it went.
     public async Task Check()
     {
         Show(Words.General.Checking, busy: true);
         await Look(now: true);
     }
 
-    // A look the person didn't ask for only shows a build that is ready, and
-    // leaves the status line to whatever the person started.
     async Task Look(bool now)
     {
         string? failed = null;
@@ -95,9 +89,7 @@ sealed partial class Update
         }
     }
 
-    // Install puts the waiting build in place and restarts into it. Put
-    // answers false when the person closed the password prompt, which leaves
-    // things as they were.
+    // Put answers false when the person closed the password prompt.
     public async Task Install()
     {
         Show(Words.General.Installing, busy: true);
@@ -122,9 +114,17 @@ sealed partial class Update
         Changed?.Invoke();
     }
 
-    // Quit closes xenon the usual way, so Go leaves the network first.
-    static void Quit() => (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown();
+    // Before Go runs there is nothing to ask, so a check can't reach the list.
+    async Task<Found> Ask(string platform, bool now)
+    {
+        if (node.Xenon is not { } xenon)
+        {
+            throw new InvalidOperationException(Words.General.UpdateUnreachable);
+        }
+        var ask = new { platform, build = Build, metered = Metered(), now };
+        return await Task.Run(() => xenon.Call<Found>("update", ask));
+    }
 
-    // Charging counts a computer without a battery as plugged in.
-    bool Charging => node.Power?.Plugged ?? true;
+    // Shutting down the usual way lets Go leave the network first.
+    static void Quit() => (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown();
 }

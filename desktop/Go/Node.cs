@@ -154,14 +154,14 @@ sealed class Node
         Changed?.Invoke();
         _ = ListSources(); // the chat's Start shows for a model on this computer
         // Go takes the first power it hears as how things are, so it gets the power heard before it started.
-        if (Power is { } now)
+        if (power is { } now)
         {
             Tell(now);
         }
     }
 
-    // Power is the power as this computer last heard it, or null without a battery.
-    public Power? Power { get; private set; }
+    // Power is the power as this computer last heard it.
+    Power? power;
 
     // Heard events wait here to go to Go one at a time, in the order heard.
     readonly Channel<object> queue = Channel.CreateUnbounded<object>(new() { SingleReader = true });
@@ -171,7 +171,7 @@ sealed class Node
     {
         if (heard is Power now)
         {
-            Power = now;
+            power = now;
         }
         queue.Writer.TryWrite(heard);
     }

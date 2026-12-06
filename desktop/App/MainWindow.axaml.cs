@@ -72,7 +72,7 @@ sealed partial class MainWindow : Window
         }
     }
 
-    // Back from General to the sign-in, which catches up on what changed meanwhile.
+    // The sign-in may have moved on while General was open.
     void ShowJoining()
     {
         intro.Content = joining;

@@ -9,7 +9,7 @@ sealed partial class GeneralPage : UserControl
     readonly Update update;
     readonly Action? onBack;
 
-    // With onBack, the page covers the sign-in screen and Back returns to it.
+    // onBack is for the page opened over the sign-in.
     public GeneralPage(Update update, Action? onBack = null)
     {
         InitializeComponent();
@@ -23,7 +23,6 @@ sealed partial class GeneralPage : UserControl
 
     void OnBack(object? sender, RoutedEventArgs e) => onBack?.Invoke();
 
-    // A Debug build, or one run from source, shows only its version.
     void Show()
     {
         updateRows.Children.Clear();

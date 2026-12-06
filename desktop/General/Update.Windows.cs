@@ -1,18 +1,19 @@
+using System.Security.Cryptography;
+using System.Text.Json;
 using Velopack;
 using Velopack.Sources;
 using Windows.Networking.Connectivity;
 
 namespace Xenon;
 
-// Velopack finds, downloads and installs the build from its own feed. Its
-// feed isn't signed, so a build is taken only when its full package matches
-// the windows-x64 entry of xenon's signed list; Velopack then checks the
-// download against that same hash.
+// Go downloads Velopack's full package from the signed list and checks it.
+// Velopack then installs only that file: it reads Go's update folder as its
+// feed, with a feed file written here from what Go checked.
 sealed partial class Update
 {
-    record Signed(string? Sha256, long Size);
+    static readonly string folder = Path.Combine(Node.Network, "update");
 
-    static readonly UpdateManager manager = new(new SimpleWebSource("https://heyxenon.com/files/windows"));
+    static readonly UpdateManager manager = new(new SimpleFileSource(new DirectoryInfo(folder)));
 
     UpdateInfo? found;
 
@@ -21,41 +22,42 @@ sealed partial class Update
 
     async Task<string?> Find(bool now)
     {
-        if (node.Xenon is not { } xenon || (!now && Metered() && !Charging))
+        var answer = await Ask("windows", now);
+        if (answer.File == null)
         {
             return null;
         }
-        UpdateInfo? newer = null;
-        await Unreachable(async () => newer = await manager.CheckForUpdatesAsync());
-        if (newer == null)
-        {
-            return null;
-        }
-        var signed = await Task.Run(() => xenon.Call<Signed>("update.release", new { platform = "windows-x64" }));
-        if (!Matches(newer.TargetFullRelease, signed))
-        {
-            throw new InvalidOperationException(Words.General.UpdateUnsigned);
-        }
-        await Unreachable(() => manager.DownloadUpdatesAsync(newer));
-        found = newer;
-        return newer.TargetFullRelease.Version.ToString();
-    }
-
-    // A list without the entry has an empty hash, which matches nothing.
-    static bool Matches(VelopackAsset package, Signed signed) =>
-        package.Size == signed.Size && !string.IsNullOrEmpty(signed.Sha256) && string.Equals(package.SHA256, signed.Sha256, StringComparison.OrdinalIgnoreCase);
-
-    // Unreachable turns Velopack's network failures into the words Go uses for its own.
-    static async Task Unreachable(Func<Task> fetch)
-    {
         try
         {
-            await fetch();
+            await WriteFeed(answer);
+            found = await manager.CheckForUpdatesAsync();
+            if (found != null)
+            {
+                await manager.DownloadUpdatesAsync(found);
+            }
         }
-        catch (Exception failure) when (failure is HttpRequestException or IOException or TaskCanceledException)
+        catch (Exception failure) // Velopack reports its failures as plain exceptions
         {
-            throw new InvalidOperationException(Words.General.UpdateUnreachable, failure);
+            throw new InvalidOperationException(Words.General.InstallFailed, failure);
         }
+        return found != null ? answer.Version : null;
+    }
+
+    // releases.win.json is the feed Velopack reads for its default Windows channel.
+    static async Task WriteFeed(Found answer)
+    {
+        await using var package = File.OpenRead(answer.File!);
+        var asset = new
+        {
+            PackageId = manager.AppId,
+            answer.Version,
+            Type = "Full",
+            FileName = Path.GetFileName(answer.File),
+            SHA1 = Convert.ToHexString(await SHA1.HashDataAsync(package)),
+            SHA256 = answer.Sha256?.ToUpperInvariant(),
+            Size = package.Length,
+        };
+        await File.WriteAllTextAsync(Path.Combine(folder, "releases.win.json"), JsonSerializer.Serialize(new { Assets = new[] { asset } }));
     }
 
     // Fixed and Variable are the costs of a metered connection.
@@ -65,7 +67,14 @@ sealed partial class Update
     // Velopack's updater waits for xenon to quit, installs, and starts it again.
     Task<bool> Put()
     {
-        manager.WaitExitThenApplyUpdates(found!.TargetFullRelease, silent: true, restart: true);
+        try
+        {
+            manager.WaitExitThenApplyUpdates(found!.TargetFullRelease, silent: true, restart: true);
+        }
+        catch (Exception failure) // as above
+        {
+            throw new InvalidOperationException(Words.General.InstallFailed, failure);
+        }
         Quit();
         return Task.FromResult(true);
     }

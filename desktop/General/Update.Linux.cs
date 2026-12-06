@@ -4,12 +4,9 @@ using System.Runtime.InteropServices;
 
 namespace Xenon;
 
-// Go fetches and checks the build; xenon installs it as it was installed:
-// the .deb through apt, or the AppImage by replacing its file.
+// The .deb goes in through apt; the AppImage file is replaced.
 sealed partial class Update
 {
-    record Found(string? Version, string? File);
-
     static readonly string? appImage = Environment.GetEnvironmentVariable("APPIMAGE") is { Length: > 0 } path ? path : null;
 
     // The list entry this install takes, or null for a build run from source.
@@ -18,7 +15,7 @@ sealed partial class Update
     // pkexec's exit code when the person closed its password prompt.
     const int dismissed = 126;
 
-    string? file;
+    Found? found;
 
     static bool Installed => platform != null;
 
@@ -38,14 +35,9 @@ sealed partial class Update
 
     async Task<string?> Find(bool now)
     {
-        if (node.Xenon is not { } xenon)
-        {
-            return null;
-        }
-        var ask = new { platform, build = Build, metered = Metered(), charging = Charging, now };
-        var found = await Task.Run(() => xenon.Call<Found>("update", ask));
-        file = found.File;
-        return found.Version;
+        var answer = await Ask(platform!, now);
+        found = answer.File != null ? answer : found;
+        return answer.Version;
     }
 
     static bool Metered()
@@ -54,9 +46,31 @@ sealed partial class Update
         return Gio.NetworkMonitorHelper.GetDefault().GetNetworkMetered();
     }
 
+    // $1 is Go's file and $2 its SHA-256. The copy is checked again where
+    // only the installer can write, so nobody swaps it after Go's check.
+    const string copyAndCheck = """
+        set -e
+        dir=$(mktemp -d)
+        trap 'rm -rf "$dir"' EXIT
+        file="$dir/$(basename "$1")"
+        cp -- "$1" "$file"
+        echo "$2  $file" | sha256sum -c --quiet
+
+        """;
+
+    const string installDeb = copyAndCheck + """
+        apt-get install -y "$file"
+        """;
+
+    // $3 is the AppImage, renamed over so it is never half written.
+    const string replaceAppImage = copyAndCheck + """
+        install -m 755 "$file" "$3.new"
+        mv -f "$3.new" "$3"
+        """;
+
     async Task<bool> Put()
     {
-        var installed = appImage != null ? await ReplaceAppImage(appImage, file!) : await AsRoot("apt-get", "install", "-y", file!);
+        var installed = appImage != null ? await ReplaceAppImage(appImage) : await AsRoot("sh", "-c", installDeb, "sh", found!.File!, found.Sha256!);
         if (installed)
         {
             Relaunch(appImage ?? Environment.ProcessPath!);
@@ -65,17 +79,14 @@ sealed partial class Update
         return installed;
     }
 
-    // The new file goes in beside the old and is renamed over it, so the
-    // AppImage is never half written. A folder xenon may not write to asks for a password.
-    static async Task<bool> ReplaceAppImage(string target, string update)
+    // A folder xenon may not write to asks for a password.
+    async Task<bool> ReplaceAppImage(string target)
     {
-        var next = Path.Combine(Path.GetDirectoryName(target)!, $".{Path.GetFileName(target)}.new");
-        string[] replace = ["sh", "-c", "install -m 755 \"$1\" \"$2\" && mv -f \"$2\" \"$3\"", "sh", update, next, target];
+        string[] replace = ["sh", "-c", replaceAppImage, "sh", found!.File!, found.Sha256!, target];
         return await Run(replace) == 0 || await AsRoot(replace);
     }
 
-    // AsRoot runs a command through pkexec's password prompt, and answers
-    // false when the person closed the prompt.
+    // AsRoot answers false when the person closed pkexec's password prompt.
     static async Task<bool> AsRoot(params string[] command)
     {
         var exit = await Run(["pkexec", .. command]);

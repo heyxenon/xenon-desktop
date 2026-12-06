@@ -49,7 +49,7 @@ static class Startup
 
     public static void Disable() => File.Delete(entry);
 
-    // An AppImage runs from a folder that is gone once it quits, so its own file starts it.
+    // An AppImage runs from a folder that is gone once it quits.
     static string Program() => Environment.GetEnvironmentVariable("APPIMAGE") is { Length: > 0 } appImage ? appImage : Environment.ProcessPath!;
 
     // InstallIcon puts xenon's icon where desktop files find it by name.
