@@ -37,6 +37,9 @@ sealed partial class AddSections : UserControl
         var key = new ChoiceRow(Words.Model.UseKey, null, ChoiceMark.None).Lead("IconKey").Trailing(ChoiceRow.Chevron());
         key.Click += (_, _) => open(Words.Model.UseKey, new KeyForm(node, close));
         ChoiceRow.AddTo(rows, key);
+        var server = new ChoiceRow(Words.Model.UseServer, null, ChoiceMark.None).Lead("IconKey").Trailing(ChoiceRow.Chevron());
+        server.Click += (_, _) => open(Words.Model.UseServer, new EndpointFormView(node, close));
+        ChoiceRow.AddTo(rows, server);
         var download = new ChoiceRow(Words.Model.Download, null, ChoiceMark.None).Lead("IconDownload").Trailing(ChoiceRow.Chevron());
         download.Click += (_, _) => open(Words.Model.Download, new DownloadList(node));
         ChoiceRow.AddTo(rows, download);
