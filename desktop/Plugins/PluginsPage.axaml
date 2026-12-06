@@ -1,6 +1,5 @@
-<!-- The programs xenon wrote to run on each device, a section per device,
-     each with what sets it off, what it does and a switch; Run now and Remove
-     are in a row's menu, and opening a row shows its last runs. -->
+<!-- The programs xenon wrote to run on each device, under Pause all: a card
+     per device, a row per plugin with a switch; a click opens the plugin. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:design="clr-namespace:Xenon.Design"
@@ -10,11 +9,15 @@
     <StackPanel MaxWidth="640" Margin="24" Spacing="24">
       <TextBlock Classes="title" Text="{x:Static design:Words+Plugins.Title}" />
 
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="4,0">
-        <TextBlock Text="{x:Static design:Words+Plugins.PauseAll}" VerticalAlignment="Center" />
-        <ToggleSwitch x:Name="pause" Grid.Column="1" OnContent="" OffContent="" Click="OnPause"
-                      AutomationProperties.Name="{x:Static design:Words+Plugins.PauseAll}" />
-      </Grid>
+      <Border Classes="card">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" RowDefinitions="Auto,Auto">
+          <TextBlock Text="{x:Static design:Words+Plugins.PauseAll}" VerticalAlignment="Center" />
+          <ToggleSwitch x:Name="pause" Grid.Column="1" OnContent="" OffContent="" Click="OnPause"
+                        AutomationProperties.Name="{x:Static design:Words+Plugins.PauseAll}" />
+          <TextBlock x:Name="pausedLine" Grid.Row="1" Classes="caption" TextWrapping="Wrap" IsVisible="False"
+                     Text="{x:Static design:Words+Plugins.PausedAll}" AutomationProperties.LiveSetting="Polite" />
+        </Grid>
+      </Border>
 
       <StackPanel x:Name="none" Spacing="4">
         <TextBlock Text="{x:Static design:Words+Plugins.None}" />

@@ -22,7 +22,7 @@ sealed partial class MainWindow : Window
         this.node = node;
         chatList = new ChatList(node, () => chat);
         chatList.Picked += () => body.Content = chat;
-        chatList.OpenDeleted += NewChat;
+        chatList.OpenDeleted += () => NewChat();
         chatsPane.Content = chatList;
         joining.Done += OnJoined;
         node.Started += OnStarted;
@@ -186,15 +186,19 @@ sealed partial class MainWindow : Window
 
     void OnPermissions(object? sender, RoutedEventArgs e) => ShowPage(new PermissionsPage(screens));
 
-    void OnPlugins(object? sender, RoutedEventArgs e) => ShowPage(new PluginsPage(node));
+    void OnPlugins(object? sender, RoutedEventArgs e) => ShowPage(new PluginsPage(node, NewChat, ShowChat));
 
     void OnNewChat(object? sender, RoutedEventArgs e) => NewChat();
 
-    public void NewChat()
+    public void NewChat(string? draft = null)
     {
         chatList.Unpick();
         chat?.Open(null);
         ShowChat();
+        if (draft != null)
+        {
+            chat?.Draft(draft);
+        }
     }
 
     void OnChangeModel(object? sender, RoutedEventArgs e) => ShowModelPage();

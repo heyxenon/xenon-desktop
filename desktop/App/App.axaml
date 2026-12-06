@@ -160,6 +160,15 @@
     <Style Selector="Border.badge.online">
       <Setter Property="BorderBrush" Value="{DynamicResource Ok}" />
     </Style>
+    <Style Selector="Border.badge.fail">
+      <Setter Property="BorderBrush" Value="{DynamicResource Fail}" />
+    </Style>
+    <Style Selector="Border.tag">
+      <Setter Property="BorderBrush" Value="{DynamicResource Rule}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="{StaticResource RadiusControl}" />
+      <Setter Property="Padding" Value="6,1" />
+    </Style>
     <Style Selector="Border.badge PathIcon">
       <Setter Property="Width" Value="18" />
       <Setter Property="Height" Value="18" />

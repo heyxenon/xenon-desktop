@@ -100,6 +100,13 @@ sealed partial class ChatView : UserControl
 
     public void FocusBox() => input.Focus();
 
+    // Draft puts text in the input for the person to send or change.
+    public void Draft(string text)
+    {
+        input.Text = text;
+        input.CaretIndex = text.Length;
+    }
+
     // Shows why an action the window took for this chat failed.
     public void Tell(string why)
     {

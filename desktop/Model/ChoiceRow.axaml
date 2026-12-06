@@ -10,7 +10,10 @@
       <PathIcon x:Name="icon" />
     </Border>
     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-      <TextBlock x:Name="title" TextTrimming="CharacterEllipsis" />
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <TextBlock x:Name="title" TextTrimming="CharacterEllipsis" />
+        <Border x:Name="tag" Classes="tag" IsVisible="False"><TextBlock x:Name="tagText" Classes="caption" /></Border>
+      </StackPanel>
       <TextBlock x:Name="detail" Classes="caption" TextWrapping="Wrap" IsVisible="False" />
     </StackPanel>
     <PathIcon x:Name="check" Grid.Column="2" VerticalAlignment="Center" Data="{StaticResource IconCheck}" Width="14" Height="14" Foreground="{DynamicResource Link}" IsVisible="False" />

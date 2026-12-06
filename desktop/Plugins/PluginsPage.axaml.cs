@@ -6,17 +6,25 @@ using Avalonia.Media;
 
 namespace Xenon;
 
+// draftChat opens a new chat with text for the person to send, and seeChats shows the chats.
 sealed partial class PluginsPage : UserControl
 {
     readonly Node node;
+    readonly Action<string> draftChat;
+    readonly Action seeChats;
+    readonly Control list;
 
-    // The rows the person opened, by device and plugin, kept open as the page refreshes.
-    readonly HashSet<(string Device, string Name)> opened = [];
+    // The latest listing, and the plugin opened from it, as its device and name.
+    Everywhere? latest;
+    (string Device, string Name)? opened;
 
-    public PluginsPage(Node node)
+    public PluginsPage(Node node, Action<string> draftChat, Action seeChats)
     {
         InitializeComponent();
         this.node = node;
+        this.draftChat = draftChat;
+        this.seeChats = seeChats;
+        list = (Control)Content!;
         Load();
         node.PluginsChanged += Load;
         DetachedFromVisualTree += (_, _) => node.PluginsChanged -= Load;
@@ -41,7 +49,9 @@ sealed partial class PluginsPage : UserControl
 
     void Show(Everywhere everywhere)
     {
+        latest = everywhere;
         pause.IsChecked = everywhere.Paused;
+        pausedLine.IsVisible = everywhere.Paused;
         devices.Children.Clear();
         for (var i = 0; i < everywhere.Devices.Length; i++)
         {
@@ -51,6 +61,35 @@ sealed partial class PluginsPage : UserControl
             }
         }
         none.IsVisible = everywhere.Devices.All(device => device.Plugins.Length == 0);
+        if (opened is { } key)
+        {
+            ShowOpened(key, everywhere);
+        }
+    }
+
+    // The opened plugin as it is now, or the list when it is gone.
+    void ShowOpened((string Device, string Name) key, Everywhere everywhere)
+    {
+        var at = everywhere.Devices.FirstOrDefault(device => device.Device == key.Device);
+        if (at?.Plugins.FirstOrDefault(plugin => plugin.Name == key.Name) is not { } plugin)
+        {
+            Close();
+            return;
+        }
+        var target = at == everywhere.Devices[0] ? null : at.Device;
+        Content = new PluginDetail(plugin, target, everywhere.Paused, Label(at.Device), node, Close, Try, draftChat, seeChats);
+    }
+
+    void Open(string device, string name)
+    {
+        opened = (device, name);
+        ShowOpened(opened.Value, latest!);
+    }
+
+    void Close()
+    {
+        opened = null;
+        Content = list;
     }
 
     // Section is a device's name over its plugins, or over why it shows none;
@@ -68,7 +107,7 @@ sealed partial class PluginsPage : UserControl
         }
         if (device.Problem != null)
         {
-            section.Children.Add(Problem(GoJson.Say(device.Problem)));
+            section.Children.Add(new TextBlock { Text = GoJson.Say(device.Problem), Classes = { "caption", "fail" }, TextWrapping = TextWrapping.Wrap });
         }
         else if (device.Plugins.Length == 0)
         {
@@ -79,194 +118,58 @@ sealed partial class PluginsPage : UserControl
             var rows = new StackPanel { Spacing = 2 };
             foreach (var plugin in device.Plugins)
             {
-                rows.Children.Add(Row(device.Device, here, plugin, paused));
+                rows.Children.Add(Row(device.Device, here ? null : device.Device, plugin, paused));
             }
             section.Children.Add(new Border { Classes = { "card" }, Padding = new(6), Child = rows });
         }
         return section;
     }
 
-    // A row opens to show the plugin's last runs, with its switch on the
-    // right; Go's calls name the device only when it isn't this one.
-    Control Row(string device, bool here, Plugin plugin, bool paused)
+    // A row opens the plugin, with its switch on the right; Go's calls name
+    // the device only when it isn't this one.
+    Control Row(string device, string? target, Plugin plugin, bool paused)
     {
-        var target = here ? null : device;
-        var key = (device, plugin.Name);
-        var runs = new StackPanel { Spacing = 2, Margin = new(10, 0, 10, 6), IsVisible = false };
-        var open = new Button { Classes = { "row" }, Content = About(plugin, Where(paused, target == null ? null : Label(target))) };
-        AutomationProperties.SetName(open, plugin.Title);
-        open.Click += (_, _) =>
-        {
-            runs.IsVisible = !runs.IsVisible;
-            if (runs.IsVisible)
-            {
-                opened.Add(key);
-                ShowRuns(runs, target, plugin.Name);
-            }
-            else
-            {
-                opened.Remove(key);
-            }
-        };
+        var open = new ChoiceRow(plugin.Title, PluginSaid.Summary(plugin, paused), ChoiceMark.None, PluginSaid.Glyph(plugin), online: plugin.On && !paused,
+            failed: plugin.Problem != null, tag: plugin.Prompt != null ? Words.Plugins.Thinks : null, ring: plugin.Problem != null);
+        open.Click += (_, _) => Open(device, plugin.Name);
         var on = new ToggleSwitch { IsChecked = plugin.On, OnContent = "", OffContent = "", VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, 10, 0) };
         AutomationProperties.SetName(on, plugin.Title);
         on.Click += (_, _) => Call("plugin.on", new { device = target, name = plugin.Name, on = on.IsChecked == true });
-        var run = new MenuItem { Header = Words.Plugins.RunNow };
-        run.Click += (_, _) => Call("plugin.run", new { device = target, name = plugin.Name });
-        var remove = new MenuItem { Header = Words.Common.Remove };
-        remove.Click += (_, _) => Call("plugin.remove", new { device = target, name = plugin.Name });
-        var row = new Grid { ColumnDefinitions = new("*,Auto"), RowDefinitions = new("Auto,Auto"), ColumnSpacing = 12 };
-        row.Children.Add(open);
-        row.Children.Add(on);
-        row.Children.Add(runs);
+        var row = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 12, Children = { open, on } };
         Grid.SetColumn(on, 1);
-        Grid.SetRow(runs, 1);
-        Grid.SetColumnSpan(runs, 2);
-        row.ContextMenu = new ContextMenu { Items = { run, remove } };
-        if (opened.Contains(key))
-        {
-            runs.IsVisible = true;
-            ShowRuns(runs, target, plugin.Name);
-        }
         return row;
     }
 
-    // Its title; whether Pause all holds it, where it is, whether it thinks or
-    // runs code and what sets it off; what it does, what it thinks about or
-    // uses, when it last ran and why that failed.
-    static StackPanel About(Plugin plugin, IEnumerable<string> where)
-    {
-        var about = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        about.Children.Add(new TextBlock { Text = plugin.Title, FontWeight = FontWeight.SemiBold });
-        var how = plugin.Prompt != null ? Words.Plugins.Thinks : Words.Plugins.RunsCode;
-        about.Children.Add(Caption(string.Join(" · ", where.Append(how).Concat(plugin.When.Select(Trigger)))));
-        about.Children.Add(Caption(plugin.About));
-        var does = plugin.Prompt is { } prompt ? $"“{prompt}”" : Words.Plugins.Uses(ToolNames(plugin.Tools ?? []));
-        about.Children.Add(Caption(does));
-        about.Children.Add(Caption(plugin.Ran is { } ran ? Words.Plugins.Ran(When(ran)) : Words.Plugins.NeverRan));
-        if (plugin.Problem != null)
-        {
-            about.Children.Add(Problem(Words.Plugins.Failed(GoJson.Say(plugin.Problem))));
-        }
-        return about;
-    }
-
-    // Where says that Pause all holds the plugin, and which device it is on when it isn't this one.
-    static IEnumerable<string> Where(bool paused, string? device)
-    {
-        if (paused)
-        {
-            yield return Words.Plugins.Paused;
-        }
-        if (device != null)
-        {
-            yield return Words.Plugins.OnDevice(device);
-        }
-    }
-
-    // ShowRuns fills an opened row with the plugin's last runs, newest first.
-    async void ShowRuns(StackPanel runs, string? device, string name)
-    {
-        runs.Children.Clear();
-        runs.Children.Add(new TextBlock { Text = Words.Plugins.Runs, Classes = { "caption" }, FontWeight = FontWeight.SemiBold });
-        if (node.Xenon is not { } xenon)
-        {
-            return;
-        }
-        try
-        {
-            var ran = await Task.Run(() => xenon.Call<PluginRun[]>("plugin.runs", new { device, name }));
-            if (ran.Length == 0)
-            {
-                runs.Children.Add(Caption(Words.Plugins.NeverRan));
-            }
-            foreach (var run in ran)
-            {
-                runs.Children.Add(Caption(RunLine(run)));
-            }
-        }
-        catch (InvalidOperationException failure)
-        {
-            runs.Children.Add(Problem(failure.Message));
-        }
-    }
-
-    // RunLine is how a run ended and when, why it didn't run as it should, and the tools it used.
-    static string RunLine(PluginRun run)
-    {
-        var when = When(run.At);
-        List<string> parts = [run.Outcome switch
-        {
-            "ran" => Words.Plugins.RunRan(when),
-            "late" => Words.Plugins.RunLate(when),
-            "skipped" => Words.Plugins.RunSkipped(when),
-            "failed" => Words.Plugins.RunFailed(when),
-            "refused" => Words.Plugins.RunRefused(when),
-            _ => Words.Plugins.RunRan(when), // an outcome newer than this app
-        }];
-        if (run.Why != null)
-        {
-            parts.Add(GoJson.Say(run.Why));
-        }
-        if (run.Tools is { Length: > 0 } tools)
-        {
-            parts.Add(Words.Plugins.Uses(ToolNames(tools)));
-        }
-        return string.Join(" · ", parts);
-    }
-
-    // Trigger says what one of a plugin's triggers waits for.
-    static string Trigger(When trigger) => trigger.At != null ? Words.Plugins.OnTime : trigger.On switch
-    {
-        "notice" => Words.Plugins.OnNotice,
-        "notice_removed" => Words.Plugins.OnNoticeRemoved,
-        "reply" => Words.Plugins.OnReply,
-        "power" => Words.Plugins.OnPower,
-        "screen" => Words.Plugins.OnScreen,
-        "place" => Words.Plugins.OnPlace,
-        "bluetooth" => Words.Plugins.OnBluetooth,
-        "focus" => Words.Plugins.OnFocus,
-        "signal" => Words.Plugins.OnSignal,
-        "presence" => Words.Plugins.OnPresence,
-        "motion" => Words.Plugins.OnMotion,
-        _ => Words.Plugins.OnRun,
-    };
-
-    // Label is how the Devices page names a device: its own label, else its network name.
-    string Label(string device) => node.Peers.FirstOrDefault(peer => peer.Name == device)?.Shown ?? device;
-
-    static string When(DateTimeOffset at) => at.ToLocalTime().ToString("g");
-
-    static string ToolNames(string[] tools) => string.Join(", ", tools.Select(Lines.ToolName));
-
-    static TextBlock Caption(string text) => new() { Text = text, Classes = { "caption" }, TextWrapping = TextWrapping.Wrap };
-
-    static TextBlock Problem(string text) => new() { Text = text, Classes = { "caption", "fail" }, TextWrapping = TextWrapping.Wrap };
+    // Label is how the Devices page names a device: its own label, else its network name; this computer's is the one it told the network.
+    string Label(string device) =>
+        node.Peers.FirstOrDefault(peer => peer.Name == device)?.Shown ?? (device == node.Name ? Environment.MachineName : device);
 
     void OnPause(object? sender, RoutedEventArgs e) => Call("plugins.pause", new { on = pause.IsChecked == true });
 
-    // Call does what the person asked; Go's "plugins" event then shows how things are.
-    async void Call(string name, object args)
+    // Call does what the person asked, and says why not; Go's "plugins" event then shows how things are.
+    async void Call(string name, object args) => Fail(await Try(name, args));
+
+    async Task<string?> Try(string name, object args)
     {
         if (node.Xenon is not { } xenon)
         {
-            return;
+            return null;
         }
-        failed.IsVisible = false;
         try
         {
             await Task.Run(() => xenon.Call<System.Text.Json.JsonElement>(name, args));
+            return null;
         }
         catch (InvalidOperationException failure)
         {
-            Fail(failure.Message);
+            return failure.Message;
         }
     }
 
     // Fail shows why a call failed, which Go already put in the person's words.
-    void Fail(string message)
+    void Fail(string? message)
     {
         failed.Text = message;
-        failed.IsVisible = true;
+        failed.IsVisible = message != null;
     }
 }

@@ -11,8 +11,8 @@ sealed partial class ChoiceRow : Button
     // Keeps Fluent's button look, which is keyed to Button.
     protected override Type StyleKeyOverride => typeof(Button);
 
-    // failed says the line under the name says why it failed.
-    public ChoiceRow(string title, string? detail, ChoiceMark mark, Geometry? icon = null, bool online = true, bool failed = false)
+    // failed says the line under the name says why it failed; tag is a small label by the name, and ring marks the badge as needing a fix.
+    public ChoiceRow(string title, string? detail, ChoiceMark mark, Geometry? icon = null, bool online = true, bool failed = false, string? tag = null, bool ring = false)
     {
         InitializeComponent();
         this.title.Text = title;
@@ -21,6 +21,9 @@ sealed partial class ChoiceRow : Button
         this.detail.Classes.Set("fail", failed);
         badge.IsVisible = icon != null;
         badge.Classes.Set("online", online);
+        badge.Classes.Set("fail", ring);
+        this.tag.IsVisible = tag != null;
+        tagText.Text = tag;
         this.icon.Data = icon;
         check.IsVisible = mark == ChoiceMark.Chosen;
         AutomationProperties.SetName(this, detail == null ? title : $"{title}, {detail}");
