@@ -209,7 +209,9 @@ sealed partial class WatchWindow : Window
     // into something else.
     void OnKeyboard(object? sender, RoutedEventArgs e) => area.Focus();
 
-    async void OnControl(object? sender, RoutedEventArgs e)
+    void OnControl(object? sender, RoutedEventArgs e) => Safe.Run(ToggleControl);
+
+    async Task ToggleControl()
     {
         if (controlling)
         {
@@ -226,6 +228,10 @@ sealed partial class WatchWindow : Window
         controlWord = Words.Watching.TakingControl(Shown);
         ShowNote();
         var why = await screen.TakeControl();
+        if (!IsVisible)
+        {
+            return; // the window closed meanwhile
+        }
         controlling = why == null;
         if (controlling)
         {

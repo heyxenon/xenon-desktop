@@ -6,7 +6,7 @@ namespace Xenon;
 // Input drives the mouse and keyboard. On Windows and X11 it goes through
 // SharpHook; on Wayland, where apps can't make input themselves, through the
 // desktop's RemoteDesktop portal.
-static class Input
+static partial class Input
 {
     // The backend is made on first use, and made again after a failed try, so
     // a backend that can't start fails one call rather than every call until
@@ -61,16 +61,7 @@ static class Input
 
     static readonly Key control = modifiers["ctrl"];
 
-    static IInputBackend MakeBackend()
-    {
-#if !WINDOWS
-        if (Portal.OnWayland)
-        {
-            return new PortalInput();
-        }
-#endif
-        return new SharpHookInput();
-    }
+    private static partial IInputBackend MakeBackend();
 
     // Allowed says whether xenon may drive the mouse and keyboard. Only the
     // portal asks the person, the first time.

@@ -20,7 +20,7 @@ static partial class Media
             "pause" => player.PauseAsync(),
             "next" => player.NextAsync(),
             "previous" => player.PreviousAsync(),
-            _ => throw new ArgumentException(Unknown(doing)),
+            _ => throw new ArgumentException(Words.Tools.MediaUnknown(doing ?? "")),
         });
         return new { };
     }
@@ -46,6 +46,6 @@ static partial class Media
                 // A player that doesn't answer isn't the one playing.
             }
         }
-        return all.FirstOrDefault() ?? throw new InvalidOperationException(silent);
+        return all.FirstOrDefault() ?? throw new InvalidOperationException(Words.Tools.MediaSilent);
     }
 }

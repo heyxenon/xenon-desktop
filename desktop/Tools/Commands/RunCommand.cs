@@ -6,7 +6,7 @@ namespace Xenon;
 
 // PowerShell on Windows and a bash login shell on Linux, in xenon's
 // files folder, stopped after two minutes or when Go cancels the call.
-static class RunCommand
+static partial class RunCommand
 {
     static readonly TimeSpan limit = TimeSpan.FromMinutes(2);
     // A command that starts a program and leaves it running, such as
@@ -100,21 +100,11 @@ static class RunCommand
             StandardErrorEncoding = Encoding.UTF8,
             CreateNoWindow = true,
         };
-#if WINDOWS
-        start.FileName = "powershell.exe";
-        start.ArgumentList.Add("-NoProfile");
-        start.ArgumentList.Add("-NonInteractive");
-        start.ArgumentList.Add("-Command");
-        start.ArgumentList.Add("[Console]::OutputEncoding = [Text.Encoding]::UTF8; " + command);
-#else
-        start.FileName = "/bin/bash";
-        start.ArgumentList.Add("-lc");
-        // Errors go into the same pipe as the rest, so the output keeps the
-        // order things were printed in, as a terminal shows it.
-        start.ArgumentList.Add("exec 2>&1; " + command);
-#endif
+        SetShell(start, command);
         return start;
     }
+
+    static partial void SetShell(ProcessStartInfo start, string command);
 
     // FilesFolder is xenon's files folder, so commands work on the files people send and share.
     static string FilesFolder()
