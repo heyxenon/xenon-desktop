@@ -39,7 +39,7 @@ static class AddDevice
             refused.IsVisible = false;
             try
             {
-                await Task.Run(() => xenon.Call<JsonElement>("devices.add", new { code = typed }));
+                await xenon.CallAsync<JsonElement>("devices.add", new { code = typed });
                 dialog.Close();
             }
             catch (InvalidOperationException failure)

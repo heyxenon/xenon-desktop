@@ -172,7 +172,7 @@ static class Desktop
         var takesText = await UiAutomation.Run(automation => TakesText(automation.FocusedElement()));
         if (!takesText)
         {
-            throw new InvalidOperationException(Elements.NoTextField);
+            throw new InvalidOperationException(Words.Tools.NoTextField);
         }
         if (clear)
         {
