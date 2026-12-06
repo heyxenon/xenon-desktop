@@ -35,7 +35,7 @@ static partial class Notices
     // Watching starts with the first notice, on the UI thread, so only once.
     static Task? watching;
 
-    public static async Task Show(Node node, Notice notice)
+    public static async void Show(Node node, Notice notice)
     {
         try
         {
