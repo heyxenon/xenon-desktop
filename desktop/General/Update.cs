@@ -14,7 +14,7 @@ sealed partial class Update
     // Go's answer; File is null when there is no newer build.
     record Found(string? Version, string? File, string? Sha256);
 
-    public static readonly string Running = typeof(Update).Assembly.GetName().Version!.ToString(3);
+    public static readonly string Running = typeof(Update).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
 
     // The release commit's time in minutes, which the update list compares.
     static readonly long Build = long.Parse(
