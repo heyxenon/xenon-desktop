@@ -112,10 +112,8 @@ sealed partial class App : Application
             // Closing it only hides it, but a window closed from outside
             // xenon can't be shown again, so the next open makes a new one.
             window.Closed += (_, _) => window = null;
-            // The panel gives way to the window, and stands in for it while a
-            // turn runs with the window in the back.
+            // The panel gives way to the window.
             window.Activated += (_, _) => panel?.PutAway();
-            window.Deactivated += (_, _) => ShowRunning();
             // After the window has put the focus in its chat, so the panel keeps it.
             window.FirstRunFinished += () => Dispatcher.UIThread.Post(() => Ask(Words.Start.ShortcutHint("Alt+Shift+Space")), DispatcherPriority.Background);
         }
@@ -139,14 +137,6 @@ sealed partial class App : Application
 
     // Ask opens the quick-ask panel, the xenon shortcut's answer.
     void Ask(string? hint = null) => Panel().Open(hint);
-
-    void ShowRunning()
-    {
-        if (window is { Answering: true, OpenChatId: { } chat })
-        {
-            Panel().ShowRunning(chat);
-        }
-    }
 
     AskPanel Panel() => panel ??= new AskPanel(node, () => window?.OpenChatId, OpenInChat, ChooseModel);
 

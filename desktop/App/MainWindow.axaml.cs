@@ -96,9 +96,6 @@ sealed partial class MainWindow : Window
     // The open chat, which the quick-ask panel sends to.
     public string? OpenChatId => chat?.Id;
 
-    // Answering says whether the open chat's turn runs now.
-    public bool Answering => chat?.Id is { } id && chat.IsAnswering(id);
-
     // OpenChat shows a chat the panel followed, or a new one for null.
     public void OpenChat(string? id)
     {

@@ -42,7 +42,8 @@ static class Desktop
         var next = new Stack<AutomationElement>([window]);
         while (elements.Count < Elements.MostElements && next.TryPop(out var element))
         {
-            if (!element.IsOffscreen)
+            // Some elements, as some of Paint's, don't support IsOffscreen, and Value throws for them.
+            if (!element.Properties.IsOffscreen.ValueOrDefault)
             {
                 elements.Add(Element(element));
             }
@@ -191,12 +192,11 @@ static class Desktop
     }
 
     // Box is where the foreground window is on screen.
-    public static Task<Box> Box() => UiAutomation.Run(FrontBox);
-
-    static Box FrontBox(UIA3Automation automation)
+    // From Win32, not UI Automation, so the picture still comes when an app's UI Automation fails.
+    public static Task<Box> Box()
     {
-        var box = automation.FromHandle(PInvoke.GetForegroundWindow()).BoundingRectangle;
-        return new Box(box.X, box.Y, box.Width, box.Height);
+        PInvoke.GetWindowRect(PInvoke.GetForegroundWindow(), out var box);
+        return Task.FromResult(new Box(box.left, box.top, box.right - box.left, box.bottom - box.top));
     }
 
     // Capture takes a picture of the foreground window, where it is on screen.
@@ -295,7 +295,7 @@ static class Desktop
 
     // IsShowing says whether the element is still there and on screen.
     static Task<bool> IsShowing(AutomationElement element) =>
-        UiAutomation.Run(_ => element.IsAvailable && !element.IsOffscreen);
+        UiAutomation.Run(_ => element.IsAvailable && !element.Properties.IsOffscreen.ValueOrDefault);
 
     // Action is the element's own action: Invoke for buttons and links, ExpandCollapse for menus and combo boxes.
     static Func<Task>? Action(AutomationElement element)

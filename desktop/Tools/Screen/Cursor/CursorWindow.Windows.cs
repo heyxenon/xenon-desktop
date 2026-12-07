@@ -37,6 +37,8 @@ partial class CursorWindow
         if (!IsVisible)
         {
             Show();
+            // Showing the window resets its extended style, so clicks would land on it and bring xenon to the front.
+            MakeClickThrough();
         }
     }
 

@@ -2,6 +2,7 @@ GetForegroundWindow
 GetMessage
 GetSystemPowerStatus
 GetWindowLong
+GetWindowRect
 GetWindowText
 GetWindowTextLength
 GetWindowThreadProcessId
