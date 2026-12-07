@@ -13,7 +13,7 @@ record When(string? At, string? On, string? State, string[]? Words, string? Name
 // them, this device first, and whether Pause all is on.
 record Everywhere(bool Paused, DevicePlugins[] Devices);
 
-// DevicePlugins is one device's plugins; an away device lists none, and
+// DevicePlugins is one device's plugins; a device that is away is not listed, and
 // Problem is why a device that is online didn't list them.
 record DevicePlugins(string Device, bool Online, Plugin[] Plugins, string? Problem);
 
