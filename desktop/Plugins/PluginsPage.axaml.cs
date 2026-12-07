@@ -105,18 +105,13 @@ sealed partial class PluginsPage : UserControl
     }
 
     // Section is a device's name over its plugins, or over why it shows none;
-    // a device that is there with no plugins has no section, and one that is
-    // away says so in its heading.
+    // a device with no plugins has no section.
     Control? Section(DevicePlugins device, bool here, bool paused)
     {
         var label = Label(device.Device);
-        var heading = new TextBlock { Text = device.Online ? label : Words.Plugins.Away(label), Classes = { "caption" }, FontWeight = FontWeight.SemiBold, Margin = new(4, 0) };
+        var heading = new TextBlock { Text = label, Classes = { "caption" }, FontWeight = FontWeight.SemiBold, Margin = new(4, 0) };
         AutomationProperties.SetHeadingLevel(heading, 2);
         var section = new StackPanel { Spacing = 6, Children = { heading } };
-        if (!device.Online)
-        {
-            return section;
-        }
         if (device.Problem != null)
         {
             section.Children.Add(new TextBlock { Text = GoJson.Say(device.Problem), Classes = { "caption", "fail" }, TextWrapping = TextWrapping.Wrap });
