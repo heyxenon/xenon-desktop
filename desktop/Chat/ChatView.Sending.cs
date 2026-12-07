@@ -7,7 +7,9 @@ namespace Xenon;
 
 sealed partial class ChatView
 {
-    (string? Chat, string Text, string Id)? unsent; // the last message that failed to send
+    // Made as a message is composed and kept through edits and failed sends,
+    // so sending it again never gets it answered twice.
+    string draftId = Guid.NewGuid().ToString();
     bool startingChat; // a new chat's first message is on its way
 
     // Holds back a second message until the first has created the chat, or it
@@ -41,14 +43,17 @@ sealed partial class ChatView
             return;
         }
         var at = opened;
+        var message = draftId;
+        draftId = Guid.NewGuid().ToString(); // for what the box takes while this one goes
         input.Text = "";
-        var why = await Send(text);
+        var why = await Send(text, message);
         if (why != null && at == opened)
         {
             trouble = (Words.Chat.SendFailedKept, why);
             if (string.IsNullOrEmpty(input.Text))
             {
                 input.Text = text;
+                draftId = message;
             }
             Show();
         }
@@ -56,11 +61,10 @@ sealed partial class ChatView
 
     // Returns why it failed, or null. It can take about 20 seconds to reach the
     // device that runs the chat, so the message shows as sending until then.
-    async Task<string?> Send(string text)
+    async Task<string?> Send(string text, string message)
     {
         var to = Id;
         var at = opened;
-        var message = MessageId(to, text);
         var pending = new Waiting(message, text, Words.Chat.Sending, CanTakeBack: false);
         sending.Add(pending);
         startingChat = to == null;
@@ -70,7 +74,6 @@ sealed partial class ChatView
         try
         {
             var sent = await Task.Run(() => xenon.Call<Sent>("send", new { chat = to ?? "", text, message }));
-            unsent = null;
             if (to == null && at == opened)
             {
                 await Adopt(sent.Chat);
@@ -79,7 +82,6 @@ sealed partial class ChatView
         }
         catch (InvalidOperationException e)
         {
-            unsent = (to, text, message);
             return e.Message;
         }
         finally
@@ -93,11 +95,6 @@ sealed partial class ChatView
             Show();
         }
     }
-
-    // Reuses the ID of the same text that just failed to reach the same chat,
-    // so Go won't answer a retry twice.
-    string MessageId(string? chat, string text) =>
-        unsent is { } failed && failed.Chat == chat && failed.Text == text ? failed.Id : Guid.NewGuid().ToString();
 
     // Opens the chat that sending just created, loading the events that arrived
     // before its ID.

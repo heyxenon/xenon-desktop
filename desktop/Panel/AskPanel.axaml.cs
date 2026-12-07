@@ -18,6 +18,7 @@ sealed partial class AskPanel : Window
     readonly DispatcherTimer clock = new() { Interval = TimeSpan.FromSeconds(1) };
 
     string? following; // the chat whose turn the panel shows
+    string draftId = Guid.NewGuid().ToString(); // kept through edits and failed sends, so sending again isn't answered twice
     DateTime? since; // when that turn started, while it runs
     bool kept; // an answer shows until the panel is closed
     string written = ""; // the reply as it streams
@@ -162,13 +163,16 @@ sealed partial class AskPanel : Window
         kept = false;
         answer.IsVisible = false;
         var chat = currentChat() ?? following;
+        var message = draftId;
+        draftId = Guid.NewGuid().ToString();
         try
         {
-            following = (await Task.Run(() => xenon.Call<Sent>("send", new { chat, text, message = Guid.NewGuid().ToString() }))).Chat;
+            following = (await Task.Run(() => xenon.Call<Sent>("send", new { chat, text, message }))).Chat;
         }
         catch (InvalidOperationException failure)
         {
             box.Text = text;
+            draftId = message;
             Answer(Words.Chat.SendFailed(failure.Message));
         }
     }
