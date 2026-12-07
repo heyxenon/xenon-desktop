@@ -50,6 +50,10 @@ sealed partial class App : Application
             desktop.Exit += (_, _) => node.Stop();
             screens = new Screens(node);
             screens.Opened += screen => new WatchWindow(screen, node).Show();
+            // "Hey xenon" opens the quick-ask panel on the chat it talks in.
+            node.Voice.Woke += chat => Panel().ShowRunning(chat);
+            // Wake or talk that waits for the person's voice opens teaching.
+            node.Voice.TeachAsked += () => TeachWindow.Open(node, window);
             // The tray icon and the node's events keep the Tray alive.
             new Tray(node, screens, Open, () => Ask(), NewChat, () => desktop.Shutdown());
             _ = Instance.Listen(Take);
@@ -68,6 +72,19 @@ sealed partial class App : Application
         {
             return await Signal.Send(node, signal);
         }
+#if DEBUG
+        // For tests: `Xenon.Desktop talk on|off`, as the mic button, and
+        // `Xenon.Desktop hear <file>`, a 16 kHz WAV, by its full path, heard
+        // as if from the mic.
+        switch (args)
+        {
+            case ["talk", var on]:
+                Dispatcher.UIThread.Post(() => node.Voice.Talk(on == "on"));
+                return null;
+            case ["hear", var path] when node.Xenon is { } xenon:
+                return await xenon.CallAsync("hear_file", new { path });
+        }
+#endif
         if (!args.Contains(Startup.Background))
         {
             Open();

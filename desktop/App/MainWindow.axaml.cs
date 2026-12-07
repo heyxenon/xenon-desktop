@@ -31,6 +31,7 @@ sealed partial class MainWindow : Window
         node.Started += OnStarted;
         node.Changed += OnChanged;
         node.Chatted += OnChatted;
+        node.Voice.TalksIn += FollowTalk;
         screens.Changed += ShowScreenProblem;
         // Only while xenon is starting; a window opened later shows at once.
         if (node.Xenon == null)
@@ -105,6 +106,9 @@ sealed partial class MainWindow : Window
         ShowChat();
     }
 
+    // FollowTalk shows the chat talk is on in, as a new one Go named.
+    void FollowTalk(string id) => chat?.Open(id);
+
     void FinishFirstRun()
     {
         Node.SetWelcomed();
@@ -129,6 +133,7 @@ sealed partial class MainWindow : Window
         node.Started -= OnStarted;
         node.Changed -= OnChanged;
         node.Chatted -= OnChatted;
+        node.Voice.TalksIn -= FollowTalk;
         screens.Changed -= ShowScreenProblem;
         base.OnClosed(e);
     }

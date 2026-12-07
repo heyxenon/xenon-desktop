@@ -60,6 +60,36 @@
 
       <ContentControl x:Name="another" />
 
+      <!-- Voice, after onboarding: the wake word, answering only the person's
+           voice and teaching it, and the natural voice. -->
+      <StackPanel x:Name="voice" Spacing="12">
+        <TextBlock Classes="section" Text="{x:Static design:Words+Voice.Title}" />
+        <Border Classes="card">
+          <StackPanel Spacing="16">
+            <ToggleSwitch x:Name="wake" OnContent="" OffContent="" Click="OnWake"
+                          AutomationProperties.Name="{x:Static design:Words+Voice.Wake}">
+              <StackPanel Spacing="2">
+                <TextBlock Text="{x:Static design:Words+Voice.Wake}" />
+                <TextBlock x:Name="wakeLine" Classes="caption" TextWrapping="Wrap" />
+              </StackPanel>
+            </ToggleSwitch>
+            <ToggleSwitch x:Name="onlyMine" Content="{x:Static design:Words+Voice.OnlyMine}" OnContent="" OffContent="" Click="OnOnlyMine" />
+            <StackPanel x:Name="teaching" Spacing="8">
+              <Button x:Name="teach" Click="OnTeach" />
+              <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static design:Words+Voice.TeachPrivate}" />
+            </StackPanel>
+            <ToggleSwitch x:Name="natural" OnContent="" OffContent="" Click="OnNatural"
+                          AutomationProperties.Name="{x:Static design:Words+Voice.Natural}">
+              <StackPanel Spacing="2">
+                <TextBlock Text="{x:Static design:Words+Voice.Natural}" />
+                <TextBlock x:Name="naturalAbout" Classes="caption" TextWrapping="Wrap" />
+              </StackPanel>
+            </ToggleSwitch>
+            <TextBlock x:Name="voiceLine" Classes="caption" TextWrapping="Wrap" IsVisible="False" AutomationProperties.LiveSetting="Polite" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
       <!-- Onboarding only. -->
       <Grid x:Name="footer" ColumnDefinitions="Auto,*,Auto" IsVisible="False">
         <Button Classes="text" Content="{x:Static design:Words+Start.Later}" Click="OnContinue" />

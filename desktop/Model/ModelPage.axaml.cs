@@ -16,6 +16,7 @@ sealed partial class ModelPage : UserControl
         this.node = node;
         this.onboarding = onboarding;
         footer.IsVisible = onboarding != null;
+        voice.IsVisible = onboarding == null;
         another.Content = new AnotherDevice(node);
         add.Content = new AddSections(node, Open, Close);
         // The first tab is where the chats are answered now.
@@ -48,7 +49,30 @@ sealed partial class ModelPage : UserControl
             sources.Children.Add(new TextBlock { Classes = { "quiet" }, Margin = new Thickness(10, 12), Text = Words.Model.NoneYet });
         }
         next.IsEnabled = node.HasModel;
+        ShowVoice(node.Voice);
     }
+
+    void ShowVoice(Voice voice)
+    {
+        wake.IsChecked = voice.Wake;
+        wakeLine.Text = voice.Wake ? Words.Voice.ListeningForWake : voice.OnlyMine && !voice.Known ? Words.Voice.TeachFirst : null;
+        wakeLine.IsVisible = wakeLine.Text != null;
+        onlyMine.IsChecked = voice.OnlyMine;
+        teaching.IsVisible = voice.OnlyMine;
+        teach.Content = voice.Known ? Words.Voice.TeachRedo : Words.Voice.Teach;
+        natural.IsChecked = voice.Natural;
+        naturalAbout.Text = voice.NoNatural ?? Words.Voice.NaturalAbout;
+        voiceLine.Text = voice.Line;
+        voiceLine.IsVisible = voiceLine.Text != null;
+    }
+
+    void OnWake(object? sender, RoutedEventArgs e) => node.Voice.SetWake(wake.IsChecked == true);
+
+    void OnOnlyMine(object? sender, RoutedEventArgs e) => node.Voice.SetOnlyMine(onlyMine.IsChecked == true);
+
+    void OnTeach(object? sender, RoutedEventArgs e) => TeachWindow.Open(node, TopLevel.GetTopLevel(this) as Window);
+
+    void OnNatural(object? sender, RoutedEventArgs e) => node.Voice.SetNatural(natural.IsChecked == true);
 
     ChoiceRow Row(Source source)
     {

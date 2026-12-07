@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Text.Json;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -81,6 +82,7 @@ sealed partial class ChatView : UserControl
         }
         opened++;
         Id = id;
+        node.Voice.InChat(id);
         entries.Clear();
         lines.Clear();
         sending.Clear();
@@ -369,9 +371,17 @@ sealed partial class ChatView : UserControl
         statusLine.Text = status;
         statusLine.IsVisible = status != null && !empty.IsVisible;
         runModelLine.IsVisible = run != null && !empty.IsVisible;
+        var voice = node.Voice;
+        heardLine.Text = voice.Shown;
+        heardLine.IsVisible = heardLine.Text != null;
+        var talk = voice.Talking ? Words.Voice.StopTalking : Words.Voice.Talk;
+        AutomationProperties.SetName(mic, talk);
+        ToolTip.SetTip(mic, talk);
     }
 
     void OnChooseModel(object? sender, RoutedEventArgs e) => ChooseModel?.Invoke();
+
+    void OnMic(object? sender, RoutedEventArgs e) => node.Voice.Talk(!node.Voice.Talking);
 
     async void OnRunModel(object? sender, RoutedEventArgs e)
     {
@@ -391,11 +401,13 @@ sealed partial class ChatView : UserControl
     // A button that hides hands the focus to the box, so it isn't lost.
     void ShowButtons(bool running)
     {
-        var focusWasOnButton = stop.IsFocused || send.IsFocused;
+        var focusWasOnButton = stop.IsFocused || send.IsFocused || mic.IsFocused;
+        var blank = string.IsNullOrWhiteSpace(input.Text);
         stop.IsVisible = running;
-        send.IsVisible = !running || !string.IsNullOrWhiteSpace(input.Text);
+        mic.IsVisible = blank && node.HasModel;
+        send.IsVisible = (!running || !blank) && !mic.IsVisible;
         send.IsEnabled = !StartingChat && node.HasModel;
-        if (focusWasOnButton && !(stop.IsFocused || send.IsFocused))
+        if (focusWasOnButton && !(stop.IsFocused || send.IsFocused || mic.IsFocused))
         {
             input.Focus();
         }

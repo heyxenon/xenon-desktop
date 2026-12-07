@@ -23,8 +23,10 @@ static class Instance
         {
             return null;
         }
-        using var writer = new StreamWriter(client) { AutoFlush = true };
+        // The writer is closed first, as its close flushes, which a pipe the
+        // reader has closed refuses.
         using var reader = new StreamReader(client);
+        using var writer = new StreamWriter(client) { AutoFlush = true };
         writer.WriteLine(JsonSerializer.Serialize(args));
         return reader.ReadLine() ?? "";
     }

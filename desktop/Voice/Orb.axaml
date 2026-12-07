@@ -1,0 +1,35 @@
+<!-- The orb: xenon's mark in a glow that says what voice is doing. -->
+<Viewbox xmlns="https://github.com/avaloniaui"
+         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+         xmlns:local="clr-namespace:Xenon"
+         x:Class="Xenon.Orb">
+  <Viewbox.Styles>
+    <Style Selector="Ellipse#glow">
+      <Setter Property="Fill" Value="{DynamicResource Work}" />
+    </Style>
+    <Style Selector="Ellipse#glow.hearing">
+      <Setter Property="Fill" Value="{DynamicResource Hear}" />
+    </Style>
+    <Style Selector="Ellipse#glow.speaking">
+      <Setter Property="Fill" Value="{DynamicResource Speak}" />
+    </Style>
+    <!-- It breathes while a turn runs. -->
+    <Style Selector="Ellipse#glow.breathing">
+      <Style.Animations>
+        <Animation Duration="{StaticResource MotionBreathe}" IterationCount="Infinite" PlaybackDirection="Alternate">
+          <KeyFrame Cue="0%">
+            <Setter Property="Opacity" Value="0.15" />
+          </KeyFrame>
+          <KeyFrame Cue="100%">
+            <Setter Property="Opacity" Value="0.8" />
+          </KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
+  </Viewbox.Styles>
+
+  <Panel Width="28" Height="28">
+    <Ellipse x:Name="glow" Opacity="0" />
+    <local:Mark x:Name="mark" Margin="3" Opacity="0.5" />
+  </Panel>
+</Viewbox>
