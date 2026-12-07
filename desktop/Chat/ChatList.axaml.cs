@@ -33,7 +33,7 @@ sealed partial class ChatList : UserControl
     {
         try
         {
-            List(await Task.Run(() => xenon.Call<Chat[]>("chats", new { })));
+            List(await xenon.CallAsync<Chat[]>("chats", new { }));
         }
         catch (InvalidOperationException)
         {
@@ -41,6 +41,8 @@ sealed partial class ChatList : UserControl
             none.IsVisible = true;
         }
     }
+
+    public string? IdOf(string title) => chats.FirstOrDefault(chat => chat.Title == title)?.Id;
 
     public void List(Chat[] listed)
     {
@@ -156,7 +158,7 @@ sealed partial class ChatList : UserControl
     // Only after a rename by keyboard; a click elsewhere keeps its focus.
     void FocusList() => (list.ContainerFromIndex(Math.Max(list.SelectedIndex, 0)) ?? (Control)list).Focus();
 
-    async void OnRenameKey(object? sender, KeyEventArgs e)
+    void OnRenameKey(object? sender, KeyEventArgs e)
     {
         if (sender is not TextBox { DataContext: ChatRow row } box)
         {
@@ -171,7 +173,7 @@ sealed partial class ChatList : UserControl
                 FocusList();
                 if (title.Length > 0 && title != row.Name)
                 {
-                    await Rename(row.Chat, title);
+                    Safe.Run(() => Rename(row.Chat, title));
                 }
                 break;
             case Key.Escape:
@@ -203,7 +205,7 @@ sealed partial class ChatList : UserControl
         }
         try
         {
-            await Task.Run(() => xenon.Call<JsonElement>("rename", new { chat = renamed.Id, title }));
+            await xenon.CallAsync<JsonElement>("rename", new { chat = renamed.Id, title });
         }
         catch (InvalidOperationException failure)
         {
@@ -211,7 +213,9 @@ sealed partial class ChatList : UserControl
         }
     }
 
-    async void Delete(Chat deleted)
+    void Delete(Chat deleted) => Safe.Run(() => DeleteAsync(deleted));
+
+    async Task DeleteAsync(Chat deleted)
     {
         if (node.Xenon is not { } xenon || TopLevel.GetTopLevel(this) is not Window owner
             || !await Dialog.Ask(owner, Words.Chat.DeleteAsk, Words.Chat.DeleteEverywhere, Words.Common.Delete))
@@ -220,7 +224,7 @@ sealed partial class ChatList : UserControl
         }
         try
         {
-            await Task.Run(() => xenon.Call<JsonElement>("delete", new { chat = deleted.Id }));
+            await xenon.CallAsync<JsonElement>("delete", new { chat = deleted.Id });
         }
         catch (InvalidOperationException failure)
         {

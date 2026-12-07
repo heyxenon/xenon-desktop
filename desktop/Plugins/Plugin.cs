@@ -2,8 +2,9 @@ namespace Xenon;
 
 // Plugin is one of the programs xenon wrote to run on this computer, as Go's
 // "plugins" lists it: it thinks about Prompt, or runs code that may use only
-// Tools. Ran is when it last ran, and Problem why that run failed.
-record Plugin(string Name, string Title, string About, When[] When, string[]? Tools, string? Prompt, bool On, DateTimeOffset? Ran, string? Problem);
+// Tools. Ran is when it last ran, Problem why that run failed, and Next when
+// its next schedule comes while it is on.
+record Plugin(string Name, string Title, string About, When[] When, string[]? Tools, string? Prompt, bool On, DateTimeOffset? Ran, string? Problem, DateTimeOffset? Next);
 
 // When is one of the triggers that set a plugin off: the schedule At, or the event it is On.
 record When(string? At, string? On, string? State, string[]? Words, string? Name, double? Lat, double? Lon, double? Metres);
@@ -12,7 +13,7 @@ record When(string? At, string? On, string? State, string[]? Words, string? Name
 // them, this device first, and whether Pause all is on.
 record Everywhere(bool Paused, DevicePlugins[] Devices);
 
-// DevicePlugins is one device's plugins; an away device lists none, and
+// DevicePlugins is one device's plugins; a device that is away is not listed, and
 // Problem is why a device that is online didn't list them.
 record DevicePlugins(string Device, bool Online, Plugin[] Plugins, string? Problem);
 

@@ -17,6 +17,9 @@ record Peer(string Name, bool Online, string OS, PeerState? State)
 // Model is the ID of the model the device answers with, or "" with none;
 // Presses says it can press on itself now, so it can be controlled;
 // BuddyFor are the devices it presses on as their Bluetooth keyboard.
+// Need is Go's "Needs your OK" card: the access a tool waits for, or nulls for none.
+record Need(string? Id, string? Access);
+
 record PeerState(string Label, string Kind, string? Model, string Platform = "", bool Presses = false, string[]? BuddyFor = null);
 
 // Node is this computer on the network. It runs xenon and answers tool calls
@@ -55,6 +58,7 @@ sealed class Node
     // The tool calls under way, by id, so Go can cancel one. Only the UI thread uses it.
     readonly Dictionary<string, CancellationTokenSource> runningTools = [];
     public string? Name { get; private set; }
+    public Need? Need { get; private set; }
     public Peer[] Peers { get; private set; } = [];
 
     // Shown is how device's row shows it: its label, else its network name.
@@ -317,7 +321,26 @@ sealed class Node
         }
     }
 
-    // RemoveSource signs out of an account, forgets a provider's key, or
+    // EndpointPresets are the servers xenon fills the form in for, such as Ollama.
+    public async Task<EndpointPreset[]> EndpointPresets() =>
+        Xenon is { } xenon ? await xenon.CallAsync<EndpointPreset[]>("endpoint.presets", new { }) : [];
+
+    // EndpointModels are the models the server lists, none when it doesn't. Go's
+    // reason for a wrong URL or key comes back as the exception's message.
+    public async Task<string[]> EndpointModels(EndpointForm form) =>
+        Xenon is { } xenon ? await xenon.CallAsync<string[]>("endpoint.models", form) : [];
+
+    // AddEndpoint has Go check and keep the server, then answers with its model.
+    public async Task AddEndpoint(EndpointForm form)
+    {
+        if (Xenon is { } xenon)
+        {
+            var added = await xenon.CallAsync<AddedEndpoint>("endpoint.add", form);
+            await UseModel(new Choice(added.Provider, added.Model));
+        }
+    }
+
+    // RemoveSource signs out of an account, forgets a provider's key or server, or
     // deletes a model downloaded here; Go refuses the one in use.
     public async Task RemoveSource(Source source)
     {
@@ -413,11 +436,19 @@ sealed class Node
             case "woke":
             case "talk":
             case "taught":
+            case "not_owner":
                 Voice.OnEvent(topic, json.RootElement);
                 return;
             case "tool":
                 _ = Answer(json.RootElement.Clone());
                 return;
+            case "need":
+                Need = json.Deserialize<Need>(GoJson.Options);
+                if (global::Xenon.Access.Named(Need?.Access) is { } access)
+                {
+                    _ = access.NotifyIfAway();
+                }
+                break;
             case "notify":
                 Notices.Show(this, json.Deserialize<Notice>(GoJson.Options)!);
                 return;
@@ -466,6 +497,9 @@ sealed class Node
         ["tools"] = Tools.Names,
         ["hears"] = Heard.Kinds,
         ["noticeReply"] = Notices.CanReply,
+        ["version"] = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3),
+        ["language"] = System.Globalization.CultureInfo.CurrentUICulture.Name,
+        ["source"] = "direct",
         ["libs"] = AppContext.BaseDirectory, // llama-server for local models, packed next to the app
     }, GoJson.Options);
 

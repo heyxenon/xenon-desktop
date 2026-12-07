@@ -30,6 +30,7 @@ sealed partial class AskPanel : Window
         this.currentChat = currentChat;
         this.openInChat = openInChat;
         this.chooseModel = chooseModel;
+        needSlot.Content = new NeedCard(node);
         node.Chatted += OnChatted;
         node.Changed += Follow;
         // Tunnel, so Enter sends and Esc steps back before the box sees them.

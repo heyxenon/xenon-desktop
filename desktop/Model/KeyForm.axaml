@@ -1,6 +1,7 @@
 <!-- A cloud service's model and its API key, which Go keeps. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Xenon"
              xmlns:design="clr-namespace:Xenon.Design"
              x:Class="Xenon.KeyForm">
   <Border Classes="card">
@@ -8,10 +9,8 @@
       <ComboBox x:Name="providerBox" PlaceholderText="{x:Static design:Words+Model.ChooseProvider}"
                 AutomationProperties.Name="{x:Static design:Words+Model.Provider}" SelectionChanged="OnProviderChanged" />
       <StackPanel x:Name="keyFields" Spacing="12" IsVisible="False">
-        <ComboBox x:Name="modelBox" AutomationProperties.Name="{x:Static design:Words+Model.Label}" SelectionChanged="OnModelOrKeyChanged" />
-        <TextBox x:Name="keyBox" PasswordChar="•" AutomationProperties.Name="{x:Static design:Words+Model.Key}" TextChanged="OnModelOrKeyChanged" />
-        <Button x:Name="save" Classes="accent" HorizontalAlignment="Right" IsEnabled="False"
-                Content="{x:Static design:Words+Common.Save}" Click="OnSave" />
+        <ComboBox x:Name="modelBox" AutomationProperties.Name="{x:Static design:Words+Model.Label}" SelectionChanged="OnModelChanged" />
+        <local:KeyEntry x:Name="entry" />
       </StackPanel>
       <!-- Why Go refused, such as a key that doesn't work; the model in use stays. -->
       <TextBlock x:Name="refused" Classes="fail" TextWrapping="Wrap" IsVisible="False" />

@@ -52,7 +52,7 @@ static partial class Notices
             var id = await Server.NotifyAsync(Words.App.Name, 0, "", GoJson.Say(notice.Title), GoJson.Say(notice.Text), [.. actions], hints, -1);
             posted[id] = notice;
         }
-        catch (DBusExceptionBase)
+        catch (Exception)
         {
             watching = null; // a server may come later
         }

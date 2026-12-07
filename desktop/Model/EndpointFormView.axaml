@@ -1,0 +1,24 @@
+<!-- A server of the person's own: a preset to fill it in, its URL, protocol, model and key. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Xenon"
+             xmlns:design="clr-namespace:Xenon.Design"
+             x:Class="Xenon.EndpointFormView">
+  <Border Classes="card">
+    <StackPanel Spacing="12">
+      <ComboBox x:Name="presetBox" AutomationProperties.Name="{x:Static design:Words+Model.EndpointPreset}" SelectionChanged="OnPresetChanged" />
+      <TextBox x:Name="nameBox" Watermark="{x:Static design:Words+Model.EndpointName}" AutomationProperties.Name="{x:Static design:Words+Model.EndpointName}" TextChanged="OnNameChanged" />
+      <TextBox x:Name="urlBox" Watermark="http://localhost:11434/v1" AutomationProperties.Name="{x:Static design:Words+Model.EndpointUrlLabel}" TextChanged="OnServerChanged" />
+      <ComboBox x:Name="protocolBox" AutomationProperties.Name="{x:Static design:Words+Model.EndpointProtocolLabel}" SelectionChanged="OnServerChanged">
+        <ComboBoxItem>OpenAI</ComboBoxItem>
+        <ComboBoxItem>Anthropic</ComboBoxItem>
+      </ComboBox>
+      <!-- The models the server lists, else a name to type. -->
+      <ComboBox x:Name="listedBox" IsVisible="False" AutomationProperties.Name="{x:Static design:Words+Model.EndpointModel}" />
+      <TextBox x:Name="modelBox" AutomationProperties.Name="{x:Static design:Words+Model.EndpointModel}" Watermark="{x:Static design:Words+Model.EndpointModel}" />
+      <Button x:Name="find" HorizontalAlignment="Left" IsEnabled="False" Content="{x:Static design:Words+Model.EndpointFind}" Click="OnFind" />
+      <local:KeyEntry x:Name="entry" />
+      <TextBlock x:Name="refused" Classes="fail" TextWrapping="Wrap" IsVisible="False" />
+    </StackPanel>
+  </Border>
+</UserControl>

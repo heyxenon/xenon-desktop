@@ -66,6 +66,12 @@
                 <TextBlock Grid.Column="1" Text="{x:Static design:Words+Plugins.Title}" VerticalAlignment="Center" />
               </Grid>
             </Button>
+            <Button Classes="page" Click="OnGeneral" AutomationProperties.Name="{x:Static design:Words+General.Title}">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                <PathIcon Data="{StaticResource IconSettings}" />
+                <TextBlock Grid.Column="1" Text="{x:Static design:Words+General.Title}" VerticalAlignment="Center" />
+              </Grid>
+            </Button>
             <TextBlock x:Name="version" Classes="caption" Margin="8,8,0,0" />
           </StackPanel>
           <TextBlock x:Name="shortcutProblem" DockPanel.Dock="Bottom" Classes="caption" TextWrapping="Wrap" Margin="4,12,0,0" IsVisible="False" />

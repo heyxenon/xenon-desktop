@@ -10,21 +10,24 @@ sealed partial class MainWindow : Window
 {
     readonly Node node;
     readonly Screens screens;
+    readonly Update update;
     ChatView? chat;
     readonly ChatList chatList;
     readonly Joining joining = new();
 
-    public MainWindow(Node node, Screens screens)
+    public MainWindow(Node node, Screens screens, Update update)
     {
         this.screens = screens;
+        this.update = update;
         InitializeComponent();
         Icon = new WindowIcon(typeof(MainWindow).Assembly.GetManifestResourceStream("app-icon-256.png")!);
         this.node = node;
         chatList = new ChatList(node, () => chat);
         chatList.Picked += () => body.Content = chat;
-        chatList.OpenDeleted += NewChat;
+        chatList.OpenDeleted += () => NewChat();
         chatsPane.Content = chatList;
         joining.Done += OnJoined;
+        joining.General += () => intro.Content = new GeneralPage(update, ShowJoining);
         node.Started += OnStarted;
         node.Changed += OnChanged;
         node.Chatted += OnChatted;
@@ -70,6 +73,13 @@ sealed partial class MainWindow : Window
         }
     }
 
+    // The sign-in may have moved on while General was open.
+    void ShowJoining()
+    {
+        intro.Content = joining;
+        joining.Update(node);
+    }
+
     // On the network: the first run goes on to who answers, then the
     // permissions, and signing in again is done.
     void OnJoined()
@@ -78,7 +88,7 @@ sealed partial class MainWindow : Window
         ShowIntro();
     }
 
-    void ShowPermissions() => intro.Content = new PermissionsPage(screens, FinishFirstRun);
+    void ShowPermissions() => intro.Content = new PermissionsPage(node, screens, FinishFirstRun);
 
     // FirstRunFinished is raised when the person reaches the chat for the first time.
     public event Action? FirstRunFinished;
@@ -188,16 +198,22 @@ sealed partial class MainWindow : Window
 
     void OnDevices(object? sender, RoutedEventArgs e) => ShowPage(new DevicesPage(node, screens));
 
-    void OnPermissions(object? sender, RoutedEventArgs e) => ShowPage(new PermissionsPage(screens));
+    void OnPermissions(object? sender, RoutedEventArgs e) => ShowPage(new PermissionsPage(node, screens));
 
-    void OnPlugins(object? sender, RoutedEventArgs e) => ShowPage(new PluginsPage(node));
+    void OnPlugins(object? sender, RoutedEventArgs e) => ShowPage(new PluginsPage(node, NewChat, title => chatList.IdOf(title), OpenChat));
+
+    void OnGeneral(object? sender, RoutedEventArgs e) => ShowPage(new GeneralPage(update));
 
     void OnNewChat(object? sender, RoutedEventArgs e) => NewChat();
 
-    public void NewChat()
+    public void NewChat(string? draft = null)
     {
         chat?.Open(null);
         ShowChat();
+        if (draft != null)
+        {
+            chat?.Draft(draft);
+        }
     }
 
     void OnChangeModel(object? sender, RoutedEventArgs e) => ShowModelPage();
