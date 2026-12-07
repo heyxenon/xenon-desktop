@@ -44,7 +44,11 @@ sealed partial class ChatView : UserControl
         needSlot.Content = new NeedCard(node);
         // Tunnel, so Enter sends before the box adds a new line.
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
-        input.TextChanged += (_, _) => Show();
+        input.TextChanged += (_, _) =>
+        {
+            draftId = Guid.NewGuid().ToString(); // edited, it is a new message
+            Show();
+        };
         clock.Tick += (_, _) => ShowWorking();
         Show();
     }

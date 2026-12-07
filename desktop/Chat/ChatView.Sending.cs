@@ -7,8 +7,8 @@ namespace Xenon;
 
 sealed partial class ChatView
 {
-    // Made as a message is composed and kept through edits and failed sends,
-    // so sending it again never gets it answered twice.
+    // Kept while the text stays as it was, so sending it again after a failed
+    // send never gets it answered twice.
     string draftId = Guid.NewGuid().ToString();
     bool startingChat; // a new chat's first message is on its way
 
@@ -44,8 +44,7 @@ sealed partial class ChatView
         }
         var at = opened;
         var message = draftId;
-        draftId = Guid.NewGuid().ToString(); // for what the box takes while this one goes
-        input.Text = "";
+        input.Text = ""; // which gives what the box takes next an ID of its own
         var why = await Send(text, message);
         if (why != null && at == opened)
         {

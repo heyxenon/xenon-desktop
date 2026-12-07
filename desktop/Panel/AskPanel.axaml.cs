@@ -18,7 +18,7 @@ sealed partial class AskPanel : Window
     readonly DispatcherTimer clock = new() { Interval = TimeSpan.FromSeconds(1) };
 
     string? following; // the chat whose turn the panel shows
-    string draftId = Guid.NewGuid().ToString(); // kept through edits and failed sends, so sending again isn't answered twice
+    string draftId = Guid.NewGuid().ToString(); // kept while the text stays as it was, so sending it again isn't answered twice
     DateTime? since; // when that turn started, while it runs
     bool kept; // an answer shows until the panel is closed
     string written = ""; // the reply as it streams
@@ -36,6 +36,7 @@ sealed partial class AskPanel : Window
         node.Changed += Follow;
         // Tunnel, so Enter sends and Esc steps back before the box sees them.
         box.AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
+        box.TextChanged += (_, _) => draftId = Guid.NewGuid().ToString(); // edited, it is a new message
         clock.Tick += (_, _) => ShowMeta();
         // Clicking elsewhere puts it away, unless it has something to show.
         Deactivated += (_, _) =>
@@ -157,14 +158,13 @@ sealed partial class AskPanel : Window
         {
             return;
         }
+        var message = draftId;
         box.Text = "";
         box.PlaceholderText = Words.Chat.Ask;
         toolCalls = 0;
         kept = false;
         answer.IsVisible = false;
         var chat = currentChat() ?? following;
-        var message = draftId;
-        draftId = Guid.NewGuid().ToString();
         try
         {
             following = (await Task.Run(() => xenon.Call<Sent>("send", new { chat, text, message }))).Chat;
