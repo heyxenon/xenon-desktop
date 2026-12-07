@@ -17,6 +17,9 @@
     <!-- Build is the release commit's time in minutes, too big for a version part. -->
     <Version>0.1.0</Version>
     <Build Condition="'$(Build)' == ''">1</Build>
+    <!-- What people see: a release shows its installed version, major.minor.build, as Velopack and the .deb name it. -->
+    <InformationalVersion Condition="'$(Build)' != '1'">$([System.Version]::Parse($(Version)).ToString(2)).$(Build)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 
   <ItemGroup>

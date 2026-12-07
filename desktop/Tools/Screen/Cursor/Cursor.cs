@@ -126,7 +126,7 @@ static class Cursor
         return window;
     }
 
-    // OutOfSight hides the cursor from an X11 capture, which copies the screen as shown.
+    // OutOfSight hides the cursor from a capture that copies the screen as shown, as X11 and GDI do.
     public static async Task<T> OutOfSight<T>(Func<T> capture)
     {
         var hidden = await Dispatcher.UIThread.InvokeAsync(HideForCapture);

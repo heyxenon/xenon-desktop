@@ -72,3 +72,11 @@ MFT_MESSAGE_TYPE
 MFT_OUTPUT_DATA_BUFFER
 MFT_OUTPUT_STREAM_INFO
 _MFT_OUTPUT_STREAM_INFO_FLAGS
+GetWindow
+IsWindow
+IsWindowVisible
+IsIconic
+ShowWindow
+SetForegroundWindow
+DwmGetWindowAttribute
+DWMWINDOWATTRIBUTE

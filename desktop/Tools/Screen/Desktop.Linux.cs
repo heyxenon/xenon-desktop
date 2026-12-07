@@ -110,6 +110,7 @@ static class Desktop
             return null;
         }
         var (window, name, _) = front.Value;
+        meant = front;
         var scale = await Scale(window);
         var elements = new List<Elements.Element>();
         await foreach (var (node, seen) in Walk(window).Take(Elements.MostElements))
@@ -278,15 +279,62 @@ static class Desktop
         return front?.InFront;
     }
 
-    // Type types into the focused text field through the field itself, so it works on Wayland too.
-    public static async Task Type(string text, bool clear)
+    // Type inserts through the field itself, which works on Wayland too, and
+    // types keys only when the field stayed as it was, so the text never lands twice.
+    public static async Task<string?> Type(string text, bool clear, CancellationToken stop)
     {
         var field = await FocusedField();
         if (clear)
         {
             await field.EditableText.SetTextContentsAsync("");
         }
-        await Insert(field, text);
+        var before = await Held(field);
+        var inserted = true;
+        try
+        {
+            await Insert(field, text);
+        }
+        catch (DBusErrorReplyException)
+        {
+            inserted = false;
+        }
+        var held = await Landed(field, before, stop);
+        // An unreadable field can't show the insert failed, so only a refused insert falls back.
+        if (before == null ? !inserted : held == before)
+        {
+            await Input.Type(text);
+            held = await Landed(field, before, stop);
+        }
+        return held;
+    }
+
+    // Landed reads the field until it changes, for up to landWait: a slow app takes text late.
+    static async Task<string?> Landed(AccessibleObject field, string? before, CancellationToken stop)
+    {
+        var until = DateTime.UtcNow + landWait;
+        var held = await Held(field);
+        while (held != null && held == before && DateTime.UtcNow < until)
+        {
+            await Task.Delay(checkStep, stop);
+            held = await Held(field);
+        }
+        return held;
+    }
+
+    static readonly TimeSpan landWait = TimeSpan.FromSeconds(1.5);
+    static readonly TimeSpan checkStep = TimeSpan.FromMilliseconds(100);
+
+    // Held is null when the field won't give its text, as some refuse AT-SPI's Text.
+    static async Task<string?> Held(AccessibleObject field)
+    {
+        try
+        {
+            return await WithinCallLimit(field.Text.GetTextAsync(0, -1));
+        }
+        catch (DBusErrorReplyException)
+        {
+            return null;
+        }
     }
 
     static async Task<AccessibleObject> FocusedField()
@@ -415,7 +463,23 @@ static class Desktop
         return front != null && front.Value.Window == window;
     }
 
+    // meant is the window the latest screen read, so tools act where the model looked.
+    static (AccessibleObject Window, string InFront, string App)? meant;
+
+    // Front is the active window, or the window the latest screen read while
+    // one of xenon's own is active: the person asks from those about the
+    // window behind.
     static async Task<(AccessibleObject Window, string InFront, string App)?> Front()
+    {
+        var active = await Active();
+        if (active != null && await IsOurs(active.Value.Window))
+        {
+            return meant;
+        }
+        return active;
+    }
+
+    static async Task<(AccessibleObject Window, string InFront, string App)?> Active()
     {
         await foreach (var (app, window, seen) in TopLevel())
         {
@@ -425,6 +489,21 @@ static class Desktop
             }
         }
         return null;
+    }
+
+    static async Task<bool> IsOurs(AccessibleObject window) => await ProcessId(window.Service.Name) == Environment.ProcessId;
+
+    // Acting fails before any input when the target can't come forward, so nothing lands elsewhere.
+    public static async Task<Box> Acting()
+    {
+        var target = meant ?? await Front() ?? throw new InvalidOperationException(Words.Tools.NoWindow);
+        var active = await Active();
+        if (active?.Window != target.Window)
+        {
+            var title = (await Describe(target.Window)).Name;
+            await Raise(target.Window, title);
+        }
+        return await Box();
     }
 
     // TopLevel visits each app's windows, with the app's name.

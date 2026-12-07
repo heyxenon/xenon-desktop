@@ -8,11 +8,17 @@ sealed class OpenApp(Elements elements)
 {
     public async Task<object> Run(JsonElement args)
     {
-        var name = args.GetProperty("app").GetString()!;
+        var (name, screen) = await Act(args.GetProperty("app").GetString()!);
+        return await elements.Look($"Opened {name}", read: () => Task.FromResult(screen));
+    }
+
+    // Act opens the app and waits for its window without a picture, for do's steps.
+    public async Task<(string Name, Elements.View Screen)> Act(string name)
+    {
         var app = Find(name);
         var before = await Desktop.FrontWindowId();
         app.Start();
-        return await elements.Opened(before);
+        return (app.Name, await elements.Opened(before));
     }
 
     // Find takes a package, or an app's name: a whole name first, then part of one.

@@ -45,6 +45,9 @@ sealed class Elements
 
     Dictionary<string, Element> latest = [];
 
+    // Shown is the latest screen, as the model saw it.
+    public View? Shown { get; private set; }
+
     // Read reads the window in front and keeps its elements as the latest screen.
     public async Task<View> Read()
     {
@@ -65,7 +68,8 @@ sealed class Elements
             latest = [];
             return null;
         }
-        return new(front.Value.Name, Show(front.Value.WindowId, front.Value.Elements));
+        Shown = new(front.Value.Name, Show(front.Value.WindowId, front.Value.Elements));
+        return Shown;
     }
 
     // Settled reads the screen after an action, once it stops changing. An
@@ -103,6 +107,49 @@ sealed class Elements
             await Task.Delay(openStep);
         }
         return await Settled();
+    }
+
+    // Look notes what it can't get in screen_error, so a failed look never fails a done action.
+    public async Task<Dictionary<string, object>> Look(string? did, string? check = null, Func<Task<View>>? read = null, View? before = null)
+    {
+        var result = new Dictionary<string, object>();
+        if (did != null)
+        {
+            result["did"] = did;
+        }
+        if (check != null)
+        {
+            result["checked"] = check;
+        }
+        var missing = new List<string>();
+        try
+        {
+            var screen = await (read ?? Settled)();
+            result["in_front"] = screen.InFront;
+            result["elements"] = screen.Elements;
+            if (before != null)
+            {
+                result["checked"] = Same(screen, before) ? "no visible change" : "the screen changed";
+            }
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            missing.Add($"no elements: {e.Message}");
+        }
+        try
+        {
+            using var capture = await Desktop.Capture();
+            result["picture"] = Picture.Of(capture);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            missing.Add($"no picture: {e.Message}");
+        }
+        if (missing.Count > 0)
+        {
+            result["screen_error"] = string.Join("; ", missing);
+        }
+        return result;
     }
 
     static bool Same(View one, View other) => one.InFront == other.InFront && one.Elements.SequenceEqual(other.Elements);

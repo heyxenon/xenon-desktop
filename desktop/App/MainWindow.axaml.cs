@@ -42,7 +42,7 @@ sealed partial class MainWindow : Window
         OnChanged();
         ShowShortcutProblem();
         ShowScreenProblem();
-        version.Text = Words.App.Version(typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "");
+        version.Text = Words.App.Version(Update.Running);
     }
 
     void OnChanged()
