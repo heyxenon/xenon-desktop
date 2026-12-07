@@ -77,8 +77,9 @@ static partial class Input
         await Backend.Button(MouseButton.Button1, down: false);
     }
 
-    // Click presses a button at a point and holds it for hold, which is a long press.
-    public static async Task Click((int X, int Y) at, TimeSpan hold, bool right)
+    // Click presses a button at a point and holds it for hold, which is a long
+    // press. A stopped call still lets go of the button.
+    public static async Task Click((int X, int Y) at, TimeSpan hold, bool right, CancellationToken stop)
     {
         var button = MouseButton.Button1;
         if (right)
@@ -87,24 +88,37 @@ static partial class Input
         }
         await Move(at);
         await Backend.Button(button, down: true);
-        await Task.Delay(hold);
-        await Backend.Button(button, down: false);
+        try
+        {
+            await Task.Delay(hold, stop);
+        }
+        finally
+        {
+            await Backend.Button(button, down: false);
+        }
     }
 
-    // Drag holds the left button down from one point to another, moving in even steps.
-    public static async Task Drag((int X, int Y) from, (int X, int Y) to, TimeSpan duration)
+    // Drag holds the left button down from one point to another, moving in
+    // even steps. A stopped call lets go of the button where the drag is.
+    public static async Task Drag((int X, int Y) from, (int X, int Y) to, TimeSpan duration, CancellationToken stop)
     {
         var steps = Math.Max(1, (int)(duration.TotalSeconds * stepsPerSecond));
         await Move(from);
         await Backend.Button(MouseButton.Button1, down: true);
-        for (var step = 1; step <= steps; step++)
+        try
         {
-            await Task.Delay(duration / steps);
-            var x = from.X + (to.X - from.X) * step / steps;
-            var y = from.Y + (to.Y - from.Y) * step / steps;
-            await Move((x, y));
+            for (var step = 1; step <= steps; step++)
+            {
+                await Task.Delay(duration / steps, stop);
+                var x = from.X + (to.X - from.X) * step / steps;
+                var y = from.Y + (to.Y - from.Y) * step / steps;
+                await Move((x, y));
+            }
         }
-        await Backend.Button(MouseButton.Button1, down: false);
+        finally
+        {
+            await Backend.Button(MouseButton.Button1, down: false);
+        }
     }
 
     // Glide moves the pointer from where xenon last put it to a point, eased, so the person can follow it.
@@ -156,8 +170,14 @@ static partial class Input
         };
         await Move(at);
         await Backend.Key(control, down: true);
-        await Backend.Wheel(notches, sideways: false);
-        await Backend.Key(control, down: false);
+        try
+        {
+            await Backend.Wheel(notches, sideways: false);
+        }
+        finally
+        {
+            await Backend.Key(control, down: false);
+        }
     }
 
     // PressKeys presses a key or a chord, such as enter, f5 or ctrl+s. The last

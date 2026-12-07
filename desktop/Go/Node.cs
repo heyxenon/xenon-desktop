@@ -473,10 +473,8 @@ sealed class Node
         runningTools[id] = stop;
         var answer = await Tools.Answer(call, stop.Token);
         runningTools.Remove(id);
-        if (!stop.IsCancellationRequested)
-        {
-            Xenon?.Call("result", answer);
-        }
+        // A stopped call answers too: Go holds the device's actor until it does.
+        Xenon?.Call("result", answer);
     }
 
     static string Settings(Choice? model) => JsonSerializer.Serialize(new Dictionary<string, object?>

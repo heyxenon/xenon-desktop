@@ -2,14 +2,18 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
 using FlaUI.Core;
 using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Conditions;
 using FlaUI.Core.Definitions;
 using FlaUI.Core.Patterns;
 using FlaUI.UIA3;
 using SkiaSharp;
 using Windows.Win32;
 using Windows.Win32.Foundation;
+using Windows.Win32.Graphics.Dwm;
+using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace Xenon;
 
@@ -29,43 +33,57 @@ static class Desktop
 
     static (string Name, string WindowId, List<Elements.Element> Elements)? ReadFront(UIA3Automation automation)
     {
-        var handle = PInvoke.GetForegroundWindow();
+        var handle = Front();
         if (handle.IsNull)
         {
             return null;
         }
+        meant = handle;
         var window = automation.FromHandle(handle);
-        var walker = automation.TreeWalkerFactory.GetControlViewWalker();
         var elements = new List<Elements.Element>();
-        // The stack walks the tree in reading order, the window itself first,
-        // as AT-SPI lists it on Linux, and the walk stops at the cap.
-        var next = new Stack<AutomationElement>([window]);
-        while (elements.Count < Elements.MostElements && next.TryPop(out var element))
+        // One cached snapshot of the window, the window itself first, in
+        // reading order. An element whose app fails to tell a property is
+        // left out, not the whole read.
+        using (Snapshot(automation).Activate())
         {
-            // Some elements, as some of Paint's, don't support IsOffscreen, and Value throws for them.
-            if (!element.Properties.IsOffscreen.ValueOrDefault)
+            var all = window.FindAll(TreeScope.Subtree, new PropertyCondition(automation.PropertyLibrary.Element.IsControlElement, true));
+            foreach (var element in all)
             {
-                elements.Add(Element(element));
-            }
-            foreach (var child in Enumerable.Reverse(Children(walker, element)))
-            {
-                next.Push(child);
+                if (elements.Count >= Elements.MostElements)
+                {
+                    break;
+                }
+                try
+                {
+                    if (!element.Properties.IsOffscreen.ValueOrDefault)
+                    {
+                        elements.Add(Element(element));
+                    }
+                }
+                catch (Exception e) when (e is COMException or FlaUI.Core.Exceptions.FlaUIException)
+                {
+                }
             }
         }
         return (Name(window), IdOf(handle), elements);
     }
 
-    // Children lists an element's children as the walker sees them.
-    static List<AutomationElement> Children(ITreeWalker walker, AutomationElement parent)
+    // Snapshot is what a read takes from each element in one call to the
+    // app, rather than one call for each property.
+    static CacheRequest Snapshot(UIA3Automation automation)
     {
-        var children = new List<AutomationElement>();
-        var child = walker.GetFirstChild(parent);
-        while (child != null)
+        var snapshot = new CacheRequest { TreeScope = TreeScope.Element };
+        var element = automation.PropertyLibrary.Element;
+        foreach (var property in new[] { element.Name, element.LocalizedControlType, element.BoundingRectangle, element.IsOffscreen, element.ControlType, automation.PropertyLibrary.Value.IsReadOnly })
         {
-            children.Add(child);
-            child = walker.GetNextSibling(child);
+            snapshot.Add(property);
         }
-        return children;
+        var patterns = automation.PatternLibrary;
+        foreach (var pattern in new[] { patterns.InvokePattern, patterns.TogglePattern, patterns.SelectionItemPattern, patterns.ExpandCollapsePattern, patterns.ValuePattern, patterns.ScrollPattern })
+        {
+            snapshot.Add(pattern);
+        }
+        return snapshot;
     }
 
     // The programs that ask the person for permissions: User Account Control
@@ -115,7 +133,7 @@ static class Desktop
 
     static string? FrontAppName(UIA3Automation automation)
     {
-        var handle = PInvoke.GetForegroundWindow();
+        var handle = Front();
         if (handle.IsNull)
         {
             return null;
@@ -144,7 +162,7 @@ static class Desktop
     // with the same title, by its handle, or is null when no window is in front.
     public static Task<string?> FrontWindowId()
     {
-        var window = PInvoke.GetForegroundWindow();
+        var window = Front();
         if (window.IsNull)
         {
             return Task.FromResult<string?>(null);
@@ -159,7 +177,7 @@ static class Desktop
 
     static string? FrontName(UIA3Automation automation)
     {
-        var handle = PInvoke.GetForegroundWindow();
+        var handle = Front();
         if (handle.IsNull)
         {
             return null;
@@ -167,20 +185,105 @@ static class Desktop
         return Name(automation.FromHandle(handle));
     }
 
-    // Type types into the focused text field with key presses; clear selects all first.
-    public static async Task Type(string text, bool clear)
+    // Type types keys, which every app takes, and sets the field's value only
+    // when the field stayed as it was, so the text never lands twice.
+    public static async Task<string?> Type(string text, bool clear, CancellationToken stop)
     {
-        var takesText = await UiAutomation.Run(automation => TakesText(automation.FocusedElement()));
-        if (!takesText)
+        var field = await UiAutomation.Run(automation => automation.FocusedElement());
+        if (!await UiAutomation.Run(_ => TakesText(field)))
         {
             throw new InvalidOperationException(Words.Tools.NoTextField);
         }
-        if (clear)
+        var before = clear ? "" : await UiAutomation.Run(_ => Held(field));
+        if (clear && !await UiAutomation.Run(_ => TrySetValue(field, "")))
         {
             await Input.SelectAll();
         }
-        await Input.Type(text);
+        await TypeKeys(text, stop);
+        var held = await Landed(field, before, text, stop);
+        if (held != null && held == before && await UiAutomation.Run(_ => TrySetValue(field, before + text)))
+        {
+            held = await Landed(field, before, text, stop);
+        }
+        return held;
     }
+
+    // Landed reads the field until it holds the text or changes, for up to
+    // landWait: a slow app takes typed keys late.
+    static async Task<string?> Landed(AutomationElement field, string? before, string text, CancellationToken stop)
+    {
+        var until = DateTime.UtcNow + landWait;
+        var held = await UiAutomation.Run(_ => Held(field));
+        while (held != null && held == before && DateTime.UtcNow < until)
+        {
+            await Task.Delay(checkStep, stop);
+            held = await UiAutomation.Run(_ => Held(field));
+        }
+        return held;
+    }
+
+    static readonly TimeSpan landWait = TimeSpan.FromSeconds(1.5);
+    static readonly TimeSpan checkStep = TimeSpan.FromMilliseconds(100);
+
+    // Held is the text a field holds, by its value or its text, or null when it tells neither.
+    static string? Held(AutomationElement field)
+    {
+        try
+        {
+            if (field.Patterns.Value.TryGetPattern(out var value))
+            {
+                return value.Value.Value;
+            }
+            if (field.Patterns.Text.TryGetPattern(out var document))
+            {
+                return document.DocumentRange.GetText(-1);
+            }
+        }
+        catch (Exception e) when (e is COMException or FlaUI.Core.Exceptions.PropertyNotSupportedException)
+        {
+        }
+        return null;
+    }
+
+    // TrySetValue sets a plain text field's value, and says whether it could.
+    static bool TrySetValue(AutomationElement field, string text)
+    {
+        if (field.ControlType != ControlType.Edit || !field.Patterns.Value.TryGetPattern(out var value) || value.IsReadOnly.Value)
+        {
+            return false;
+        }
+        try
+        {
+            value.SetValue(text);
+            return true;
+        }
+        catch (COMException)
+        {
+            return false;
+        }
+    }
+
+    // TypeKeys types a few characters at a time and stops when another window
+    // takes the front, so the rest never lands there.
+    static async Task TypeKeys(string text, CancellationToken stop)
+    {
+        var target = PInvoke.GetForegroundWindow();
+        var typed = 0;
+        foreach (var chunk in text.Chunk(typingChunk))
+        {
+            stop.ThrowIfCancellationRequested();
+            var front = PInvoke.GetForegroundWindow();
+            if (front != target)
+            {
+                throw new InvalidOperationException(Words.Tools.FocusMoved(typed.ToString(), text.Length.ToString(), Title(front)));
+            }
+            await Input.Type(new string(chunk));
+            typed += chunk.Length;
+        }
+    }
+
+    // typingChunk is how many characters go between two checks of the front window.
+    const int typingChunk = 16;
 
     static bool TakesText(AutomationElement element)
     {
@@ -191,18 +294,122 @@ static class Desktop
         return element.Patterns.Value.TryGetPattern(out var value) && !value.IsReadOnly.Value;
     }
 
-    // Box is where the foreground window is on screen.
+    // Box is where the window the tools act on is on screen.
     // From Win32, not UI Automation, so the picture still comes when an app's UI Automation fails.
     public static Task<Box> Box()
     {
-        PInvoke.GetWindowRect(PInvoke.GetForegroundWindow(), out var box);
+        var target = Target();
+        if (target.IsNull)
+        {
+            throw new InvalidOperationException(Words.Tools.NoWindow);
+        }
+        PInvoke.GetWindowRect(target, out var box);
         return Task.FromResult(new Box(box.left, box.top, box.right - box.left, box.bottom - box.top));
     }
 
-    // Capture takes a picture of the foreground window, where it is on screen.
+    // meant is the window the latest screen read, so tools act where the model looked.
+    static HWND meant;
+
+    // Target is the window the tools act on: the one the latest screen read,
+    // while it is open, else the one in front.
+    static HWND Target() => PInvoke.IsWindow(meant) && PInvoke.IsWindowVisible(meant) ? meant : Front();
+
+    // Front is the window in front, leaving out xenon's own, as the overlay or
+    // the quick-ask panel: the person asks from those about the window behind.
+    static HWND Front()
+    {
+        var window = PInvoke.GetForegroundWindow();
+        while (!window.IsNull && !IsAppWindow(window))
+        {
+            window = PInvoke.GetWindow(window, GET_WINDOW_CMD.GW_HWNDNEXT);
+        }
+        return window;
+    }
+
+    // IsAppWindow says whether a window is one a person works in: shown, not a
+    // tool window, not hidden by Windows (cloaked), and not xenon's own.
+    static unsafe bool IsAppWindow(HWND window)
+    {
+        if (!PInvoke.IsWindowVisible(window) || PInvoke.GetWindowTextLength(window) == 0)
+        {
+            return false;
+        }
+        var style = (WINDOW_EX_STYLE)PInvoke.GetWindowLong(window, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
+        if (style.HasFlag(WINDOW_EX_STYLE.WS_EX_TOOLWINDOW))
+        {
+            return false;
+        }
+        uint cloaked = 0;
+        PInvoke.DwmGetWindowAttribute(window, DWMWINDOWATTRIBUTE.DWMWA_CLOAKED, &cloaked, sizeof(uint));
+        if (cloaked != 0)
+        {
+            return false;
+        }
+        PInvoke.GetWindowThreadProcessId(window, out var pid);
+        return pid != Environment.ProcessId;
+    }
+
+    // Acting fails before any input when the target can't come forward, so nothing lands elsewhere.
+    public static async Task<Box> Acting()
+    {
+        var target = Target();
+        if (target.IsNull)
+        {
+            throw new InvalidOperationException(Words.Tools.NoWindow);
+        }
+        var front = PInvoke.GetForegroundWindow();
+        if (front == target)
+        {
+            return await Box();
+        }
+        // A minimised window's box is off screen until it is restored.
+        if (PInvoke.IsIconic(target))
+        {
+            PInvoke.ShowWindow(target, SHOW_WINDOW_CMD.SW_RESTORE);
+        }
+        var box = await Box();
+        // Windows lets the process that made the latest input take the front.
+        await Input.PointTo(box.Centre);
+        PInvoke.SetForegroundWindow(target);
+        for (var i = 0; i < raiseTries && PInvoke.GetForegroundWindow() != target; i++)
+        {
+            await Task.Delay(raiseStep);
+        }
+        if (PInvoke.GetForegroundWindow() != target)
+        {
+            throw new InvalidOperationException(Words.Tools.NotTarget(Title(front), Title(target)));
+        }
+        return await Box();
+    }
+
+    // A window brought forward comes within raiseTries checks raiseStep apart.
+    const int raiseTries = 10;
+    static readonly TimeSpan raiseStep = TimeSpan.FromMilliseconds(100);
+
+    // Title is a window's title, or its app's name when it has none.
+    static string Title(HWND window)
+    {
+        var title = new char[PInvoke.GetWindowTextLength(window) + 1];
+        var length = PInvoke.GetWindowText(window, title);
+        if (length > 0)
+        {
+            return new string(title, 0, length);
+        }
+        PInvoke.GetWindowThreadProcessId(window, out var pid);
+        return ProcessName((int)pid);
+    }
+
+    // Capture takes a picture of the window the tools act on, where it is on screen.
+    // The cursor overlay is hidden for it: Windows keeps that window out of
+    // captures as a black area, not as what is under it.
     public static async Task<SKBitmap> Capture()
     {
         var box = await Box();
+        return await Cursor.OutOfSight(() => Copy(box));
+    }
+
+    static SKBitmap Copy(Box box)
+    {
         using var shot = new Bitmap(box.Width, box.Height);
         using (var graphics = Graphics.FromImage(shot))
         {
@@ -286,10 +493,10 @@ static class Desktop
     {
         var kind = element.Properties.LocalizedControlType.ValueOrDefault ?? "";
         var label = element.Properties.Name.ValueOrDefault ?? "";
-        var box = element.BoundingRectangle;
+        var box = element.Properties.BoundingRectangle.ValueOrDefault;
         var centre = (box.X + box.Width / 2, box.Y + box.Height / 2);
-        var editable = element.Patterns.Value.TryGetPattern(out var value) && !value.IsReadOnly.Value;
-        var scrolls = element.Patterns.Scroll.IsSupported;
+        var editable = element.Patterns.Value.TryGetPattern(out var value) && !value.IsReadOnly.ValueOrDefault;
+        var scrolls = element.Patterns.Scroll.TryGetPattern(out _);
         return new(kind, label, centre, Action(element), editable, scrolls, () => IsShowing(element));
     }
 
@@ -297,13 +504,23 @@ static class Desktop
     static Task<bool> IsShowing(AutomationElement element) =>
         UiAutomation.Run(_ => element.IsAvailable && !element.Properties.IsOffscreen.ValueOrDefault);
 
-    // Action is the element's own action: Invoke for buttons and links, ExpandCollapse for menus and combo boxes.
+    // Action is the element's own action: Invoke for buttons and links,
+    // Toggle for check boxes, SelectionItem for list items and tabs,
+    // ExpandCollapse for menus and combo boxes.
     static Func<Task>? Action(AutomationElement element)
     {
         var patterns = element.Patterns;
         if (patterns.Invoke.TryGetPattern(out var invoke))
         {
             return () => UiAutomation.Run(_ => invoke.Invoke());
+        }
+        if (patterns.Toggle.TryGetPattern(out var toggle))
+        {
+            return () => UiAutomation.Run(_ => toggle.Toggle());
+        }
+        if (patterns.SelectionItem.TryGetPattern(out var item))
+        {
+            return () => UiAutomation.Run(_ => item.Select());
         }
         if (patterns.ExpandCollapse.TryGetPattern(out var expand))
         {

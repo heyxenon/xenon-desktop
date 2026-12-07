@@ -12,13 +12,14 @@ sealed class Do(Elements elements)
     // comes back with what failed. So does another app coming to the front,
     // such as an update window, since the steps meant for one app would act
     // on it; only open_app and focus_window bring a new app forward.
-    public async Task<object> Run(JsonElement args)
+    public async Task<object> Run(JsonElement args, CancellationToken stop)
     {
         var steps = Steps(args);
         var tapTargets = TapTargets(steps);
         var front = await Desktop.FrontApp();
         for (var i = 0; i < steps.Count; i++)
         {
+            stop.ThrowIfCancellationRequested();
             var now = await Desktop.FrontApp();
             if (now != front)
             {
@@ -27,9 +28,9 @@ sealed class Do(Elements elements)
             try
             {
                 await PermissionPrompt.RefuseIfInFront();
-                await Take(steps[i], tapTargets.GetValueOrDefault(i));
+                await Take(steps[i], tapTargets.GetValueOrDefault(i), stop);
             }
-            catch (Exception e)
+            catch (Exception e) when (e is not OperationCanceledException)
             {
                 return await Stopped($"Step {i + 1}, {steps[i].Kind}: {e.Message}");
             }
@@ -38,14 +39,15 @@ sealed class Do(Elements elements)
                 front = await Desktop.FrontApp();
             }
         }
-        return await elements.Settled();
+        return await elements.Look($"Took all {steps.Count} steps");
     }
 
     // Stopped returns the screen as it is now, with why the run stopped.
     async Task<object> Stopped(string failure)
     {
-        var screen = await elements.Settled();
-        return new { screen.InFront, screen.Elements, failure };
+        var screen = await elements.Look(did: null);
+        screen["failure"] = failure;
+        return screen;
     }
 
     // Steps reads the steps. Each is an object with one property: the step's
@@ -77,31 +79,36 @@ sealed class Do(Elements elements)
         return tapTargets;
     }
 
-    // Take takes one step. A tap uses the element its ref named, or else finds
-    // its label on the screen as it is now, then waits for the screen to
-    // settle, as the tap tool does.
-    async Task Take(Step step, Elements.Element? tapTarget)
+    // Take takes one step without a picture; the run takes one at the end.
+    // A tap uses the element its ref named, or else finds its label on the
+    // screen as it is now. Each step reads the screen once it settles, so the
+    // next step's label is found on it.
+    async Task Take(Step step, Elements.Element? tapTarget, CancellationToken stop)
     {
         switch (step.Kind)
         {
             case "tap":
-                await Tap.Press(tapTarget ?? elements.Labelled(step.Value));
+                await Tap.Press(tapTarget ?? elements.Labelled(step.Value), stop);
                 await elements.Settled();
                 break;
             case "type":
-                await new TypeText(elements).Run(Argument("text", step.Value));
+                await TypeText.Act(step.Value, clear: false, stop);
+                await elements.Settled();
                 break;
             case "press_key":
-                await new PressKey(elements).Run(Argument("key", step.Value));
+                await PressKey.Act(step.Value, stop);
+                await elements.Settled();
                 break;
             case "scroll":
-                await new Scroll(elements).Run(Argument("direction", step.Value));
+                await Scroll.Act(step.Value, stop);
+                await elements.Settled();
                 break;
             case "open_app":
-                await new OpenApp(elements).Run(Argument("app", step.Value));
+                await new OpenApp(elements).Act(step.Value);
                 break;
             case "focus_window":
-                await new FocusWindow(elements).Run(Argument("window", step.Value));
+                await FocusWindow.Act(step.Value);
+                await elements.Read();
                 break;
             case "wait_for":
                 await elements.WaitFor(step.Value);
@@ -111,7 +118,4 @@ sealed class Do(Elements elements)
         }
     }
 
-    // Argument is the arguments a tool takes, as {"name": "value"}.
-    static JsonElement Argument(string name, string value) =>
-        JsonSerializer.SerializeToElement(new Dictionary<string, string> { [name] = value });
 }

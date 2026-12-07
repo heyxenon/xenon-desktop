@@ -7,14 +7,20 @@ sealed class FocusWindow(Elements elements)
 {
     public async Task<object> Run(JsonElement args)
     {
-        var name = args.GetProperty("window").GetString()!;
+        var title = await Act(args.GetProperty("window").GetString()!);
+        return await elements.Look($"Brought “{title}” to the front", read: elements.Read);
+    }
+
+    // Act raises the window without a picture, for do's steps, and returns its title.
+    public static async Task<string> Act(string name)
+    {
         var window = await Find(name);
         if (window.Inoperable != null)
         {
             throw new InvalidOperationException(window.Inoperable);
         }
         await window.Raise();
-        return await elements.Read();
+        return window.Title;
     }
 
     // Find takes a window's whole title, part of one, or its app's name, in that order.
