@@ -11,7 +11,7 @@ sealed class Bind
     // Message is one line from Go: a reply, with its request's id; an event,
     // with its topic; an input to press; a frame of a watched screen, with its
     // device; or a Bluetooth op for Radio, with the id its answer carries.
-    record Message(long Id, string? Topic, string? Body, string? Error, string? Press, string? Frame, byte[]? Data, string? Radio);
+    sealed record Message(long Id, string? Topic, string? Body, string? Error, string? Press, string? Frame, byte[]? Data, string? Radio);
 
     const string stopped = "xenon's background process stopped";
 

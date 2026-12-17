@@ -1,7 +1,7 @@
 namespace Xenon;
 
 // Box is a place on screen, in pixels.
-record Box(int X, int Y, int Width, int Height)
+sealed record Box(int X, int Y, int Width, int Height)
 {
     // The tools give places across and down a window as 0 to scale, whatever its pixels.
     const int scale = 1_000;

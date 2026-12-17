@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using Tmds.DBus.Protocol;
 using Xenon.DBus;
 
@@ -41,7 +42,7 @@ static partial class Notices
         {
             watching ??= Watch(node);
             await watching;
-            var actions = (notice.Buttons ?? []).SelectMany((label, i) => new[] { i.ToString(), GoJson.Say(label) }).ToList();
+            var actions = (notice.Buttons ?? []).SelectMany((label, i) => new[] { i.ToString(CultureInfo.CurrentCulture), GoJson.Say(label) }).ToList();
             var hints = new Dictionary<string, VariantValue>();
             if (notice.Reply != null && CanReply)
             {

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -123,7 +124,7 @@ sealed partial class TeachWindow : Window
     {
         var take = Math.Min(voice.Takes, takes.Length - 1);
         var reading = take >= Voice.Phrases;
-        count.Text = Words.Voice.TeachStep((take + 1).ToString(), takes.Length.ToString());
+        count.Text = Words.Voice.TeachStep((take + 1).ToString(CultureInfo.CurrentCulture), takes.Length.ToString(CultureInfo.CurrentCulture));
         label.IsVisible = reading;
         say.Text = reading ? voice.Read : Words.Voice.Phrase;
         say.Classes.Set("reading", reading);

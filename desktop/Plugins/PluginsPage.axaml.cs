@@ -1,9 +1,9 @@
+using System.Text.Json;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
-using System.Text.Json;
 
 namespace Xenon;
 
@@ -106,7 +106,7 @@ sealed partial class PluginsPage : UserControl
 
     // Section is a device's name over its plugins, or over why it shows none;
     // a device with no plugins has no section.
-    Control? Section(DevicePlugins device, bool here, bool paused)
+    StackPanel? Section(DevicePlugins device, bool here, bool paused)
     {
         var label = Label(device.Device);
         var heading = new TextBlock { Text = label, Classes = { "caption" }, FontWeight = FontWeight.SemiBold, Margin = new(4, 0) };
@@ -134,7 +134,7 @@ sealed partial class PluginsPage : UserControl
 
     // A row opens the plugin, with its switch on the right; Go's calls name
     // the device only when it isn't this one.
-    Control Row(string device, string? target, Plugin plugin, bool paused)
+    Grid Row(string device, string? target, Plugin plugin, bool paused)
     {
         var open = new ChoiceRow(plugin.Title, PluginSaid.Summary(plugin, paused), ChoiceMark.None, PluginSaid.Glyph(plugin), online: plugin.On && !paused,
             failed: plugin.Problem != null, tag: plugin.Prompt != null ? Words.Plugins.Thinks : null, ring: plugin.Problem != null);

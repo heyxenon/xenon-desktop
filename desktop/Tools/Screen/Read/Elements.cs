@@ -10,13 +10,13 @@ sealed class Elements
     // element's own action, such as a button's press. IsShowing says whether
     // the element is still there and on screen. Ref is its ref on the screen
     // that listed it, such as e5, and Window the id of that screen's window.
-    public record Element(string Kind, string Label, (int X, int Y)? Centre, Func<Task>? Action, bool Edit, bool Scroll, Func<Task<bool>> IsShowing)
+    public sealed record Element(string Kind, string Label, (int X, int Y)? Centre, Func<Task>? Action, bool Edit, bool Scroll, Func<Task<bool>> IsShowing)
     {
         public string Ref { get; init; } = "";
         public string Window { get; init; } = "";
     }
 
-    public record View(string InFront, string[] Elements);
+    public sealed record View(string InFront, string[] Elements);
 
 
     // MostElements bounds one screen, so a huge list or document can't flood the model.

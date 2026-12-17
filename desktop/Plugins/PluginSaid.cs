@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia.Media;
 
 namespace Xenon;
@@ -48,7 +49,7 @@ static class PluginSaid
         : plugin.Problem != null ? (plugin.Ran is { } ran ? Words.Plugins.SummaryFailed(When(ran)) : Words.Plugins.SummaryCouldntRun)
         : string.Join(" · ", plugin.When.Select(Trigger));
 
-    public static string When(DateTimeOffset? at) => at?.ToLocalTime().ToString("g") ?? "";
+    public static string When(DateTimeOffset? at) => at?.ToLocalTime().ToString("g", CultureInfo.CurrentCulture) ?? "";
 
     public static string ToolNames(string[] tools) => string.Join(", ", tools.Select(Lines.ToolName));
 

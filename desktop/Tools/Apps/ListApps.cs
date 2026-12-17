@@ -8,7 +8,7 @@ namespace Xenon;
 static partial class ListApps
 {
     // Start launches the app as the menu would.
-    public record App(string Name, string Package, [property: JsonIgnore] Action Start);
+    public sealed record App(string Name, string Package, [property: JsonIgnore] Action Start);
 
     public static Task<object> Run(JsonElement args)
     {

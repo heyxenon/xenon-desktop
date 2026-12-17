@@ -5,7 +5,7 @@ using Avalonia.Threading;
 namespace Xenon;
 
 // State is null while the device is offline.
-record Peer(string Name, bool Online, string OS, PeerState? State)
+sealed record Peer(string Name, bool Online, string OS, PeerState? State)
 {
     // The device's own label when it has one, else its network name.
     public string Shown => State?.Label is { Length: > 0 } label ? label : Name;
@@ -18,9 +18,9 @@ record Peer(string Name, bool Online, string OS, PeerState? State)
 // Presses says it can press on itself now, so it can be controlled;
 // BuddyFor are the devices it presses on as their Bluetooth keyboard.
 // Need is Go's "Needs your OK" card: the access a tool waits for, or nulls for none.
-record Need(string? Id, string? Access);
+sealed record Need(string? Id, string? Access);
 
-record PeerState(string Label, string Kind, string? Model, string Platform = "", bool Presses = false, string[]? BuddyFor = null);
+sealed record PeerState(string Label, string Kind, string? Model, string Platform = "", bool Presses = false, string[]? BuddyFor = null);
 
 // Node is this computer on the network. It runs xenon and answers tool calls
 // for as long as the app runs, with or without a window.
@@ -114,7 +114,7 @@ sealed class Node
     string[] buddyFor = [];
 
     // Own is the part of this device's state the app shows and uses.
-    record Own(string? ControlledBy, string[]? BuddyFor);
+    sealed record Own(string? ControlledBy, string[]? BuddyFor);
 
     // The watches for plugins' events run for the app's life and tell whichever Bind is in use.
     public Node()

@@ -44,7 +44,7 @@ static partial class ListApps
     // Package is GIO's app ID without its .desktop ending, as open_app takes it.
     static string Package(string id)
     {
-        if (id.EndsWith(".desktop"))
+        if (id.EndsWith(".desktop", StringComparison.Ordinal))
         {
             return id[..^".desktop".Length];
         }

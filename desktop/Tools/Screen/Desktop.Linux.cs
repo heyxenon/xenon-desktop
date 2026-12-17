@@ -11,7 +11,7 @@ static class Desktop
 {
     // AccessibleObject is one object on the accessibility bus: an app, a
     // window or an element.
-    record AccessibleObject(DBusService Service, string Path)
+    sealed record AccessibleObject(DBusService Service, string Path)
     {
         public Accessible Accessible => Service.CreateAccessible(Path);
         public DBus.Action Action => Service.CreateAction(Path);
@@ -24,7 +24,7 @@ static class Desktop
 
     // Seen is what one call round tells about a node. States is AT-SPI's
     // state set: one bit per State.
-    record Seen(string Role, string Name, ulong States, string[] Interfaces)
+    sealed record Seen(string Role, string Name, ulong States, string[] Interfaces)
     {
         public bool Has(State state) => (States & 1UL << (int)state) != 0;
         public bool Can(string iface) => Interfaces.Contains("org.a11y.atspi." + iface);

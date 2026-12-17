@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 
 namespace Xenon;
@@ -177,7 +178,7 @@ sealed class Voice(Action changed)
                 Failed = state == "failed" && !Ready;
                 Line = state switch
                 {
-                    "getting_ready" => Words.Voice.GettingReady(body.GetProperty("percent").GetInt32().ToString()),
+                    "getting_ready" => Words.Voice.GettingReady(body.GetProperty("percent").GetInt32().ToString(CultureInfo.CurrentCulture)),
                     "failed" => GoJson.Say(body.GetProperty("why")),
                     _ => null,
                 };

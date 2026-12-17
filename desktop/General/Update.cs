@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -12,13 +13,13 @@ sealed partial class Update
     readonly Node node;
 
     // Go's answer; File is null when there is no newer build.
-    record Found(string? Version, string? File, string? Sha256);
+    sealed record Found(string? Version, string? File, string? Sha256);
 
     public static readonly string Running = typeof(Update).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
 
     // The release commit's time in minutes, which the update list compares.
     static readonly long Build = long.Parse(
-        typeof(Update).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().First(meta => meta.Key == "Build").Value!);
+        typeof(Update).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().First(meta => meta.Key == "Build").Value!, CultureInfo.InvariantCulture);
 
 #if DEBUG
     public static bool Can => false;

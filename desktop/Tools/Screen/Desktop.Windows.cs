@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using FlaUI.Core;
 using FlaUI.Core.AutomationElements;
@@ -170,7 +171,7 @@ static class Desktop
         return Task.FromResult<string?>(IdOf(window));
     }
 
-    static string IdOf(HWND window) => ((nint)window).ToString();
+    static string IdOf(HWND window) => ((nint)window).ToString(CultureInfo.CurrentCulture);
 
     // InFront names the foreground window as “title” — app, or is null when none is.
     public static Task<string?> InFront() => UiAutomation.Run(FrontName);
@@ -275,7 +276,7 @@ static class Desktop
             var front = PInvoke.GetForegroundWindow();
             if (front != target)
             {
-                throw new InvalidOperationException(Words.Tools.FocusMoved(typed.ToString(), text.Length.ToString(), Title(front)));
+                throw new InvalidOperationException(Words.Tools.FocusMoved(typed.ToString(CultureInfo.CurrentCulture), text.Length.ToString(CultureInfo.CurrentCulture), Title(front)));
             }
             await Input.Type(new string(chunk));
             typed += chunk.Length;

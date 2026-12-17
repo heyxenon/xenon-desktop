@@ -7,7 +7,7 @@ namespace Xenon;
 // provider's key, which an account's provider has none of, and a model
 // offered to run here also has the bytes it downloads and the word for what
 // it's good for.
-record Provider(string Id, string Name, Provider.Model[] Models, [property: JsonPropertyName("api_key")] string? ApiKey = null)
+sealed record Provider(string Id, string Name, Provider.Model[] Models, [property: JsonPropertyName("api_key")] string? ApiKey = null)
 {
-    public record Model(string Id, string Name, long Size = 0, JsonElement? About = null);
+    public sealed record Model(string Id, string Name, long Size = 0, JsonElement? About = null);
 }

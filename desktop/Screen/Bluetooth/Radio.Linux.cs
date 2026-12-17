@@ -12,11 +12,11 @@ namespace Xenon;
 // settings, and this computer's own agent answers any question it asks.
 sealed class Radio
 {
-    record Op(string Do, string Device, byte[]? Descriptor, Report[]? Reports, string? Bell, string? Answer);
+    sealed record Op(string Do, string Device, byte[]? Descriptor, Report[]? Reports, string? Bell, string? Answer);
 
-    record Report(byte Id, byte[] Data);
+    sealed record Report(byte Id, byte[] Data);
 
-    record Device(string Path, string Name, bool Paired, bool Connected);
+    sealed record Device(string Path, string Name, bool Paired, bool Connected);
 
     const string adapterInterface = "org.bluez.Adapter1", deviceInterface = "org.bluez.Device1";
     const string advertised = "/dev/xenon/advertisement";
@@ -276,7 +276,7 @@ sealed class Radio
 
     async Task<Device[]> Devices() =>
         [.. from o in await BlueZ.Objects()
-            where o.Value.ContainsKey(deviceInterface) && o.Key.ToString().StartsWith(adapter + "/")
+            where o.Value.ContainsKey(deviceInterface) && o.Key.ToString().StartsWith(adapter + "/", StringComparison.Ordinal)
             let properties = o.Value[deviceInterface]
             select new Device(
                 o.Key.ToString(),

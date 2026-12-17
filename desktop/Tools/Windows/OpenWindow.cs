@@ -5,7 +5,7 @@ namespace Xenon;
 // OpenWindow is a window a person can switch to. Inoperable says why xenon
 // can't operate it, if it can't. Raise brings it to the front, or fails when
 // the desktop won't.
-record OpenWindow(string Title, string App, bool Minimized,
+sealed record OpenWindow(string Title, string App, bool Minimized,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Inoperable,
     [property: JsonIgnore] Func<Task> Raise)
 {
