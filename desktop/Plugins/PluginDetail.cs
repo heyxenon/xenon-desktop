@@ -64,7 +64,7 @@ sealed class PluginDetail : UserControl
     }
 
     // Its glyph, name and what it does, with the line a row says under its name.
-    Control Header(bool paused)
+    Grid Header(bool paused)
     {
         var badge = new Border { Classes = { "badge" }, Child = new PathIcon { Data = PluginSaid.Glyph(plugin) } };
         badge.Classes.Set("online", plugin.On && !paused);
@@ -85,7 +85,7 @@ sealed class PluginDetail : UserControl
     }
 
     // Why the last run failed, and a new chat about it, drafted for the person to send.
-    Control Fix(Action<string> draftChat)
+    Border Fix(Action<string> draftChat)
     {
         var body = new StackPanel { Spacing = 12 };
         body.Children.Add(new TextBlock { Text = Words.Plugins.Failed(GoJson.Say(plugin.Problem!)), Classes = { "fail" }, TextWrapping = TextWrapping.Wrap });
@@ -93,7 +93,7 @@ sealed class PluginDetail : UserControl
         return new Border { Classes = { "card" }, Child = body };
     }
 
-    Control Switch()
+    Border Switch()
     {
         var on = new ToggleSwitch { IsChecked = plugin.On, OnContent = "", OffContent = "", VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(on, Words.Plugins.On);
@@ -104,7 +104,7 @@ sealed class PluginDetail : UserControl
     }
 
     // When it last ran and runs next, what sets it off, and its prompt or tools.
-    Control Facts()
+    Border Facts()
     {
         var facts = new StackPanel { Spacing = 4 };
         if (plugin.Ran is { } last)
@@ -123,7 +123,7 @@ sealed class PluginDetail : UserControl
         return new Border { Classes = { "card" }, Child = facts };
     }
 
-    Control Runs()
+    Border Runs()
     {
         var card = new StackPanel { Spacing = 6 };
         var heading = new TextBlock { Text = Words.Plugins.Runs, Classes = { "caption" }, FontWeight = FontWeight.SemiBold };
@@ -172,7 +172,7 @@ sealed class PluginDetail : UserControl
         }
     }
 
-    Control Actions(Action back, Action<string> draftChat)
+    StackPanel Actions(Action back, Action<string> draftChat)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         row.Children.Add(Button(Words.Plugins.RunNow, async () => Fail(await attempt("plugin.run", new { device = target, name = plugin.Name }))));

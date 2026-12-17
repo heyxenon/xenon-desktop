@@ -89,11 +89,11 @@ static class Heard
             return "email";
         }
         // Apps' own categories start with "x-", such as "x-kde.call".
-        return Within(category, "call") || category.StartsWith("x-") && category.Contains("call") ? "call" : "other";
+        return Within(category, "call") || category.StartsWith("x-", StringComparison.Ordinal) && category.Contains("call") ? "call" : "other";
     }
 
     // Within is whether category is family itself or one of its kinds, such as "im.received" of "im".
-    static bool Within(string category, string family) => category == family || category.StartsWith(family + ".");
+    static bool Within(string category, string family) => category == family || category.StartsWith(family + ".", StringComparison.Ordinal);
 
     // The power as it is comes first, which Go takes as where changes start.
     static async Task HearPower(Action<object> tell)

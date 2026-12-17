@@ -164,7 +164,7 @@ sealed partial class Screens
 
     // EncodeNews is Go's "encode" event: on or off, the bitrate, and the
     // long side of the largest picture a watcher shows, if one said.
-    record EncodeNews(bool On, int Bitrate, int? Size);
+    sealed record EncodeNews(bool On, int Bitrate, int? Size);
 
     // Encode starts capturing on the first watcher and stops after the last.
     // A new bitrate retunes the encoder; a new size starts it again at that size.

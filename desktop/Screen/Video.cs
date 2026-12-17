@@ -25,10 +25,10 @@ static partial class Video
 
 // EncoderSettings is what Go's "encode" event asks for: bits a second, and the long
 // side of the largest picture a watcher shows, if one said.
-record EncoderSettings(int Bitrate, int? Size);
+sealed record EncoderSettings(int Bitrate, int? Size);
 
 // Decoded is a frame decoded to pixels, in blue, green, red, alpha order, a row after another.
-record Decoded(int Width, int Height, byte[] Pixels);
+sealed record Decoded(int Width, int Height, byte[] Pixels);
 
 interface IEncoder : IDisposable
 {

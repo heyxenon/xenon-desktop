@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia.Controls;
 
 namespace Xenon;
@@ -28,7 +29,7 @@ sealed partial class DownloadList : UserControl
         // A new percent only moves the bar, so a click on its cancel lands.
         if (downloading != null && pending is { State: "starting" } && pending.Model == downloadingId)
         {
-            downloading.ShowProgress(pending.Downloaded ?? 0, Words.Model.DownloadingShort((pending.Downloaded ?? 0).ToString()));
+            downloading.ShowProgress(pending.Downloaded ?? 0, Words.Model.DownloadingShort((pending.Downloaded ?? 0).ToString(CultureInfo.CurrentCulture)));
             return;
         }
         downloading = null;
@@ -49,7 +50,7 @@ sealed partial class DownloadList : UserControl
             var percent = source.Downloaded ?? 0;
             downloading = new ChoiceRow(model.Name, null, ChoiceMark.None).Lead("IconChip");
             downloadingId = model.Id;
-            downloading.ShowProgress(percent, Words.Model.DownloadingShort(percent.ToString()));
+            downloading.ShowProgress(percent, Words.Model.DownloadingShort(percent.ToString(CultureInfo.CurrentCulture)));
             var cancel = ChoiceRow.IconButton("IconClose", Words.Common.Cancel);
             cancel.Click += (_, _) => Cancel();
             return downloading.Trailing(cancel);

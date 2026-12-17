@@ -11,7 +11,7 @@ static class Tools
     // Needs is what the tool needs granted before it runs. Acts says the tool
     // clicks, types or presses on the screen, which it won't do to a
     // permission prompt. Run stops when its token is cancelled.
-    record Tool(Func<JsonElement, CancellationToken, Task<object>> Run, params Access[] Needs)
+    sealed record Tool(Func<JsonElement, CancellationToken, Task<object>> Run, params Access[] Needs)
     {
         public bool Acts { get; init; }
 

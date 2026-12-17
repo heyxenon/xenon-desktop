@@ -10,7 +10,7 @@ sealed class CursorView : Control
 {
     static readonly Stopwatch clock = Stopwatch.StartNew();
 
-    record Glide(Point From, Point To, TimeSpan Start, TimeSpan Length)
+    sealed record Glide(Point From, Point To, TimeSpan Start, TimeSpan Length)
     {
         public Point At(TimeSpan now)
         {

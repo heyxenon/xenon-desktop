@@ -16,12 +16,12 @@ namespace Xenon;
 // connects by itself while the keyboard is shown.
 sealed class Radio
 {
-    record Op(string Do, string Device, byte[]? Descriptor, Report[]? Reports, string? Bell, string? Answer);
+    sealed record Op(string Do, string Device, byte[]? Descriptor, Report[]? Reports, string? Bell, string? Answer);
 
-    record Report(byte Id, byte[] Data);
+    sealed record Report(byte Id, byte[] Data);
 
     // Linked is the device linked now and its GATT session.
-    record Linked(string Name, string Session);
+    sealed record Linked(string Name, string Session);
 
     const ushort hidService = 0x1812, hidInformation = 0x2a4a, reportMap = 0x2a4b, controlPoint = 0x2a4c, report = 0x2a4d, protocolMode = 0x2a4e, reportReference = 0x2908;
 

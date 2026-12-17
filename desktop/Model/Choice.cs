@@ -3,10 +3,10 @@ using System.Text.Json;
 namespace Xenon;
 
 // Saved to model.json so xenon starts with it; Key is only one just typed, as Go keeps keys.
-record Choice(string? Provider, string? Name, string? Key = null, string? ThinkOn = null)
+sealed record Choice(string? Provider, string? Name, string? Key = null, string? ThinkOn = null)
 {
     // Picked mirrors model.json.
-    record Picked(string? Provider, string? Model, string? ThinkOn = null);
+    sealed record Picked(string? Provider, string? Model, string? ThinkOn = null);
 
     static readonly string file = Path.Combine(Node.Home, "model.json");
 

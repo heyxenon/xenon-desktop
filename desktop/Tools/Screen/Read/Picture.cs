@@ -5,7 +5,7 @@ namespace Xenon;
 // Picture is the picture of the screen a tool sends with its result, a JPEG,
 // as {"type": "image/jpeg", "data": "<base64>"}. It is made with SkiaSharp,
 // which comes with Avalonia.
-record Picture(string Type, string Data)
+sealed record Picture(string Type, string Data)
 {
     // The longest side and the JPEG quality keep the text in a picture
     // readable while the picture stays small.

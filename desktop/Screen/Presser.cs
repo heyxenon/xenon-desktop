@@ -6,14 +6,14 @@ namespace Xenon;
 
 // Pressed is one press from a device that controls this one, Go's
 // control.Input: exactly one field is set.
-record Pressed(string? Text, PressedKey? Key, PressedMouse? Mouse, PressedTouch? Touch, bool Release);
+sealed record Pressed(string? Text, PressedKey? Key, PressedMouse? Mouse, PressedTouch? Touch, bool Release);
 
-record PressedKey(string Name, bool Down);
+sealed record PressedKey(string Name, bool Down);
 
 // X and Y are 0..1 across and down the screen; Wheel is pixels, up when more than 0.
-record PressedMouse(double X, double Y, int Buttons, int Wheel);
+sealed record PressedMouse(double X, double Y, int Buttons, int Wheel);
 
-record PressedTouch(int Finger, double X, double Y, bool Down);
+sealed record PressedTouch(int Finger, double X, double Y, bool Down);
 
 // Presser presses on this computer, in order, for the device that controls
 // it. Presses come on Go's thread and wait in a queue, so none overtakes

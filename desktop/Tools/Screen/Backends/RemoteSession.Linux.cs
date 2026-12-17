@@ -20,7 +20,7 @@ static class RemoteSession
     // Session is a started session, on a D-Bus connection of its own. Input
     // goes to, and pictures come from, the screen it shares: its PipeWire
     // node Stream.
-    public record Session(DBusConnection Bus, RemoteDesktop RemoteDesktop, ScreenCast ScreenCast, ObjectPath Path, uint Stream);
+    public sealed record Session(DBusConnection Bus, RemoteDesktop RemoteDesktop, ScreenCast ScreenCast, ObjectPath Path, uint Stream);
 
     static Task<Session>? starting;
     static CancellationTokenSource stopStarting = new();
@@ -149,7 +149,7 @@ static class RemoteSession
         if (started.TryGetValue("restore_token", out var restoreToken))
         {
             Directory.CreateDirectory(Node.Home);
-            await File.WriteAllTextAsync(tokenFile, restoreToken.GetString());
+            await File.WriteAllTextAsync(tokenFile, restoreToken.GetString(), CancellationToken.None);
         }
         var stream = started["streams"].GetItem(0);
         return new Session(bus, remoteDesktop, screenCast, path, stream.GetItem(0).GetUInt32());

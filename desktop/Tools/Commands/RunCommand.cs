@@ -33,7 +33,7 @@ static partial class RunCommand
             shell.Kill(entireProcessTree: true);
         }
         stop.ThrowIfCancellationRequested();
-        await Task.WhenAny(reading, Task.Delay(grace));
+        await Task.WhenAny(reading, Task.Delay(grace, CancellationToken.None));
 
         var output = Tail(Snapshot(printed));
         if (!finished)

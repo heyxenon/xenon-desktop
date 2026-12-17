@@ -6,7 +6,7 @@ namespace Xenon;
 // the same name, given its one argument; tap takes a ref or a label.
 sealed class Do(Elements elements)
 {
-    record Step(string Kind, string Value);
+    sealed record Step(string Kind, string Value);
 
     // Run takes the steps in order. A failed step ends the run, and the screen
     // comes back with what failed. So does another app coming to the front,

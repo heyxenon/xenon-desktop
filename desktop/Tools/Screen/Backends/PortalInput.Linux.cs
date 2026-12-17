@@ -66,7 +66,7 @@ sealed class PortalInput : IInputBackend
         }
     }
 
-    Task Keysym(int keysym, bool down) => RemoteSession.Use(session =>
+    static Task Keysym(int keysym, bool down) => RemoteSession.Use(session =>
         session.RemoteDesktop.NotifyKeyboardKeysymAsync(session.Path, [], keysym, State(down)));
 
     static uint State(bool down) => down ? pressed : released;

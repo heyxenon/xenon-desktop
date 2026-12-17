@@ -11,7 +11,7 @@ namespace Xenon;
 // battery.
 static partial class DeviceState
 {
-    record State(
+    sealed record State(
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? InFront,
         bool Locked,
         int? Battery,

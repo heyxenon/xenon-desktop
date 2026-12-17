@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using SharpHook.Data;
 
 namespace Xenon;
@@ -222,7 +223,7 @@ static partial class Input
         if (IsFunctionKey(name))
         {
             // F1's keysym is 0xffbe, and F2 to F12 follow it.
-            var number = int.Parse(name[1..]);
+            var number = int.Parse(name[1..], CultureInfo.InvariantCulture);
             return new(SharpHookCode(name), 0xffbe + number - 1);
         }
         throw new ArgumentException($"There is no key called {name}.");
@@ -267,7 +268,7 @@ static partial class Input
     public static Task SelectAll() => Chord([control, KeyNamed("a")]);
 
     // Key is a key as SharpHook names it and as its X keysym, which the portal takes.
-    public record Key(KeyCode Code, int Keysym);
+    public sealed record Key(KeyCode Code, int Keysym);
 }
 
 // IInputBackend is one way to make input: SharpHook or the portal.

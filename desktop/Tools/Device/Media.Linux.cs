@@ -29,7 +29,7 @@ static partial class Media
     {
         var bus = DBusConnection.Session;
         var all = (await bus.ListServicesAsync())
-            .Where(name => name.StartsWith(mpris))
+            .Where(name => name.StartsWith(mpris, StringComparison.Ordinal))
             .Select(name => new DBusService(bus, name).CreatePlayer("/org/mpris/MediaPlayer2"))
             .ToList();
         foreach (var player in all)

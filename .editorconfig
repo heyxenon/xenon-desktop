@@ -1,0 +1,67 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{md,yml,yaml,json,axaml,xaml,csproj,props,targets,xml}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.sh]
+indent_size = 2
+
+[*.g.cs]
+generated_code = true
+
+[*.cs]
+# Style the code already uses.
+csharp_style_namespace_declarations = file_scoped:suggestion
+csharp_using_directive_placement = outside_namespace:suggestion
+dotnet_sort_system_directives_first = true
+csharp_style_var_for_built_in_types = true:suggestion
+csharp_style_var_when_type_is_apparent = true:suggestion
+csharp_style_var_elsewhere = true:suggestion
+csharp_new_line_before_open_brace = all
+csharp_new_line_before_else = true
+csharp_new_line_before_catch = true
+csharp_new_line_before_finally = true
+dotnet_style_qualification_for_field = false:suggestion
+dotnet_style_qualification_for_property = false:suggestion
+dotnet_style_qualification_for_method = false:suggestion
+dotnet_style_qualification_for_event = false:suggestion
+
+# Analyzers
+# Avalonia windows, the tray and the screen share live as long as the app, so they need no Dispose.
+dotnet_diagnostic.CA1001.severity = none
+# JSON keys are wire names, not member names, so nameof would tie them together by mistake.
+dotnet_diagnostic.CA1507.severity = none
+
+# An empty list is a normal case here, and FirstOrDefault says so better than an index check.
+dotnet_diagnostic.CA1826.severity = none
+
+# Xlib calls are fire-and-forget; their return values carry nothing to act on.
+[desktop/Tools/Screen/Backends/X11.Linux.cs]
+dotnet_diagnostic.CA1806.severity = none
+
+# Win32 calls here are best-effort too.
+[desktop/{Screen/ScreenGrab.Windows.cs,Tools/Screen/Cursor/CursorWindow.Windows.cs}]
+dotnet_diagnostic.CA1806.severity = none
+
+# CanDraw is part of the cursor window's shape on both systems, so it stays an instance member.
+[desktop/Tools/Screen/Cursor/CursorWindow.Windows.cs]
+dotnet_diagnostic.CA1822.severity = none
+
+# Velopack's feed file lists a SHA1 next to the SHA256, and it isn't used for security.
+[desktop/General/Update.Windows.cs]
+dotnet_diagnostic.CA5350.severity = none
+
+# Kind is serialized to Go, so it has to stay an instance property.
+[desktop/Plugins/Plugin.cs]
+dotnet_diagnostic.CA1822.severity = none

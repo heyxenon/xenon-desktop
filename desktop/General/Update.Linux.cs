@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.InteropServices;
 
 namespace Xenon;
@@ -114,5 +115,5 @@ sealed partial class Update
     // The new xenon starts once this one has gone, as a second xenon would
     // only hand its start to this one.
     static void Relaunch(string program) =>
-        Process.Start("sh", ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; exec \"$0\"", program, Environment.ProcessId.ToString()]);
+        Process.Start("sh", ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; exec \"$0\"", program, Environment.ProcessId.ToString(CultureInfo.InvariantCulture)]);
 }
