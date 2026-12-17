@@ -10,23 +10,23 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # The deploy key reads core while it is private; without it the default token does.
       - id: core
         run: echo "sha=$(git rev-parse HEAD:core)" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: heyxenon/xenon-core
           ref: ${{ steps.core.outputs.sha }}
           path: core
           ssh-key: ${{ secrets.CORE_DEPLOY_KEY }}
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: core/libxenon/go.mod
           cache-dependency-path: |
             core/libxenon/go.sum
             core/common/generate/go.sum
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
       # build.sh desktop also builds llama-server in Docker; the app builds without it.
