@@ -1,0 +1,30 @@
+name: windows
+
+# Windows runners cost twice Linux ones, so this runs by hand.
+on: workflow_dispatch
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/libxenon/go.mod
+          cache-dependency-path: |
+            core/libxenon/go.sum
+            core/common/generate/go.sum
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      # build.sh desktop also builds llama-server in Docker; the app builds without it.
+      - run: |
+          mkdir -p desktop/libs
+          cd core/libxenon
+          go build -buildmode=c-shared -tags=ts_omit_peerapiserver -o ../../desktop/libs/xenon.dll ./cmd/xenon-c
+      - run: dotnet build desktop -c Release -r win-x64

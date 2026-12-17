@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Xenon;
 
-// Bind runs xenon's Go side, shared/libxenon/cmd/xenon-stdio, as a process of
+// Bind runs xenon's Go side, core/libxenon/cmd/xenon-stdio, as a process of
 // its own and talks to it in JSON lines over its stdin and stdout. Linux can't
 // load the Go code as a library the way Windows does; that command's doc says why.
 sealed class Bind

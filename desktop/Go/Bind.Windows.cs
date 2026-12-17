@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace Xenon;
 
-// Bind wraps the xenon C library, xenon.dll, from shared/libxenon/cmd/xenon-c.
+// Bind wraps the xenon C library, xenon.dll, from core/libxenon/cmd/xenon-c.
 // Linux runs the same Go code in a process of its own; see Bind.Linux.cs.
 sealed unsafe partial class Bind
 {
