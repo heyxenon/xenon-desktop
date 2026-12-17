@@ -1,0 +1,10 @@
+scope
+state/
+
+# Written by core/common/generate during the build.
+/desktop/Design/Look.axaml
+/desktop/Design/Icons.axaml
+/desktop/Design/Words.g.cs
+/desktop/Assets/app-icon.ico
+/desktop/Assets/app-icon-256.png
+/desktop/Design/Fonts/

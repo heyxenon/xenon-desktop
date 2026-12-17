@@ -5,7 +5,7 @@ using Avalonia.Threading;
 namespace Xenon;
 
 // The tools this app runs. Go describes each to the model, in
-// shared/libxenon/tools/catalogue/<group>/<name>.jsonc.
+// core/libxenon/tools/catalogue/<group>/<name>.jsonc.
 static class Tools
 {
     // Needs is what the tool needs granted before it runs. Acts says the tool

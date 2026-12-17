@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Xenon;
 
-// These records mirror the calls and events in shared/libxenon/chats/README.md.
+// These records mirror the calls and events in core/libxenon/chats/README.md.
 
 // Turn is the last turn this device knows of.
 record Chat(string Id, string Title, DateTimeOffset Updated, Turn? Turn)

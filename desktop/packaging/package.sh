@@ -9,7 +9,7 @@ amd64) rid=linux-x64 machine=x86_64 ;;
 arm64) rid=linux-arm64 machine=arm64 ;;
 *) echo "no .deb for $ARCH" >&2; exit 2 ;;
 esac
-GOARCH=$ARCH ../shared/libxenon/build.sh desktop
+GOARCH=$ARCH ../core/libxenon/build.sh desktop
 rm -rf publish
 dotnet publish -c Release -r "$rid" --self-contained -p:Version="$VERSION" -p:Build=$(( $(git log -1 --format=%ct) / 60 )) -o publish
 go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.0 package -f packaging/nfpm.yaml -p deb -t "xenon-linux-$machine.deb"

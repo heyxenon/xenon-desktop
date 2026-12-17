@@ -68,18 +68,18 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Assets/app-icon-256.png" LogicalName="app-icon-256.png" />
-    <EmbeddedResource Include="../common/logo/tray-icon.png" LogicalName="tray-icon.png" />
+    <EmbeddedResource Include="../core/common/logo/tray-icon.png" LogicalName="tray-icon.png" />
     <AvaloniaResource Include="Design/Fonts/Inter.ttf" />
   </ItemGroup>
 
-  <!-- common/generate writes Design/ from common/ before each build; it isn't
+  <!-- core/common/generate writes Design/ from core/common/ before each build; it isn't
        checked in. The files are added here because they may not exist yet
        when the project is read. -->
   <ItemGroup>
-    <GenerateSource Include="../common/**" />
+    <GenerateSource Include="../core/common/**" />
   </ItemGroup>
   <Target Name="Generate" BeforeTargets="BeforeBuild" Inputs="@(GenerateSource)" Outputs="Design/Look.axaml;Design/Icons.axaml;Design/Words.g.cs;Design/Fonts/Inter.ttf;Assets/app-icon.ico;Assets/app-icon-256.png">
-    <Exec Command="go run ." WorkingDirectory="../common/generate" />
+    <Exec Command="go run ." WorkingDirectory="../core/common/generate" />
     <ItemGroup>
       <AvaloniaXaml Remove="Design/Look.axaml;Design/Icons.axaml" />
       <AvaloniaXaml Include="Design/Look.axaml;Design/Icons.axaml" SubType="Designer" />
@@ -88,7 +88,7 @@
     </ItemGroup>
   </Target>
 
-  <!-- The Go side, built into libs/ by shared/libxenon/build.sh desktop. -->
+  <!-- The Go side, built into libs/ by core/libxenon/build.sh desktop. -->
   <ItemGroup>
     <None Include="libs/*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
