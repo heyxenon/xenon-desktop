@@ -12,4 +12,22 @@ esac
 GOARCH=$ARCH ../core/libxenon/build.sh desktop
 rm -rf publish
 dotnet publish -c Release -r "$rid" --self-contained -p:Version="$VERSION" -p:Build=$(( $(git log -1 --format=%ct) / 60 )) -o publish
+# Debian's copyright file: xenon's licence in full, and where the third-party notices are.
+mkdir -p obj
+{
+	cat <<-EOF
+	Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+	Upstream-Name: xenon
+	Upstream-Contact: contact.us@heyxenon.com
+	Source: https://github.com/heyxenon/xenon-desktop
+
+	Files: *
+	Copyright: 2026 Gokul Adethya and Indresh P
+	License: AGPL-3.0
+	Comment: The third-party notices are in /usr/share/doc/xenon/NOTICES.
+
+	License: AGPL-3.0
+	EOF
+	sed 's/^$/./; s/^/ /' publish/LICENSE.txt
+} > obj/copyright
 go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.0 package -f packaging/nfpm.yaml -p deb -t "xenon-linux-$machine.deb"
