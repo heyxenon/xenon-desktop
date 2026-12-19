@@ -24,14 +24,14 @@ sealed record PeerState(string Label, string Kind, string? Model, string Platfor
 
 // Node is this computer on the network. It runs xenon and answers tool calls
 // for as long as the app runs, with or without a window.
-sealed class Node
+sealed partial class Node
 {
     public static readonly string Home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create), "Xenon");
 
-    // Network is the folder Go keeps the network in; its files, the ones
-    // people send and share, are in its xenon folder.
+    // Network is the folder Go keeps the network in, which leaving the
+    // network deletes; files people send arrive in Files, outside it.
     public static readonly string Network = Path.Combine(Home, "network");
-    public static readonly string Files = Path.Combine(Network, "xenon");
+    public static readonly string Files = Downloads();
 
     public Bind? Xenon { get; private set; }
     // Model is the model Go started with.
@@ -449,9 +449,6 @@ sealed class Node
                     _ = access.NotifyIfAway();
                 }
                 break;
-            case "notify":
-                Notices.Show(this, json.Deserialize<Notice>(GoJson.Options)!);
-                return;
             case "cancel_tool":
                 // Nothing waits for the call's result any more, as when its turn was stopped.
                 runningTools.GetValueOrDefault(json.RootElement.GetProperty("id").GetString()!)?.Cancel();
@@ -471,7 +468,7 @@ sealed class Node
         var id = call.GetProperty("id").GetString()!;
         using var stop = new CancellationTokenSource();
         runningTools[id] = stop;
-        var answer = await Tools.Answer(call, stop.Token);
+        var answer = await Tools.Answer(call, this, stop.Token);
         runningTools.Remove(id);
         // A stopped call answers too: Go holds the device's actor until it does.
         Xenon?.Call("result", answer);
@@ -480,6 +477,7 @@ sealed class Node
     static string Settings(Choice? model) => JsonSerializer.Serialize(new Dictionary<string, object?>
     {
         ["dir"] = Network,
+        ["files"] = Files,
         ["hostname"] = Environment.MachineName.ToLowerInvariant(),
         ["label"] = Label,
         ["kind"] = Kind,
