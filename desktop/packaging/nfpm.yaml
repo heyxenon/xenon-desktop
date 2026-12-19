@@ -4,7 +4,7 @@ name: xenon
 arch: ${ARCH}
 platform: linux
 version: ${VERSION}
-maintainer: xenon <hello@heyxenon.com>
+maintainer: xenon <contact.us@heyxenon.com>
 description: Talk to xenon and let it use this computer and your other devices.
 homepage: https://heyxenon.com
 contents:
