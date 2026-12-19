@@ -3,6 +3,9 @@ name: windows
 # Windows runners cost twice Linux ones, so this runs by hand.
 on: workflow_dispatch
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: windows-latest
