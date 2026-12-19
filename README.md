@@ -3,7 +3,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/media/header-dark.svg">
-  <img src=".github/media/header-light.svg" width="343" alt="xenon">
+  <img src=".github/media/header-light.svg" width="720" alt="xenon for Windows and Linux">
 </picture>
 
 # xenon for desktop
