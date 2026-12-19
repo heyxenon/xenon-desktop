@@ -1,6 +1,10 @@
-# The core submodule is bumped by renovate. Monthly and grouped, so updates come as a few pull requests, not dozens.
+# The core submodule is checked daily so the app never runs far behind core. Other updates are monthly and grouped, so they come as a few pull requests, not dozens.
 version: 2
 updates:
+  - package-ecosystem: gitsubmodule
+    directory: /
+    schedule:
+      interval: daily
   - package-ecosystem: nuget
     directory: /desktop
     schedule:
