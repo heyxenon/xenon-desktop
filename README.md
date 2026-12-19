@@ -43,7 +43,7 @@ xenon reads the screen and acts through UI Automation on Windows and accessibili
 | Linux x86_64 | [xenon-linux-x86_64.deb](https://github.com/heyxenon/xenon-desktop/releases/download/v0.1.0/xenon-linux-x86_64.deb) |
 | Linux arm64 | [xenon-linux-arm64.deb](https://github.com/heyxenon/xenon-desktop/releases/download/v0.1.0/xenon-linux-arm64.deb) |
 
-From v0.2.0 on, every download has a signature file beside it. To check one, see [Verify a download](https://github.com/heyxenon/heyxenon/blob/main/docs/RELEASING.md#verify-a-download).
+From v0.2.0 on, every download has a `.sigstore.json` signature beside it, made by this repository's `sign-release` workflow. To check one: `cosign verify-blob <file> --bundle <file>.sigstore.json --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-identity https://github.com/heyxenon/xenon-desktop/.github/workflows/sign-release.yml@refs/heads/main` ([more](https://github.com/heyxenon/heyxenon/blob/main/docs/RELEASING.md#verify-a-download)).
 
 There is no store listing yet. All builds are on the [releases page](https://github.com/heyxenon/xenon-desktop/releases) and at [heyxenon.com/download](https://heyxenon.com/download/). xenon updates itself from a signed list.
 
