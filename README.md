@@ -1,8 +1,9 @@
+<!-- v0.1.0 is a prerelease, so /releases/latest/ 404s; switch the links to /releases/latest/ after the first full release. -->
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/media/mark.svg">
-  <img src=".github/media/mark-light.svg" width="96" alt="xenon">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/media/header-dark.svg">
+  <img src=".github/media/header-light.svg" width="760" alt="xenon">
 </picture>
 
 # xenon for desktop
@@ -15,13 +16,27 @@
 
 </div>
 
-<br>
+xenon reads the screen and acts through UI Automation on Windows and accessibility on Linux. It opens apps and windows, types, runs commands, locks the screen, plays and pauses media, sends files, shares its screen, runs plugins, listens for "Hey xenon" and can run a model on the computer. It lives in the tray and answers from any of your other devices. On Linux it can also act as a Bluetooth keyboard for an iPhone.
 
-It reads the screen and acts through UI Automation on Windows and accessibility on Linux, lives in the tray, and answers from any of your other devices.
+## See it
 
-## Get it
+<div align="center">
 
-The Windows installer, the .deb and the AppImage are on the [releases page](https://github.com/heyxenon/xenon-desktop/releases) and at [heyxenon.com/download](https://heyxenon.com/download/). xenon updates itself from a signed list.
+<a href=".github/media/windows-pancakes.mp4"><img src=".github/media/windows-pancakes.gif" width="640" alt="xenon finds a pancake recipe on the web and saves it in a new Notepad file on Windows"></a>
+
+<sub>On Windows (sped up): "Find a pancake recipe on the web, and write the ingredients and steps into a new Notepad file"</sub>
+
+</div>
+
+## What it runs on
+
+| System | Download |
+|---|---|
+| Windows (x64) | [xenon-setup.exe](https://github.com/heyxenon/xenon-desktop/releases/download/v0.1.0/xenon-setup.exe) |
+| Linux x86_64 | [xenon-linux-x86_64.deb](https://github.com/heyxenon/xenon-desktop/releases/download/v0.1.0/xenon-linux-x86_64.deb) |
+| Linux arm64 | [xenon-linux-arm64.deb](https://github.com/heyxenon/xenon-desktop/releases/download/v0.1.0/xenon-linux-arm64.deb) |
+
+There is no store listing yet. All builds are on the [releases page](https://github.com/heyxenon/xenon-desktop/releases) and at [heyxenon.com/download](https://heyxenon.com/download/). xenon updates itself from a signed list.
 
 ## Build
 
@@ -58,11 +73,9 @@ cd desktop && dotnet build -r win-x64
 
 The look, icons, words, logo and font are generated from `core/common/` during the build. Edit them there.
 
-Part of [xenon](https://github.com/heyxenon/heyxenon), with [core](https://github.com/heyxenon/xenon-core), [Android](https://github.com/heyxenon/xenon-android) and [Apple](https://github.com/heyxenon/xenon-apple).
-
 ## Contributing
 
-Pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities privately, as in [SECURITY.md](SECURITY.md).
+Pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities privately, as in [SECURITY.md](https://github.com/heyxenon/.github/blob/main/SECURITY.md).
 
 ## Licence
 
