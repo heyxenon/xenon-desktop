@@ -42,6 +42,10 @@ static class Lines
     // Folds a thought or tool call into the Work line just before it.
     public static void Add(IList<Line> lines, Line line)
     {
+        if (line is Ran)
+        {
+            ReplyWasThought(lines);
+        }
         if (line is not (Thought or Ran))
         {
             lines.Add(line);
@@ -54,6 +58,36 @@ static class Lines
         {
             lines.Add(new Work([line]));
         }
+    }
+
+    // Text written before a tool call is the model at work, not its reply: it
+    // folds into the turn's steps.
+    static void ReplyWasThought(IList<Line> lines)
+    {
+        var start = lines.Count;
+        while (start > 0 && lines[start - 1] is not Said)
+        {
+            start--;
+        }
+        if (!lines.Skip(start).OfType<Wrote>().Any())
+        {
+            return;
+        }
+        var steps = new List<Line>();
+        while (lines.Count > start)
+        {
+            var line = lines[start];
+            lines.RemoveAt(start);
+            if (line is Wrote wrote)
+            {
+                steps.Add(new Thought(wrote.Text));
+            }
+            else if (line is Work work)
+            {
+                steps.AddRange(work.Steps);
+            }
+        }
+        lines.Add(new Work([.. steps]));
     }
 
     // open_app becomes "Open app".
