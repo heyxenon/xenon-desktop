@@ -26,6 +26,12 @@ xenon reads the screen and acts through UI Automation on Windows and accessibili
 
 <sub>On Windows (sped up): "Find a pancake recipe on the web, and write the ingredients and steps into a new Notepad file"</sub>
 
+<br>
+
+<a href=".github/media/phone-to-laptop-calculator.mp4"><img src=".github/media/phone-to-laptop-calculator.gif" width="640" alt="Asked on an Android phone, xenon opens Calculator on a Windows laptop, works out 128 times 3 and answers 384 on the phone"></a>
+
+<sub>From the phone (sped up): "Open Calculator on my Windows laptop and work out 128 times 3"</sub>
+
 </div>
 
 ## What it runs on
