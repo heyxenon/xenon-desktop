@@ -1,5 +1,5 @@
-# The .deb, from the published app in ../publish; package.sh fills in
-# VERSION and ARCH.
+# The .deb, from the published app in ../publish and the copyright file
+# package.sh writes; it also fills in VERSION and ARCH.
 name: xenon
 arch: ${ARCH}
 platform: linux
@@ -15,6 +15,10 @@ contents:
     dst: /usr/share/applications/xenon.desktop
   - src: ./Assets/app-icon-256.png
     dst: /usr/share/icons/hicolor/256x256/apps/xenon.png
+  - src: ./obj/copyright
+    dst: /usr/share/doc/xenon/copyright
+  - src: ./publish/NOTICES.txt
+    dst: /usr/share/doc/xenon/NOTICES
 overrides:
   deb:
     # pkexec installs updates; GStreamer reads Wayland screens; AT-SPI and the

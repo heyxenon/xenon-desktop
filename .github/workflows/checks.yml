@@ -43,7 +43,7 @@ jobs:
           path: ~/.nuget/packages
           key: nuget-${{ hashFiles('desktop/*.csproj') }}
       # The csproj copies whatever is in libs/; xenon-stdio alone is enough to build.
-      - run: mkdir -p desktop/libs && cd core/libxenon && go build -tags=ts_omit_peerapiserver -o ../../desktop/libs/xenon-stdio ./cmd/xenon-stdio
+      - run: mkdir -p desktop/libs && cd core/libxenon && go build -trimpath -tags=ts_omit_peerapiserver -o ../../desktop/libs/xenon-stdio ./cmd/xenon-stdio
       - run: dotnet build desktop -c Release -r linux-x64
       - run: dotnet format desktop --verify-no-changes --no-restore
       - run: dotnet format desktop --verify-no-changes

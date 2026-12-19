@@ -36,5 +36,5 @@ jobs:
       - run: |
           mkdir -p desktop/libs
           cd core/libxenon
-          go build -buildmode=c-shared -tags=ts_omit_peerapiserver -o ../../desktop/libs/xenon.dll ./cmd/xenon-c
+          go build -buildmode=c-shared -trimpath -tags=ts_omit_peerapiserver -o ../../desktop/libs/xenon.dll ./cmd/xenon-c
       - run: dotnet build desktop -c Release -r win-x64

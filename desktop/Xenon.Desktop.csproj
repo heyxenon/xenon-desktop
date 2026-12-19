@@ -73,13 +73,13 @@
     <AvaloniaResource Include="Design/Fonts/Inter.ttf" />
   </ItemGroup>
 
-  <!-- core/common/generate writes Design/ from core/common/ before each build; it isn't
-       checked in. The files are added here because they may not exist yet
-       when the project is read. -->
+  <!-- core/common/generate writes Design/ from core/common/, and the notices,
+       before each build; they aren't checked in. The files are added here
+       because they may not exist yet when the project is read. -->
   <ItemGroup>
-    <GenerateSource Include="../core/common/**" />
+    <GenerateSource Include="../core/common/**;../core/LICENSE;../core/THIRD_PARTY_NOTICES.md;../THIRD_PARTY_NOTICES.md;../licences/**;../.release-please-manifest.json" />
   </ItemGroup>
-  <Target Name="Generate" BeforeTargets="BeforeBuild" Inputs="@(GenerateSource)" Outputs="Design/Look.axaml;Design/Icons.axaml;Design/Words.g.cs;Design/Fonts/Inter.ttf;Assets/app-icon.ico;Assets/app-icon-256.png">
+  <Target Name="Generate" BeforeTargets="BeforeBuild" Inputs="@(GenerateSource)" Outputs="Design/Look.axaml;Design/Icons.axaml;Design/Words.g.cs;Design/Fonts/Inter.ttf;Assets/app-icon.ico;Assets/app-icon-256.png;LICENSE.txt;NOTICES.txt">
     <Exec Command="go run ." WorkingDirectory="../core/common/generate" />
     <ItemGroup>
       <AvaloniaXaml Remove="Design/Look.axaml;Design/Icons.axaml" />
@@ -92,6 +92,12 @@
   <!-- The Go side, built into libs/ by core/libxenon/build.sh desktop. -->
   <ItemGroup>
     <None Include="libs/*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- xenon's licence and the third-party notices, which core/common/generate
+       writes, go in the install folder. -->
+  <ItemGroup>
+    <None Include="LICENSE.txt;NOTICES.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -88,4 +88,6 @@ Pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Report vulner
 
 ## Licence
 
+Copyright (C) 2026 Gokul Adethya and Indresh P.
+
 [AGPL-3.0](LICENSE). Third-party licences are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

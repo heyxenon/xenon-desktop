@@ -16,12 +16,21 @@ sealed partial class GeneralPage : UserControl
         this.update = update;
         this.onBack = onBack;
         back.IsVisible = onBack != null;
+        var licences = new ChoiceRow(Words.General.Licences, null, ChoiceMark.None).Lead("IconDocument").Trailing(ChoiceRow.Chevron());
+        licences.Click += (_, _) => ShowLicences();
+        ChoiceRow.AddTo(aboutRows, licences);
         Show();
         AttachedToVisualTree += (_, _) => update.Changed += Show;
         DetachedFromVisualTree += (_, _) => update.Changed -= Show;
     }
 
     void OnBack(object? sender, RoutedEventArgs e) => onBack?.Invoke();
+
+    void ShowLicences()
+    {
+        var page = Content;
+        Content = new LicencesPage(() => Content = page);
+    }
 
     void Show()
     {

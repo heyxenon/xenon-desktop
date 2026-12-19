@@ -16,6 +16,10 @@
       <Border Classes="card" Padding="6">
         <StackPanel x:Name="updateRows" Spacing="2" />
       </Border>
+
+      <Border Classes="card" Padding="6">
+        <StackPanel x:Name="aboutRows" Spacing="2" />
+      </Border>
     </StackPanel>
   </ScrollViewer>
 </UserControl>
