@@ -80,3 +80,5 @@ ShowWindow
 SetForegroundWindow
 DwmGetWindowAttribute
 DWMWINDOWATTRIBUTE
+SHGetKnownFolderPath
+FOLDERID_Downloads

@@ -1,6 +1,6 @@
 namespace Xenon;
 
-// Notice is one Go asks to show, as its "notify" event says. Its title, text,
+// Notice is one Go asks to show, as its "notify" call says. Its title, text,
 // labels and hint may be words as JSON; Go knows a button by its label as sent.
 sealed record Notice(string Id, string? Plugin, string Title, string Text, string[]? Buttons, string? Reply);
 

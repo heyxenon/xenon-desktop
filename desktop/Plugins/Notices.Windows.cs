@@ -1,4 +1,5 @@
 using CommunityToolkit.WinUI.Notifications;
+using Windows.UI.Notifications;
 
 namespace Xenon;
 
@@ -12,8 +13,13 @@ static partial class Notices
     // Listening starts with the first notice, on the UI thread, so only once.
     static bool listening;
 
-    public static void Show(Node node, Notice notice)
+    // Show answers false when the person turned notifications off, for xenon or for every app.
+    public static Task<bool> Show(Node node, Notice notice)
     {
+        if (ToastNotificationManagerCompat.CreateToastNotifier().Setting != NotificationSetting.Enabled)
+        {
+            return Task.FromResult(false);
+        }
         if (!listening)
         {
             listening = true;
@@ -35,6 +41,7 @@ static partial class Notices
             toast.AddButton(new ToastButton().SetContent(Words.Plugins.Reply).AddArgument("reply").SetTextBoxId("text"));
         }
         toast.Show();
+        return Task.FromResult(true);
     }
 
     // Activated answers a button or a reply; a click on the toast itself answers nothing.

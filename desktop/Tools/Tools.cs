@@ -54,7 +54,7 @@ static class Tools
 
     // Answer runs the call from a "tool" event and returns what Call("result")
     // takes; stop is cancelled once Go no longer waits for it.
-    public static async Task<string> Answer(JsonElement call, CancellationToken stop)
+    public static async Task<string> Answer(JsonElement call, Node node, CancellationToken stop)
     {
         var id = call.GetProperty("id").GetString();
         try
@@ -71,6 +71,12 @@ static class Tools
             {
                 var yes = await Ask(call.GetProperty("arguments"), stop);
                 return JsonSerializer.Serialize(new { id, result = new { yes } }, json);
+            }
+            // Go asks "notify" to show a notice, and hears whether the system showed it.
+            if (name == "notify")
+            {
+                var posted = await Notices.Show(node, call.GetProperty("arguments").Deserialize<Notice>(GoJson.Options)!);
+                return JsonSerializer.Serialize(new { id, result = new { posted } }, json);
             }
             var tool = all[name];
             await RequireAccess(tool);
