@@ -449,6 +449,10 @@ sealed partial class Node
                     _ = access.NotifyIfAway();
                 }
                 break;
+            case "open_url":
+                // Go's sign-in page, which only the app can bring to the front.
+                Browser.Open(new Uri(json.RootElement.GetProperty("url").GetString()!));
+                return;
             case "cancel_tool":
                 // Nothing waits for the call's result any more, as when its turn was stopped.
                 runningTools.GetValueOrDefault(json.RootElement.GetProperty("id").GetString()!)?.Cancel();
