@@ -3,7 +3,7 @@
 # VERSION=0.2.0 ARCH=arm64 packaging/package.sh
 set -e
 cd "$(dirname "$0")/.."
-export VERSION="${VERSION:-0.1.0}" ARCH="${ARCH:-$(dpkg --print-architecture)}"
+export VERSION="${VERSION:-$(sed -n 's/.*"\."[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' ../.release-please-manifest.json)}" ARCH="${ARCH:-$(dpkg --print-architecture)}"
 case $ARCH in
 amd64) rid=linux-x64 machine=x86_64 ;;
 arm64) rid=linux-arm64 machine=arm64 ;;
