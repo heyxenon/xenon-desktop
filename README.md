@@ -18,6 +18,8 @@
 
 This is the xenon app for Windows and Linux computers. New to xenon? Start with the [overview](https://github.com/heyxenon/heyxenon).
 
+This repo holds only the Windows and Linux app: the part that touches the screen, input, Bluetooth, notifications and the tray. Everything shared runs in [xenon-core](https://github.com/heyxenon/xenon-core), included here as `core/`. The phone and Mac apps have their own repos, which the overview links.
+
 ## What it does here
 
 xenon uses the computer's apps the way you would: it opens them, reads the screen, clicks, types, drags, scrolls, zooms and handles windows. It runs commands, locks the screen, controls media and sends files. It shows the screen to your other devices, runs plugins, listens for "Hey xenon", and can run a model right on the computer. It sits in the tray, so your other devices can reach it while its window is closed. Press Alt+Shift+Space for the quick-ask panel.
@@ -40,22 +42,24 @@ xenon uses the computer's apps the way you would: it opens them, reads the scree
 
 | System | Download |
 |---|---|
-| Windows 10 (version 2004) or later, x64 | installer, from [releases](https://github.com/heyxenon/xenon-desktop/releases) |
-| Linux, on Intel or AMD (x86_64) or Arm (arm64) | .deb, from [releases](https://github.com/heyxenon/xenon-desktop/releases) |
+| Windows 10 (version 2004) or later, x64 | installer, or a portable .zip that runs without installing, from [releases](https://github.com/heyxenon/xenon-desktop/releases) |
+| Linux, on Intel or AMD (x86_64) | .deb, from [releases](https://github.com/heyxenon/xenon-desktop/releases) |
 
-Or pick your devices at [heyxenon.com/download](https://heyxenon.com/download/). On other Linux distributions, [build from source](#build). There's no store build for Windows or Linux.
+Or pick your devices at [heyxenon.com/download](https://heyxenon.com/download/). On Arm (arm64) Linux, and on other Linux distributions, [build from source](#build). There's no store build for Windows or Linux.
+
+Every file on a release page has a `.sigstore.json` signature beside it. [How to check it](https://github.com/heyxenon/heyxenon/blob/main/docs/RELEASING.md#verify-a-download).
 
 The computer joins your network when you sign in. xenon checks for its own updates; when one is ready, you press Restart to update.
 
 **Before you talk:** turn off "Answer only my voice" on the Model page. It starts on, but teaching xenon your voice doesn't work on Windows or Linux yet, so for now talking needs it off.
 
-Linux desktops run on one of two display systems: X11, or the newer Wayland. Wayland asks you once before an app may see or control the screen.
+Linux desktops run on one of two display systems: X11, or the newer Wayland. Wayland asks you before an app may see or control the screen: once on newer desktops, and once each time xenon starts on older ones, such as GNOME 42.
 
-On Linux, showing your screen needs GStreamer's H.264 encoder, `x264enc`, and seeing another screen needs its H.264 decoder, `avdec_h264`. On Debian and Ubuntu they're in the `gstreamer1.0-plugins-ugly` and `gstreamer1.0-libav` packages. Without the natural voice, xenon speaks through Linux's own speech (`spd-say`).
+On Linux, showing your screen needs GStreamer's H.264 encoder, `x264enc`, and seeing another screen needs its H.264 decoder, `avdec_h264`. On Wayland, seeing this computer's screen also needs GStreamer's PipeWire plugin. On Debian and Ubuntu, install them all with `sudo apt install gstreamer1.0-plugins-ugly gstreamer1.0-libav gstreamer1.0-pipewire`. Without the natural voice, xenon speaks through Linux's own speech (`spd-say`).
 
 ## What works here
 
-✓ works · S needs a setup or permission from you first · — not built yet (not an OS limit)
+✓ works · S needs a setup or permission from you first · — not built yet (not an OS limit) · ? not tried on a real device yet
 
 | Feature | Windows | Linux |
 |---|:-:|:-:|
@@ -76,10 +80,10 @@ On Linux, showing your screen needs GStreamer's H.264 encoder, `x264enc`, and se
 | Do Not Disturb | — | ✓⁹ |
 | Show this screen | ✓ | S¹⁰ |
 | See a screen | ✓ | S¹¹ |
-| Take control | ✓ | ✓ |
+| Take control | ✓ | S¹¹ |
 | Be controlled by your other devices | ✓ | S¹² |
-| Be a Bluetooth keyboard | S¹³ | S¹⁴ |
-| Ring an iPhone's doorbell | ✓¹⁵ | ✓ |
+| Be a Bluetooth keyboard | S¹³ | ?¹⁴ |
+| Wake xenon on a nearby iPhone (Bluetooth doorbell) | ?¹⁵ | ?¹⁵ |
 | Read and answer notifications | — | —¹⁶ |
 | Post a notification | ✓ | ✓¹⁷ |
 | Plugins | ✓ | ✓ |
@@ -88,20 +92,20 @@ On Linux, showing your screen needs GStreamer's H.264 encoder, `x264enc`, and se
 | Updates itself | ✓¹⁹ | ✓²⁰ |
 
 1. On Wayland, the shortcut works only where Linux lets an app have a shortcut while another app is in front.
-2. Turn off "Answer only my voice" first ([before you talk](#get-it)).
-3. Same as note 2. Also x86_64 only: voice doesn't work on arm64 yet.
-4. Teaching xenon your voice doesn't work here yet. The setting starts on, so turn it off to talk.
+2. See [before you talk](#get-it).
+3. See [before you talk](#get-it). Also x86_64 only: voice doesn't work on arm64 yet.
+4. Teaching xenon your voice doesn't work here yet.
 5. x86_64 only.
 6. Turn on accessibility in your Linux settings. On Wayland, also allow screen and input once, when Linux asks.
 7. Turn on accessibility in your Linux settings.
-8. Turn on accessibility in your Linux settings. Bringing a window forward on Wayland isn't confirmed yet.
+8. Turn on accessibility in your Linux settings. On Wayland, xenon can only ask a window to come forward, and most windows refuse.
 9. GNOME only.
 10. Nothing on X11. On Wayland, allow once when Linux asks. Also needs GStreamer's H.264 encoder (see above).
-11. Needs GStreamer's H.264 decoder (see above).
+11. Needs GStreamer's H.264 decoder (see above), for the other device's screen.
 12. Nothing on X11. On Wayland, allow once when Linux asks.
 13. For Android devices, not for an iPhone ([why](https://github.com/heyxenon/heyxenon/blob/main/docs/platforms.md#why-some-devices-can-do-less)).
-14. Pair once in the other device's Bluetooth settings. Not yet tried with an iPhone.
-15. This wakes xenon on the iPhone. To act on it, another device still has to be its keyboard.
+14. Pair once in the other device's Bluetooth settings. Not tried on a real device yet.
+15. The doorbell is a short Bluetooth signal that wakes xenon on a nearby iPhone. To act on it, another device still has to be its keyboard.
 16. Plugins hear new notifications arrive, but xenon can't read or answer them.
 17. A reply box only where Linux supports one.
 18. Turn on "Open at login".
@@ -110,13 +114,15 @@ On Linux, showing your screen needs GStreamer's H.264 encoder, `x264enc`, and se
 
 On both, plugins hear the power and the screen locking; on Linux they also hear notifications arrive. Every device side by side: [what works where](https://github.com/heyxenon/heyxenon/blob/main/docs/platforms.md).
 
-Your devices trust each other: xenon doesn't ask before one of them runs a command here, or sees or controls this computer ([more](https://github.com/heyxenon/heyxenon/blob/main/docs/platforms.md#ask-here-act-there)).
+Your devices trust each other: xenon doesn't ask before one of them runs a command here, or sees or controls this computer ([more](https://github.com/heyxenon/heyxenon/blob/main/docs/platforms.md#ask-here-act-there)). It still won't press on a password or permission prompt; those are for you.
 
 ## Why some things are limited
 
 - **Windows** can't be an iPhone's Bluetooth keyboard ([why](https://github.com/heyxenon/heyxenon/blob/main/docs/platforms.md#why-some-devices-can-do-less)).
+- **Windows** doesn't let xenon use an app that runs as administrator.
+- **Windows** shares only the main monitor. While a UAC prompt or the lock screen is up, the others see the last picture.
 - **Reading other apps' notifications**, and teaching xenon your voice, aren't built yet on Windows or Linux.
-- **Wayland** asks once before xenon may see or control the screen. It also limits shortcuts that work while another app is in front, and bringing windows forward.
+- **Wayland** asks before xenon may see or control the screen. It also limits shortcuts that work while another app is in front, and bringing windows forward.
 - **Do Not Disturb** is built only for GNOME.
 - **Voice on Linux arm64** doesn't work yet: the build ships speech libraries for x86_64 only.
 
@@ -161,9 +167,13 @@ How to package the .deb and the Windows installer is in [`desktop/README.md`](de
 
 The app's text, icons and look are written in from `core/common/` during the build, so that's where you change them.
 
+## Uninstall
+
+On Windows, remove xenon in Settings > Apps. On Linux, run `sudo apt remove xenon`. To make the computer forget its device and settings, also delete xenon's folder: `%LOCALAPPDATA%\Xenon` on Windows, `~/.local/share/Xenon` on Linux. It holds the network, the model and voice settings, the Wayland permission and, on Windows, the names of Bluetooth devices.
+
 ## Contributing
 
-Pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Please report vulnerabilities privately, as in [SECURITY.md](https://github.com/heyxenon/.github/blob/main/SECURITY.md).
+Pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Report a bug or an idea in this repo's [issues](https://github.com/heyxenon/xenon-desktop/issues/new/choose); a problem that isn't only about Windows or Linux goes to the [xenon tracker](https://github.com/heyxenon/heyxenon/issues/new/choose). Please report vulnerabilities privately, as in [SECURITY.md](SECURITY.md).
 
 ## Licence
 

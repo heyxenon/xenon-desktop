@@ -19,7 +19,7 @@ static class Tools
         public Tool(Func<JsonElement, Task<object>> run, params Access[] needs) : this((args, _) => run(args), needs) { }
     }
 
-    // The screen tools share the latest screen; Node will own it once it runs xenon without a window.
+    // The screen tools share the latest screen.
     static readonly Elements elements = new();
 
     static readonly Dictionary<string, Tool> all = new()
