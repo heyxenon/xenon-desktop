@@ -6,7 +6,17 @@
       "package-name": "xenon-desktop",
       "include-component-in-tag": false,
       "prerelease": false,
-      "draft": false
+      "draft": false,
+      "extra-files": [
+        {
+          "type": "generic",
+          "path": "desktop/Xenon.Desktop.csproj"
+        },
+        {
+          "type": "generic",
+          "path": "desktop/README.md"
+        }
+      ]
     }
   }
 }
