@@ -118,7 +118,8 @@ sealed partial class ModelPage : UserControl
         // Another device's model: no Start, Stop or Remove here.
         if (source.Kind == "device")
         {
-            row.IsEnabled = source.State != "offline" || UseHere(row, source);
+            var offered = UseHere(row, source);
+            row.IsEnabled = source.State != "offline" || offered;
             return row;
         }
         if (source == node.Local && StartStop(source) is { } button)
@@ -136,7 +137,7 @@ sealed partial class ModelPage : UserControl
     }
 
     // UseHere offers this computer's model on the borrowed one in use while
-    // its device is offline, and says whether it did.
+    // it can't answer, and says whether it did.
     bool UseHere(ChoiceRow row, Source source)
     {
         if (!source.InUse || node.Fallback == null)
