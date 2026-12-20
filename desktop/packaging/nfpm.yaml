@@ -19,8 +19,9 @@ contents:
     dst: /usr/share/polkit-1/actions/com.heyxenon.xenon.policy
   - src: ./packaging/xenon.desktop
     dst: /usr/share/applications/xenon.desktop
-  - src: ./Assets/app-icon-256.png
-    dst: /usr/share/icons/hicolor/256x256/apps/xenon.png
+  - src: ./Assets/hicolor
+    dst: /usr/share/icons/hicolor
+    type: tree
   - src: ./obj/copyright
     dst: /usr/share/doc/xenon/copyright
   - src: ./publish/NOTICES.txt
