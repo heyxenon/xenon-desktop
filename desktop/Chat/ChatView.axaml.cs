@@ -362,9 +362,9 @@ sealed partial class ChatView : UserControl
     {
         var answers = node.HasModel;
         var status = node.Status;
-        var run = node.Local?.Run(whileRunning: false)?.Name;
+        var run = node.Fallback != null ? Words.Model.UseHere : node.Local?.Run(whileRunning: false)?.Name;
         emptyText.Text = status ?? (answers ? Words.Chat.Empty : Words.Model.NothingAnswers);
-        chooseModel.IsVisible = (status != null || !answers) && node.Local == null;
+        chooseModel.IsVisible = (status != null || !answers) && node.Local == null && run == null;
         runModel.Content = runModelLine.Content = run;
         runModel.IsVisible = run != null;
         input.PlaceholderText = answers ? Words.Chat.Ask : Words.Model.ChooseWho;
@@ -387,6 +387,11 @@ sealed partial class ChatView : UserControl
     {
         try
         {
+            if (node.Fallback != null)
+            {
+                await node.UseFallback();
+                return;
+            }
             await node.RunModel(node.Local?.Run(whileRunning: false)?.Start == true);
         }
         catch (InvalidOperationException)

@@ -118,7 +118,7 @@ sealed partial class ModelPage : UserControl
         // Another device's model: no Start, Stop or Remove here.
         if (source.Kind == "device")
         {
-            row.IsEnabled = source.State != "offline";
+            row.IsEnabled = source.State != "offline" || UseHere(row, source);
             return row;
         }
         if (source == node.Local && StartStop(source) is { } button)
@@ -133,6 +133,32 @@ sealed partial class ModelPage : UserControl
             row.ContextMenu = new ContextMenu { Items = { remove } };
         }
         return row;
+    }
+
+    // UseHere offers this computer's model on the borrowed one in use while
+    // its device is offline, and says whether it did.
+    bool UseHere(ChoiceRow row, Source source)
+    {
+        if (!source.InUse || node.Fallback == null)
+        {
+            return false;
+        }
+        var button = new Button { Content = Words.Model.UseHere, Classes = { "accent" } };
+        button.Click += async (_, e) =>
+        {
+            e.Handled = true; // not a click on the row
+            failed.IsVisible = false;
+            try
+            {
+                await node.UseFallback();
+            }
+            catch (InvalidOperationException failure)
+            {
+                Fail(failure.Message);
+            }
+        };
+        row.Trailing(button);
+        return true;
     }
 
     // Start or Stop by the rules every page shares, or null for nothing.
