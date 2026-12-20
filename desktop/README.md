@@ -20,16 +20,18 @@ Folders are by page, as in the other apps: `Chat`, `Devices`, `Model`, `Plugins`
 `-p:Build` is the release commit's time in minutes, which the list compares; `<Version>` is what people see.
 
 ```sh
-VERSION=0.2.0 packaging/package.sh             # xenon-linux-x86_64.deb
-VERSION=0.2.0 ARCH=arm64 packaging/package.sh  # xenon-linux-arm64.deb
+packaging/package.sh             # xenon-linux-x86_64.deb
+ARCH=arm64 packaging/package.sh  # xenon-linux-arm64.deb
 ```
 
 On Windows, after `../core/libxenon/build.sh desktop`:
 
+<!-- x-release-please-start-version -->
 ```sh
 dotnet publish -c Release -r win-x64 --self-contained -p:Version=0.2.0 -p:Build=$(( $(git log -1 --format=%ct) / 60 )) -o publish
-vpk pack -u xenon -v 0.2.0 -p publish -e Xenon.Desktop.exe -i Assets/app-icon.ico # x-release-please-version
-cp Releases/xenon-0.2.0-full.nupkg xenon-windows-full.nupkg # x-release-please-version
+vpk pack -u xenon -v 0.2.0 -p publish -e Xenon.Desktop.exe -i Assets/app-icon.ico
+cp Releases/xenon-0.2.0-full.nupkg xenon-windows-full.nupkg
 ```
+<!-- x-release-please-end -->
 
 Put the files in the website's files folder and sign them into the list with `ops/publish-update <xenon checkout> <website files folder> <platforms…>`, from the release tools (not in this repo). The platforms are `linux-x86_64` and `linux-arm64` (.deb), and `windows`.
