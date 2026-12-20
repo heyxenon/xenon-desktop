@@ -83,7 +83,7 @@ sealed partial class Node
     public Source? Local => Sources.FirstOrDefault(source => source.InUse && source.Kind == "local");
 
     // Fallback is a model on this computer to use while the borrowed one in use can't answer: its device is offline, stopped it, or stopped lending it.
-    public Source? Fallback => Sources.Any(source => source.InUse && source.Kind == "device" && source.State is "offline" or "stopped")
+    public Source? Fallback => Sources.Any(source => source.InUse && source.Kind == "device" && source.State is "offline" or "stopped" or "notlent")
         ? Sources.FirstOrDefault(source => source.Kind == "local" && !source.NotDownloaded)
         : null;
 

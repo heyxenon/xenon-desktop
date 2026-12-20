@@ -5,7 +5,7 @@ namespace Xenon;
 // Why when it failed; a local model is also "starting", with how much of it
 // Downloaded, or "stopped". NotDownloaded is a model offered here, in use
 // but not downloaded yet. A "device" one is a model another of the person's
-// devices lends, on the device named Device, and can also be "busy" or "offline".
+// devices lends, on the device named Device, and can also be "busy", "offline" or "notlent".
 sealed record Source(string Id, string Kind, string Provider, string Name, string? Email, string Model, string State, string? Why, bool InUse, int? Downloaded = null, bool NotDownloaded = false, string Device = "")
 {
     public bool Failed => State == "failed";

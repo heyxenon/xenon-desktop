@@ -220,6 +220,7 @@ sealed partial class ModelPage : UserControl
         "busy" => Words.Model.OnDeviceBusy(source.Device),
         "starting" => Words.Model.OnDeviceStarting(source.Device),
         "stopped" => Words.Model.OnDeviceStopped(source.Device),
+        "notlent" => Words.Model.OnDeviceNotLent(source.Device),
         "offline" => Words.Model.OnDeviceOffline(source.Device),
         _ => Words.Model.OnDevice(source.Device),
     };
