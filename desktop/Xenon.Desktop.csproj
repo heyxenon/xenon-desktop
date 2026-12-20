@@ -18,7 +18,8 @@
     <!-- Build is the release commit's time in minutes, too big for a version part. -->
     <Version>0.2.1</Version> <!-- x-release-please-version -->
     <Build Condition="'$(Build)' == ''">1</Build>
-    <!-- What people see: a release shows its installed version, major.minor.build, as Velopack and the .deb name it. -->
+    <!-- A release's installed version, major.minor.build, as Velopack and the .deb name it.
+         People see Version, with Build apart on the General page. -->
     <InformationalVersion Condition="'$(Build)' != '1'">$([System.Version]::Parse($(Version)).ToString(2)).$(Build)</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
