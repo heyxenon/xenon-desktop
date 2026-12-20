@@ -16,6 +16,10 @@ sealed partial class Update
     // pkexec's exit code when the person closed its password prompt.
     const int dismissed = 126;
 
+    // The .deb's installer, which its polkit action names, so the password
+    // prompt says xenon wants to install an update.
+    const string installer = "/usr/lib/xenon/install-update";
+
     Found? found;
 
     static bool Installed => platform != null;
@@ -49,29 +53,21 @@ sealed partial class Update
 
     // $1 is Go's file and $2 its SHA-256. The copy is checked again where
     // only the installer can write, so nobody swaps it after Go's check.
-    const string copyAndCheck = """
+    // $3 is the AppImage, renamed over so it is never half written.
+    const string replaceAppImage = """
         set -e
         dir=$(mktemp -d)
         trap 'rm -rf "$dir"' EXIT
         file="$dir/$(basename "$1")"
         cp -- "$1" "$file"
         echo "$2  $file" | sha256sum -c --quiet
-
-        """;
-
-    const string installDeb = copyAndCheck + """
-        apt-get install -y "$file"
-        """;
-
-    // $3 is the AppImage, renamed over so it is never half written.
-    const string replaceAppImage = copyAndCheck + """
         install -m 755 "$file" "$3.new"
         mv -f "$3.new" "$3"
         """;
 
     async Task<bool> Put()
     {
-        var installed = appImage != null ? await ReplaceAppImage(appImage) : await AsRoot("sh", "-c", installDeb, "sh", found!.File!, found.Sha256!);
+        var installed = appImage != null ? await ReplaceAppImage(appImage) : await AsRoot(installer, found!.File!, found.Sha256!);
         if (installed)
         {
             Relaunch(appImage ?? Environment.ProcessPath!);
