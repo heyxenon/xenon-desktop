@@ -2,8 +2,8 @@ using System.Text.Json;
 
 namespace Xenon;
 
-// do takes several steps in one call. Each step but wait_for is the tool of
-// the same name, given its one argument; tap takes a ref or a label.
+// do takes several steps in one call. Each step is the tool of the same name,
+// given its one argument; tap takes a ref or a label.
 sealed class Do(Elements elements)
 {
     sealed record Step(string Kind, string Value);

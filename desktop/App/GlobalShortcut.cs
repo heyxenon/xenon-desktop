@@ -1,7 +1,7 @@
 namespace Xenon;
 
-// GlobalShortcut is the xenon shortcut, Alt+Shift+Space, which opens xenon
-// from any app. Each OS takes the keys its own way, in
+// GlobalShortcut is the xenon shortcut, Alt+Shift+Space, which opens the
+// quick-ask panel from any app. Each OS takes the keys its own way, in
 // GlobalShortcut.Windows.cs and GlobalShortcut.Linux.cs.
 static partial class GlobalShortcut
 {

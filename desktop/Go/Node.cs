@@ -14,12 +14,12 @@ sealed record Peer(string Name, bool Online, string OS, PeerState? State)
     public bool ShowsScreen => State?.Platform is "android" or "ios" or "macos" or "windows" or "linux";
 }
 
-// Model is the ID of the model the device answers with, or "" with none;
-// Presses says it can press on itself now, so it can be controlled;
-// BuddyFor are the devices it presses on as their Bluetooth keyboard.
 // Need is Go's "Needs your OK" card: the access a tool waits for, or nulls for none.
 sealed record Need(string? Id, string? Access);
 
+// Model is the ID of the model the device answers with, or "" with none;
+// Presses says it can press on itself now, so it can be controlled;
+// BuddyFor are the devices it presses on as their Bluetooth keyboard.
 sealed record PeerState(string Label, string Kind, string? Model, string Platform = "", bool Presses = false, string[]? BuddyFor = null);
 
 // Node is this computer on the network. It runs xenon and answers tool calls
@@ -61,7 +61,7 @@ sealed partial class Node
     public Need? Need { get; private set; }
     public Peer[] Peers { get; private set; } = [];
 
-    // Shown is how device's row shows it: its label, else its network name.
+    // Shown is how a device's row names it: its label, else its network name.
     public string Shown(string device) => Peers.FirstOrDefault(peer => peer.Name == device)?.Shown ?? device;
 
     // CanPress says something can press on device now, so it can be

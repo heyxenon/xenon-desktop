@@ -22,7 +22,8 @@ static class Portal
     // Request makes one request and waits for its answer, which comes as a
     // Response signal from a request object. That object's path is made from
     // xenon's bus name and the token, so xenon watches it before asking. When
-    // the person says no, it throws with refused, which tells them what to do.
+    // the person says no, or the request ends any other way, it throws with
+    // refused, which tells them what to do.
     // Cancelled or out of time, it closes the request, and so the desktop's dialog.
     public static async Task<Dictionary<string, VariantValue>> Request(DBusConnection bus, string refused, Func<string, Task<ObjectPath>> ask, CancellationToken cancel = default)
     {
