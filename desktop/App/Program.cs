@@ -26,7 +26,11 @@ static class Program
             }
             return;
         }
-        AppBuilder.Configure<App>().UsePlatformDetect().StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
+        // Linux docks find xenon.desktop, and its icon, by the window's X11 class.
+        AppBuilder.Configure<App>()
+            .UsePlatformDetect()
+            .With(new X11PlatformOptions { WmClass = "xenon" })
+            .StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
     }
 }
 

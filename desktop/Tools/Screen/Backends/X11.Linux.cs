@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Text;
 using Avalonia;
 using SkiaSharp;
 
@@ -9,7 +10,8 @@ namespace Xenon;
 // asks the window manager to bring a window to the front. These are the
 // pixels input uses, whatever scale the app draws at: a GTK 3 app at 200%
 // tells AT-SPI places in half-size pixels. It also grabs the keys of the
-// xenon shortcut, and floats xenon's cursor window over the others.
+// xenon shortcut, floats xenon's cursor window over the others, and announces
+// the apps xenon opens, so they may take the front.
 static partial class X11
 {
     const string library = "libX11.so.6";
@@ -49,6 +51,14 @@ static partial class X11
     const int trueColourDepth = 24;
     const int shapeSet = 0;
     const int unsorted = 0;
+    // A startup notification is sent in client messages of 20 bytes each,
+    // with PropertyChangeMask; the X server tells the time by a property change.
+    const int startupPiece = 20;
+    const nint propertyChangeMask = 1 << 22;
+    const nuint eventMaskBit = 1 << 11;
+    const uint inputOnly = 2;
+    const nuint stringType = 31;
+    const int propModeReplace = 0;
 
     // Xlib calls on one connection mustn't overlap, so they take turns. An X
     // error doesn't end xenon: Avalonia's X11 error handler, set at startup,
@@ -164,6 +174,60 @@ static partial class X11
             XSendEvent(display, root, propagate: false, substructureMasks, ref request);
             XFlush(display);
             return true;
+        }
+    }
+
+    // StartupId announces that xenon starts an app, as a startup notification
+    // stamped with the X server's time now, and returns its id. The app hands
+    // the id back as its activation token, and the window manager lets it take
+    // the front, since the person asked for it after their last click.
+    public static string StartupId()
+    {
+        lock (turn)
+        {
+            var root = XDefaultRootWindow(Display());
+            var attributes = new XSetWindowAttributes { OverrideRedirect = 1, EventMask = propertyChangeMask };
+            var window = XCreateWindow(display, root, -1, -1, 1, 1, 0, copyFromParent, inputOnly, copyFromParent,
+                overrideRedirectBit | eventMaskBit, ref attributes);
+            try
+            {
+                var time = ServerTime(window);
+                var id = $"xenon-{Environment.ProcessId}-_TIME{time}";
+                Broadcast(root, window, $"new: ID={id} NAME=xenon SCREEN={XDefaultScreen(display)} TIMESTAMP={time}");
+                return id;
+            }
+            finally
+            {
+                XDestroyWindow(display, window);
+                XFlush(display);
+            }
+        }
+    }
+
+    // ServerTime is the X server's time now, which it gives with the change of
+    // a property on window, which watches its property changes.
+    static nuint ServerTime(nuint window)
+    {
+        byte[] any = [0];
+        XChangeProperty(display, window, XInternAtom(display, "_XENON_TIME", onlyIfExists: false), stringType, 8, propModeReplace, any, 1);
+        XWindowEvent(display, window, propertyChangeMask, out var changed);
+        return changed.Time;
+    }
+
+    // Broadcast sends a startup notification message to the window manager,
+    // ending in a zero byte, in pieces: _NET_STARTUP_INFO_BEGIN, then _NET_STARTUP_INFO.
+    static void Broadcast(nuint root, nuint window, string message)
+    {
+        var begin = XInternAtom(display, "_NET_STARTUP_INFO_BEGIN", onlyIfExists: false);
+        var more = XInternAtom(display, "_NET_STARTUP_INFO", onlyIfExists: false);
+        var bytes = Encoding.UTF8.GetBytes(message + '\0');
+        var dataAt = (int)Marshal.OffsetOf<XClientMessageEvent>(nameof(XClientMessageEvent.Source));
+        for (var at = 0; at < bytes.Length; at += startupPiece)
+        {
+            var piece = new XClientMessageEvent { Type = clientMessage, Window = window, MessageType = at == 0 ? begin : more, Format = 8 };
+            var data = MemoryMarshal.AsBytes(MemoryMarshal.CreateSpan(ref piece, 1))[dataAt..];
+            bytes.AsSpan(at, Math.Min(startupPiece, bytes.Length - at)).CopyTo(data);
+            XSendEvent(display, root, propagate: false, propertyChangeMask, ref piece);
         }
     }
 
@@ -472,6 +536,20 @@ static partial class X11
     [StructLayout(LayoutKind.Sequential)]
     record struct XRectangle(short X, short Y, ushort Width, ushort Height);
 
+    // XPropertyEvent, as Xlib lays it out within its 192-byte XEvent.
+    [StructLayout(LayoutKind.Sequential, Size = 192)]
+    struct XPropertyEvent
+    {
+        public int Type;
+        public nuint Serial;
+        public int SendEvent;
+        public nint Display;
+        public nuint Window;
+        public nuint Atom;
+        public nuint Time;
+        public int State;
+    }
+
     // XEvent is a 192-byte union whose first field is the event's type.
     [StructLayout(LayoutKind.Sequential, Size = 192)]
     struct XEvent
@@ -583,6 +661,16 @@ static partial class X11
 
     [LibraryImport(library)]
     private static partial int XMapRaised(nint display, nuint window);
+
+    [LibraryImport(library)]
+    private static partial int XDestroyWindow(nint display, nuint window);
+
+    [LibraryImport(library)]
+    private static partial int XChangeProperty(nint display, nuint window, nuint property, nuint type, int format, int mode,
+        byte[] data, int count);
+
+    [LibraryImport(library)]
+    private static partial int XWindowEvent(nint display, nuint window, nint eventMask, out XPropertyEvent happened);
 
     [LibraryImport(library)]
     private static partial int XUnmapWindow(nint display, nuint window);

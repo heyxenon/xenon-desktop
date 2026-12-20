@@ -93,7 +93,7 @@ sealed partial class Joining : UserControl
     {
         if (link != null)
         {
-            _ = TopLevel.GetTopLevel(this)?.Launcher.LaunchUriAsync(link);
+            Browser.Open(link);
             waiting.IsVisible = true;
         }
     }

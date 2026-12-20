@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- The password prompt for an update: pkexec matches the program it runs to exec.path. -->
+<policyconfig>
+  <vendor>xenon</vendor>
+  <vendor_url>https://heyxenon.com</vendor_url>
+  <action id="com.heyxenon.xenon.update">
+    <description>Install a xenon update</description>
+    <message>xenon wants to install an update</message>
+    <icon_name>xenon</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/xenon/install-update</annotate>
+  </action>
+</policyconfig>

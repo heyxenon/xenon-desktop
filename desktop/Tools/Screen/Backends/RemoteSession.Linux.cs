@@ -142,9 +142,12 @@ static class RemoteSession
             ["handle_token"] = token,
         }), cancel);
 
-        if ((started["devices"].GetUInt32() & (keyboard | pointer)) != (keyboard | pointer))
+        // GNOME's dialog shares the screen with Allow Remote Interaction off
+        // unless the person turns it on, and no option asks for it on.
+        var devices = started.TryGetValue("devices", out var given) ? given.GetUInt32() : 0;
+        if ((devices & (keyboard | pointer)) != (keyboard | pointer))
         {
-            throw new UnauthorizedAccessException(Words.Access.AllowScreenAndInput);
+            throw new UnauthorizedAccessException(Words.Access.AllowInteraction);
         }
         if (started.TryGetValue("restore_token", out var restoreToken))
         {
