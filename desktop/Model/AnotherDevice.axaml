@@ -4,6 +4,7 @@
              xmlns:design="clr-namespace:Xenon.Design"
              x:Class="Xenon.AnotherDevice">
   <StackPanel Spacing="12">
+    <TextBlock Classes="caption" Margin="4,0" TextWrapping="Wrap" Text="{x:Static design:Words+Model.AnotherAbout}" />
     <Border x:Name="devicesCard" Classes="card" Padding="6">
       <StackPanel x:Name="devices" Spacing="2" />
     </Border>

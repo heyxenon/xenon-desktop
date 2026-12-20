@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -23,6 +24,7 @@ sealed partial class ModelPage : UserControl
         tabs.SelectedIndex = node.Model?.ThinkOn == null ? 0 : 1;
         tabs.SelectionChanged += (_, _) => ShowTab();
         ShowTab();
+        lend.IsChecked = Lending();
         Show();
         node.Changed += Show;
         DetachedFromVisualTree += (_, _) => node.Changed -= Show;
@@ -39,15 +41,18 @@ sealed partial class ModelPage : UserControl
     void Show()
     {
         sources.Children.Clear();
+        lent.Children.Clear();
         // One not downloaded yet shows with the models to download.
         foreach (var source in node.Sources.Where(source => !source.NotDownloaded))
         {
-            ChoiceRow.AddTo(sources, Row(source));
+            ChoiceRow.AddTo(source.Kind == "device" ? lent : sources, Row(source));
         }
         if (sources.Children.Count == 0)
         {
             sources.Children.Add(new TextBlock { Classes = { "quiet" }, Margin = new Thickness(10, 12), Text = Words.Model.NoneYet });
         }
+        borrow.IsVisible = lent.Children.Count > 0;
+        lending.IsVisible = node.Sources.Any(source => source.Kind == "local" && !source.NotDownloaded);
         next.IsEnabled = node.HasModel;
         ShowVoice(node.Voice);
     }
@@ -74,6 +79,33 @@ sealed partial class ModelPage : UserControl
 
     void OnNatural(object? sender, RoutedEventArgs e) => node.Voice.SetNatural(natural.IsChecked == true);
 
+    // Lending is on unless the person turned it off; on too while Go can't say.
+    bool Lending()
+    {
+        try
+        {
+            return node.Xenon?.Call<JsonElement>("lending", new { }).GetProperty("on").GetBoolean() ?? true;
+        }
+        catch (InvalidOperationException)
+        {
+            return true;
+        }
+    }
+
+    void OnLend(object? sender, RoutedEventArgs e)
+    {
+        failed.IsVisible = false;
+        try
+        {
+            node.Xenon?.Call<JsonElement>("lending.set", new { on = lend.IsChecked == true });
+        }
+        catch (InvalidOperationException failure)
+        {
+            lend.IsChecked = !lend.IsChecked;
+            Fail(failure.Message);
+        }
+    }
+
     ChoiceRow Row(Source source)
     {
         var row = new ChoiceRow(Title(source), Detail(source), Mark(source), failed: source.Failed).Lead(source.Kind switch
@@ -83,6 +115,12 @@ sealed partial class ModelPage : UserControl
             _ => "IconChip",
         });
         row.Click += (_, _) => Use(source);
+        // Another device's model: no Start, Stop or Remove here.
+        if (source.Kind == "device")
+        {
+            row.IsEnabled = source.State != "offline";
+            return row;
+        }
         if (source == node.Local && StartStop(source) is { } button)
         {
             row.Trailing(button);
@@ -120,7 +158,7 @@ sealed partial class ModelPage : UserControl
         source.State == "ready" && source.InUse && node.Model?.ThinkOn == null ? ChoiceMark.Chosen : ChoiceMark.None;
 
     // The model an account or a provider answers with, else its name.
-    string Title(Source source) => source.Kind != "local" && source.Model != "" ? node.ModelName(source.Model) : source.Name;
+    string Title(Source source) => source.Kind is not ("local" or "device") && source.Model != "" ? node.ModelName(source.Model) : source.Name;
 
     // Why it failed, that a model on this computer starts, where it runs and
     // its size, or whose account or key answers.
@@ -129,6 +167,10 @@ sealed partial class ModelPage : UserControl
         if (source.Failed)
         {
             return source.Why == null ? null : GoJson.Say(source.Why);
+        }
+        if (source.Kind == "device")
+        {
+            return OnDevice(source);
         }
         if (source.State == "starting")
         {
@@ -144,6 +186,16 @@ sealed partial class ModelPage : UserControl
             _ => Words.Model.Key,
         };
     }
+
+    // Where another device's model runs, and how it is there.
+    static string OnDevice(Source source) => source.State switch
+    {
+        "busy" => Words.Model.OnDeviceBusy(source.Device),
+        "starting" => Words.Model.OnDeviceStarting(source.Device),
+        "stopped" => Words.Model.OnDeviceStopped(source.Device),
+        "offline" => Words.Model.OnDeviceOffline(source.Device),
+        _ => Words.Model.OnDevice(source.Device),
+    };
 
     // Open shows a way to add a model on its own page, in place of the Model page.
     void Open(string name, Control content)
