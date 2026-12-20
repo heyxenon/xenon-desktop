@@ -43,9 +43,9 @@ xenon uses the computer's apps the way you would: it opens them, reads the scree
 | System | Download |
 |---|---|
 | Windows 10 (version 2004) or later, x64 | installer, or a portable .zip that runs without installing, from [releases](https://github.com/heyxenon/xenon-desktop/releases) |
-| Linux, on Intel or AMD (x86_64) | .deb, from [releases](https://github.com/heyxenon/xenon-desktop/releases) |
+| Linux, on Intel or AMD (x86_64) or Arm (arm64) | .deb, from [releases](https://github.com/heyxenon/xenon-desktop/releases) |
 
-Or pick your devices at [heyxenon.com/download](https://heyxenon.com/download/). On Arm (arm64) Linux, and on other Linux distributions, [build from source](#build). There's no store build for Windows or Linux.
+Or pick your devices at [heyxenon.com/download](https://heyxenon.com/download/). On other Linux distributions, [build from source](#build). There's no store build for Windows or Linux.
 
 Every file on a release page has a `.sigstore.json` signature beside it. [How to check it](https://github.com/heyxenon/heyxenon/blob/main/docs/RELEASING.md#verify-a-download).
 
@@ -93,7 +93,7 @@ On Linux, showing your screen needs GStreamer's H.264 encoder, `x264enc`, and se
 
 1. On Wayland, the shortcut works only where Linux lets an app have a shortcut while another app is in front.
 2. See [before you talk](#get-it).
-3. See [before you talk](#get-it). Also x86_64 only: voice doesn't work on arm64 yet.
+3. See [before you talk](#get-it). On arm64, voice is built in but not confirmed yet.
 4. Teaching xenon your voice doesn't work here yet.
 5. x86_64 only.
 6. Turn on accessibility in your Linux settings. On Wayland, also allow screen and input once, when Linux asks.
@@ -124,7 +124,7 @@ Your devices trust each other: xenon doesn't ask before one of them runs a comma
 - **Reading other apps' notifications**, and teaching xenon your voice, aren't built yet on Windows or Linux.
 - **Wayland** asks before xenon may see or control the screen. It also limits shortcuts that work while another app is in front, and bringing windows forward.
 - **Do Not Disturb** is built only for GNOME.
-- **Voice on Linux arm64** doesn't work yet: the build ships speech libraries for x86_64 only.
+- **Voice on Linux arm64** is built in, but nobody has confirmed it on an arm64 computer yet.
 
 ## How it works inside
 
