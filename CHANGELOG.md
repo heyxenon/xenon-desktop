@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.1](https://github.com/heyxenon/xenon-desktop/compare/v0.2.0...v0.2.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **build:** stamp the release version ([#30](https://github.com/heyxenon/xenon-desktop/issues/30)) ([6ac95f7](https://github.com/heyxenon/xenon-desktop/commit/6ac95f742742c482ab468a8885e52d8a9cc9630e))
+* **core:** update to xenon-core 0.2.1 ([#32](https://github.com/heyxenon/xenon-desktop/issues/32)) ([53de2f2](https://github.com/heyxenon/xenon-desktop/commit/53de2f26dfa25332426a61beafe7c708d43c19cf))
+
 ## [0.2.0](https://github.com/heyxenon/xenon-desktop/compare/v0.1.0...v0.2.0) (2026-12-19)
 
 

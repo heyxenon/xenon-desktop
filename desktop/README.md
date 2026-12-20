@@ -28,8 +28,8 @@ On Windows, after `../core/libxenon/build.sh desktop`:
 
 <!-- x-release-please-start-version -->
 ```sh
-dotnet publish -c Release -r win-x64 --self-contained -p:Version=0.2.0 -p:Build=$(( $(git log -1 --format=%ct) / 60 )) -o publish
-vpk pack -u xenon -v 0.2.0 -p publish -e Xenon.Desktop.exe -i Assets/app-icon.ico
+dotnet publish -c Release -r win-x64 --self-contained -p:Version=0.2.1 -p:Build=$(( $(git log -1 --format=%ct) / 60 )) -o publish
+vpk pack -u xenon -v 0.2.1 -p publish -e Xenon.Desktop.exe -i Assets/app-icon.ico
 cp Releases/xenon-*-full.nupkg xenon-windows-full.nupkg
 ```
 <!-- x-release-please-end -->
