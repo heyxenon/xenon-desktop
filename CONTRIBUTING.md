@@ -1,6 +1,6 @@
 # Contributing
 
-Build as in the [README](README.md#build), and run `dotnet format desktop --verify-no-changes` before a pull request. Go tests live in [xenon-core](https://github.com/heyxenon/xenon-core).
+Build as in the [README](README.md#build) (on Linux, the quicker no-Docker compile-only route there is enough for a format check), and run `dotnet format desktop --verify-no-changes` before a pull request. Go tests live in [xenon-core](https://github.com/heyxenon/xenon-core).
 
 This repo has no C# tests yet. Pull requests are checked by a Linux build and `dotnet format`. The Windows build runs only when started by hand.
 
