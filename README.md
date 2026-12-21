@@ -156,6 +156,15 @@ core/libxenon/build.sh desktop
 cd desktop && dotnet build -r win-x64
 ```
 
+On Linux only, there is a quicker compile-only route that needs no Docker: it leaves out the local model server and the voice libraries, so it is not the full build above, and it is only known to compile and pass the format check — whether the app then starts without those files is unverified.
+
+```sh
+mkdir -p desktop/libs
+(cd core/libxenon && go build -trimpath -tags=ts_omit_peerapiserver -o ../../desktop/libs/xenon-stdio ./cmd/xenon-stdio)
+cd desktop && dotnet build
+dotnet format --verify-no-changes
+```
+
 How to package the .deb and the Windows installer is in [`desktop/README.md`](desktop/README.md).
 
 ## The code
