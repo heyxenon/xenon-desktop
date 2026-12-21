@@ -8,11 +8,12 @@ namespace Xenon;
 // AddDevice adds a device that has no browser, such as a watch, by the code it shows.
 static class AddDevice
 {
-    const int CodeLength = 6;
+    // Newer devices show eight digits, older ones six.
+    static readonly int[] CodeLengths = [6, 8];
 
     public static void Ask(Window owner, Bind xenon)
     {
-        var code = new TextBox { MaxLength = CodeLength, PlaceholderText = Words.Devices.AddCode };
+        var code = new TextBox { MaxLength = CodeLengths.Max(), PlaceholderText = Words.Devices.AddCode };
         AutomationProperties.SetName(code, Words.Devices.AddCode);
         var refused = new TextBlock { Classes = { "fail" }, TextWrapping = TextWrapping.Wrap, IsVisible = false };
         var cancel = new Button { Content = Words.Common.Cancel, IsCancel = true };
@@ -27,7 +28,7 @@ static class AddDevice
                 code.Text = digits;
                 code.CaretIndex = digits.Length;
             }
-            add.IsEnabled = digits.Length == CodeLength;
+            add.IsEnabled = CodeLengths.Contains(digits.Length);
         };
         cancel.Click += (_, _) => dialog.Close();
         // The device added shows up in the list once it joins.
