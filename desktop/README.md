@@ -15,7 +15,7 @@ Folders are by page, as in the other apps: `Chat`, `Devices`, `Model`, `Plugins`
 
 ## Packaging and updates
 
-`General/` is the General page, with Check for updates. Go downloads the update named in a signed list of releases and checks its signature ([update](https://github.com/heyxenon/xenon-core/blob/main/libxenon/internal/update/README.md)). On a metered network, xenon checks only when you press Check for updates. Then the .deb installs through `pkexec apt-get`, and on Windows [Velopack](https://velopack.io) installs the checked package. The update code also handles an AppImage, but nothing here builds one yet. Debug builds, and builds run from source, show only the version.
+`General/` is the General page, with Check for updates. Go downloads the update named in a signed list of releases and checks its signature ([update](https://github.com/heyxenon/xenon-core/blob/main/libxenon/internal/update/README.md)). On a metered network, xenon checks only when you press Check for updates. Then the .deb installs through `pkexec` and `packaging/install-update`, whose polkit action asks for the password as "xenon wants to install an update", and on Windows [Velopack](https://velopack.io) installs the checked package. The update code also handles an AppImage, but nothing here builds one yet. Debug builds, and builds run from source, show only the version.
 
 `-p:Build` is the release commit's time in minutes, which the list compares; `<Version>` is what people see.
 

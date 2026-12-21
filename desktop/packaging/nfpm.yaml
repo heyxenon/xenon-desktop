@@ -11,17 +11,24 @@ contents:
   - src: ./publish
     dst: /usr/lib/xenon
     type: tree
+  - src: ./packaging/install-update
+    dst: /usr/lib/xenon/install-update
+    file_info:
+      mode: 0755
+  - src: ./packaging/com.heyxenon.xenon.policy
+    dst: /usr/share/polkit-1/actions/com.heyxenon.xenon.policy
   - src: ./packaging/xenon.desktop
     dst: /usr/share/applications/xenon.desktop
-  - src: ./Assets/app-icon-256.png
-    dst: /usr/share/icons/hicolor/256x256/apps/xenon.png
+  - src: ./Assets/hicolor
+    dst: /usr/share/icons/hicolor
+    type: tree
   - src: ./obj/copyright
     dst: /usr/share/doc/xenon/copyright
   - src: ./publish/NOTICES.txt
     dst: /usr/share/doc/xenon/NOTICES
 overrides:
   deb:
-    # pkexec installs updates; GStreamer reads Wayland screens; AT-SPI and the
+    # pkexec installs updates, through the polkit action; GStreamer reads Wayland screens; AT-SPI and the
     # portal read and press on the desktop.
     depends: [pkexec | policykit-1, libgstreamer1.0-0, libgstreamer-plugins-base1.0-0, at-spi2-core, xdg-desktop-portal, libx11-6, libxi6, libxtst6, libfontconfig1]
 deb:

@@ -34,7 +34,7 @@ sealed class LicencesPage : UserControl
     ChoiceRow Link(string title, string url)
     {
         var row = new ChoiceRow(title, url, ChoiceMark.None).Trailing(ChoiceRow.Chevron());
-        row.Click += (_, _) => _ = TopLevel.GetTopLevel(this)?.Launcher.LaunchUriAsync(new Uri(url));
+        row.Click += (_, _) => Browser.Open(new Uri(url));
         return row;
     }
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -35,12 +36,14 @@ sealed partial class GeneralPage : UserControl
     void Show()
     {
         updateRows.Children.Clear();
-        var version = new TextBlock { Text = Words.General.Version(Update.Running), Margin = new Thickness(10, 12) };
+        var version = new StackPanel { Margin = new Thickness(10, 12), Spacing = 4 };
+        version.Children.Add(new TextBlock { Text = Words.General.Version(Update.Running) });
         ChoiceRow.AddTo(updateRows, version);
         if (!Update.Can)
         {
             return;
         }
+        version.Children.Add(new TextBlock { Text = Words.General.Build(Update.Build.ToString(CultureInfo.InvariantCulture)), Classes = { "caption" } });
         var check = new ChoiceRow(Words.General.Check, update.Status, ChoiceMark.None, failed: update.Failed).Lead("IconDownload");
         check.IsEnabled = !update.Busy;
         check.Click += async (_, _) => await update.Check();

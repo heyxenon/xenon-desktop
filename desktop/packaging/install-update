@@ -1,0 +1,14 @@
+#!/bin/sh
+# Installs a xenon update as root: pkexec /usr/lib/xenon/install-update <deb> <sha256>.
+# The polkit action com.heyxenon.xenon.update names this file, so the password
+# prompt says what it is for. The .deb is copied where only root can write and
+# checked there, so nobody swaps it after xenon's check.
+set -e
+[ $# -eq 2 ] || { echo "usage: $0 <deb> <sha256>" >&2; exit 2; }
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+file="$dir/xenon.deb"
+cp -- "$1" "$file"
+echo "$2  $file" | sha256sum -c --quiet
+[ "$(dpkg-deb -f "$file" Package)" = xenon ] || { echo "not a xenon package" >&2; exit 1; }
+apt-get install -y "$file"
