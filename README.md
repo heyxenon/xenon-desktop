@@ -71,7 +71,7 @@ On Linux, showing your screen needs GStreamer's H.264 encoder, `x264enc`, and se
 | Answer only my voice | —⁴ | —⁴ |
 | Natural voice | ✓ | ✓⁵ |
 | Model on this device | ✓ | ✓ |
-| Use another device's model, or lend this one | ? | ? |
+| Use another device's model, or lend this one | ?²¹ | ?²¹ |
 | Use apps | ✓ | S⁶ |
 | Open an app | ✓ | S⁷ |
 | App windows | ✓ | S⁸ |
@@ -112,6 +112,7 @@ On Linux, showing your screen needs GStreamer's H.264 encoder, `x264enc`, and se
 18. Turn on "Open at login".
 19. Installed copies only. You press Restart to update.
 20. The installed .deb only. You press Restart to update, and Linux asks for your password.
+21. Coming in the next release.
 
 On both, plugins hear the power and the screen locking; on Linux they also hear notifications arrive. Every device side by side: [what works where](https://github.com/heyxenon/heyxenon/blob/main/docs/platforms.md).
 
