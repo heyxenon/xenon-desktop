@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.3.0](https://github.com/heyxenon/xenon-desktop/compare/v0.2.1...v0.3.0) (2026-12-21)
+
+
+### Features
+
+* **model:** use a model running on another of your devices ([#40](https://github.com/heyxenon/xenon-desktop/issues/40)) ([c7477ff](https://github.com/heyxenon/xenon-desktop/commit/c7477ff4a1b03a024171fa9765a10a12e7ced19d))
+
+
+### Bug Fixes
+
+* **devices:** take eight-digit join codes ([#42](https://github.com/heyxenon/xenon-desktop/issues/42)) ([424dad6](https://github.com/heyxenon/xenon-desktop/commit/424dad6641bfcc699ab8fd3db3a3e2853bb10801))
+* **linux:** version, update prompt, dock icon, keyring, sign-in browser and screen control ([#38](https://github.com/heyxenon/xenon-desktop/issues/38)) ([f9c1f17](https://github.com/heyxenon/xenon-desktop/commit/f9c1f17f2eb4e9e67509368894bdd1c41199ab08))
+
 ## [0.2.1](https://github.com/heyxenon/xenon-desktop/compare/v0.2.0...v0.2.1) (2026-12-20)
 
 

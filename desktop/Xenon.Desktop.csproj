@@ -16,7 +16,7 @@
     <ApplicationIcon>Assets/app-icon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- Build is the release commit's time in minutes, too big for a version part. -->
-    <Version>0.2.1</Version> <!-- x-release-please-version -->
+    <Version>0.3.0</Version> <!-- x-release-please-version -->
     <Build Condition="'$(Build)' == ''">1</Build>
     <!-- A release's installed version, major.minor.build, as Velopack and the .deb name it.
          People see Version, with Build apart on the General page. -->
