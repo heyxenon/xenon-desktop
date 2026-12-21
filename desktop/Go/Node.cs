@@ -82,6 +82,20 @@ sealed partial class Node
     // Local is the model on this computer in use, while there is one.
     public Source? Local => Sources.FirstOrDefault(source => source.InUse && source.Kind == "local");
 
+    // Fallback is a model on this computer to use while the borrowed one in use can't answer: its device is offline, stopped it, or stopped lending it.
+    public Source? Fallback => Sources.Any(source => source.InUse && source.Kind == "device" && source.State is "offline" or "stopped" or "notlent")
+        ? Sources.FirstOrDefault(source => source.Kind == "local" && !source.NotDownloaded)
+        : null;
+
+    // UseFallback answers with Fallback, the way choosing it on the Model page does.
+    public async Task UseFallback()
+    {
+        if (Fallback is { } local)
+        {
+            await UseModel(new Choice(local.Provider, local.Model));
+        }
+    }
+
     // Voice is talking with xenon here; it changes as the rest does.
     public Voice Voice { get; }
 

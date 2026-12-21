@@ -71,6 +71,7 @@ On Linux, showing your screen needs GStreamer's H.264 encoder, `x264enc`, and se
 | Answer only my voice | —⁴ | —⁴ |
 | Natural voice | ✓ | ✓⁵ |
 | Model on this device | ✓ | ✓ |
+| Use another device's model, or lend this one | ? | ? |
 | Use apps | ✓ | S⁶ |
 | Open an app | ✓ | S⁷ |
 | App windows | ✓ | S⁸ |

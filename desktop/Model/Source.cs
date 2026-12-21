@@ -4,8 +4,9 @@ namespace Xenon;
 // Kind is "account", "cloud", "endpoint" or "local", and State "ready" or "failed", with
 // Why when it failed; a local model is also "starting", with how much of it
 // Downloaded, or "stopped". NotDownloaded is a model offered here, in use
-// but not downloaded yet.
-sealed record Source(string Id, string Kind, string Provider, string Name, string? Email, string Model, string State, string? Why, bool InUse, int? Downloaded = null, bool NotDownloaded = false)
+// but not downloaded yet. A "device" one is a model another of the person's
+// devices lends, on the device named Device, and can also be "busy", "offline" or "notlent".
+sealed record Source(string Id, string Kind, string Provider, string Name, string? Email, string Model, string State, string? Why, bool InUse, int? Downloaded = null, bool NotDownloaded = false, string Device = "")
 {
     public bool Failed => State == "failed";
 

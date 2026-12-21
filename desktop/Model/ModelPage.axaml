@@ -42,6 +42,24 @@
           <StackPanel x:Name="sources" Spacing="2" />
         </Border>
         <TextBlock x:Name="failed" Classes="fail" Margin="4,0" TextWrapping="Wrap" IsVisible="False" />
+        <!-- Only with a model on this computer to lend. -->
+        <Border x:Name="lending" Classes="card">
+          <ToggleSwitch x:Name="lend" OnContent="" OffContent="" Click="OnLend"
+                        AutomationProperties.Name="{x:Static design:Words+Model.Lend}">
+            <StackPanel Spacing="2">
+              <TextBlock Text="{x:Static design:Words+Model.Lend}" />
+              <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static design:Words+Model.LendAbout}" />
+            </StackPanel>
+          </ToggleSwitch>
+        </Border>
+        <!-- Models other devices lend; only the model calls go there. -->
+        <StackPanel x:Name="borrow" Spacing="8" Margin="0,16,0,0">
+          <TextBlock Classes="section" Text="{x:Static design:Words+Model.FromDevices}" />
+          <Border Classes="card" Padding="6">
+            <StackPanel x:Name="lent" Spacing="2" />
+          </Border>
+          <TextBlock Classes="caption" Margin="4,0" TextWrapping="Wrap" Text="{x:Static design:Words+Model.BorrowAbout}" />
+        </StackPanel>
         <TextBlock Classes="section" Margin="4,16,4,0" Text="{x:Static design:Words+Model.AddModel}" />
         <ContentControl x:Name="add" />
       </StackPanel>
